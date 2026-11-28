@@ -901,6 +901,26 @@ Read [[Architecture Guide|the guide]] and [@axon2026].`;
     expect(container.querySelector('[data-source-line="3"]')).not.toBeNull();
   });
 
+  it("keeps task text on the checkbox line", async () => {
+    await act(async () => {
+      root.render(
+        <MarkdownPreview
+          content={"# Tasks\n\n- [x] Events file with marked days and a legend"}
+          filePath="/workspace/README.md"
+          folderPath="/workspace"
+        />,
+      );
+    });
+    await flushPreview();
+
+    const item = container.querySelector("li");
+    expect(item).not.toBeNull();
+    expect(item?.querySelector("p")).toBeNull();
+    expect(item?.textContent).toContain(
+      "Events file with marked days and a legend",
+    );
+  });
+
   it("moves the preview to the nearest source block published by Monaco", async () => {
     await act(async () => {
       root.render(

@@ -31,7 +31,15 @@ function renderListItem(item: ListItemToken, onTaskToggle?: (line: number, check
   }
 
   const contentHtml = item.children
-    .map((child) => renderBlock(child, onTaskToggle))
+    .map((child, index) => {
+      // A task checkbox shares its line with the item's first paragraph. The
+      // paragraph is a block element, so leaving it wrapped pushed the label
+      // below the checkbox for every task item.
+      if (item.checked !== null && index === 0 && child.type === "paragraph") {
+        return child.children.map(renderInline).join("");
+      }
+      return renderBlock(child, onTaskToggle);
+    })
     .join("");
 
   return `<li class="pl-1" data-source-line="${item.line}">${checkboxHtml}${contentHtml}</li>`;

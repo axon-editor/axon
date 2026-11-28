@@ -120,7 +120,15 @@ function renderListForBlockquote(token: Token, onTaskToggle?: (line: number, che
         checkboxHtml = `<input type="checkbox" ${checkedAttr} disabled data-task-line="${item.line}" class="mr-2 translate-y-[1px] cursor-pointer accent-[var(--axon-syntax-function)] disabled:cursor-default" />`;
       }
       const contentHtml = item.children
-        .map((c) => renderBlock(c, onTaskToggle))
+        .map((child, index) => {
+          // A task checkbox shares its line with the item's first paragraph.
+          // The paragraph is a block element, so leaving it wrapped pushed the
+          // label below the checkbox for every task item.
+          if (item.checked !== null && index === 0 && child.type === "paragraph") {
+            return child.children.map(renderInline).join("");
+          }
+          return renderBlock(child, onTaskToggle);
+        })
         .join("");
       return `<li class="pl-1" data-source-line="${item.line}">${checkboxHtml}${contentHtml}</li>`;
     })

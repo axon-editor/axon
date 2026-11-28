@@ -532,7 +532,17 @@ function renderListSync(token: Token & { type: "list" }, _onTaskToggle?: (line: 
         const checked = item.checked ? "checked" : "";
         checkbox = `<input type="checkbox" ${checked} data-task-line="${item.line}" class="mr-2 translate-y-[1px] cursor-pointer accent-[var(--axon-syntax-function)]" />`;
       }
-      const content = item.children.map((c) => renderTokenSync(c, { filePath: "", folderPath: null }, [])).join("");
+      const content = item.children
+        .map((child, index) => {
+          // A task checkbox shares its line with the item's first paragraph.
+          // The paragraph is a block element, so leaving it wrapped pushed the
+          // label below the checkbox for every task item.
+          if (item.checked !== null && index === 0 && child.type === "paragraph") {
+            return child.children.map(renderInlineSync).join("");
+          }
+          return renderTokenSync(child, { filePath: "", folderPath: null }, []);
+        })
+        .join("");
       return `<li class="pl-1" data-source-line="${item.line}">${checkbox}${content}</li>`;
     })
     .join("");
