@@ -44,7 +44,12 @@ const expectedManifests = extensionRoots
   .flatMap((root) =>
     findFiles(root, (entry) => entry.name === manifestFile),
   )
-  .map((manifestPath) => path.relative(workspaceRoot, manifestPath))
+  // ASAR entries always use forward slashes. path.relative returns backslashes
+  // on Windows, which made every manifest look missing there while the same
+  // check passed on macOS and Linux.
+  .map((manifestPath) =>
+    path.relative(workspaceRoot, manifestPath).replace(/\\/g, "/"),
+  )
   .sort();
 
 const packagedArchives = findFiles(
@@ -65,7 +70,7 @@ for (const archivePath of packagedArchives) {
   const entries = new Set(
     asar
       .listPackage(archivePath)
-      .map((entry) => entry.replace(/^\/+/, "")),
+      .map((entry) => entry.replace(/\\/g, "/").replace(/^\/+/, "")),
   );
   const missing = expectedManifests.filter((entry) => !entries.has(entry));
 
