@@ -7,6 +7,7 @@ import chokidar, {
   type ChokidarOptions,
   type FSWatcher as ChokidarWatcher,
 } from "chokidar";
+import { isGeneratedDirectoryName } from "../generated/generatedDirectories";
 import fs from "fs";
 import path from "path";
 import { type FolderChangeKind } from "../../../shared/workspace/fs";
@@ -73,29 +74,6 @@ function waitForWatcherReady(
 
 const GIT_DISCOVERY_RETRY_DELAYS_MS = [120, 400, 1_000] as const;
 
-const GENERATED_WORKSPACE_DIRECTORIES = new Set([
-  "node_modules",
-  "vendor",
-  "dist",
-  "release",
-  "build",
-  "out",
-  "target",
-  "__pycache__",
-  ".pytest_cache",
-  ".mypy_cache",
-  ".ruff_cache",
-  ".gradle",
-  ".next",
-  ".turbo",
-  ".parcel-cache",
-  ".cache",
-  ".gocache",
-  "gocache",
-  "go-build",
-  "coverage",
-  "coverage-final",
-]);
 
 export function shouldIgnoreWorkspaceWatchPath(
   candidatePath: string,
@@ -117,7 +95,7 @@ export function shouldIgnoreWorkspaceWatchPath(
     // Atomic saves create a short-lived same-directory file. It must not flash
     // in the tree or reach language servers as a real project file.
     if (normalizedSegment.startsWith(".axon-write-")) return true;
-    if (GENERATED_WORKSPACE_DIRECTORIES.has(normalizedSegment)) return true;
+    if (isGeneratedDirectoryName(normalizedSegment)) return true;
     return (
       normalizedSegment.startsWith(".cache") ||
       normalizedSegment.startsWith("go-build") ||

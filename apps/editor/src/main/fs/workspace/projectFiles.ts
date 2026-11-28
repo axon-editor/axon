@@ -5,6 +5,7 @@
 
 import fs from "fs/promises";
 import path from "path";
+import { isGeneratedDirectoryName } from "../generated/generatedDirectories";
 
 export interface ProjectFileEntry {
   name: string;
@@ -12,58 +13,13 @@ export interface ProjectFileEntry {
   is_dir: false;
 }
 
-const ignoredProjectFileSegments = new Set([
-  ".git",
-  ".ds_store",
-  ".cache",
-  ".build",
-  ".dart_tool",
-  ".expo",
-  ".gradle",
-  ".go-build",
-  ".gocache",
-  ".mypy_cache",
-  ".next",
-  ".nuxt",
-  ".parcel-cache",
-  ".pytest_cache",
-  ".ruff_cache",
-  ".svelte-kit",
-  ".tox",
-  ".terraform",
-  ".turbo",
-  ".venv",
-  ".vite",
-  "__pycache__",
-  "bin",
-  "bower_components",
-  "build",
-  "carthage",
-  "coverage",
-  "node_modules",
-  "debug",
-  "deriveddata",
-  "dist",
-  "elm-stuff",
-  "obj",
-  "out",
-  "pkg",
-  "pods",
-  "release",
-  "release-builds",
-  "target",
-  "tmp",
-  "vendor",
-  "venv",
-  "zig-cache",
-]);
 
 export function shouldSkipProjectFilePath(candidatePath: string) {
   const normalizedPath = candidatePath.replace(/\\/g, "/");
   const segments = normalizedPath.split("/").filter(Boolean);
   return segments.some((segment) => {
+    if (isGeneratedDirectoryName(segment)) return true;
     const normalizedSegment = segment.toLowerCase();
-    if (ignoredProjectFileSegments.has(normalizedSegment)) return true;
     if (normalizedSegment.endsWith(".egg-info")) return true;
     if (normalizedSegment.startsWith("cmake-build-")) return true;
     return false;

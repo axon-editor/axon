@@ -333,6 +333,18 @@ describe("FileWatcherManager", () => {
     ).toBe(true);
     expect(
       shouldIgnoreWorkspaceWatchPath(
+        path.join(workspacePath, "ios", "Pods", "React-Core", "React.h"),
+        workspacePath,
+      ),
+    ).toBe(true);
+    expect(
+      shouldIgnoreWorkspaceWatchPath(
+        path.join(workspacePath, ".expo", "types", "router.d.ts"),
+        workspacePath,
+      ),
+    ).toBe(true);
+    expect(
+      shouldIgnoreWorkspaceWatchPath(
         path.join(workspacePath, "src", ".axon-write-123.tmp"),
         workspacePath,
       ),
