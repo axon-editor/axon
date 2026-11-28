@@ -7,6 +7,36 @@
 
 ## Next
 
+## v4.3.2
+
+- Kept Git status from disappearing after startup when a failed probe follows a
+  successful one, and preserved it when the same workspace is applied twice.
+- Kept the last known changes and branch when a Git status scan degrades, and
+  expired the cached repository root so nested repositories are rediscovered.
+- Re-authorized approved workspace roots for Git after a window restore, and
+  granted read access only to the exact changed files.
+- Added editor surface settings for a flat code area: code top spacing, active
+  line highlight, bracket pair rails, and occurrence outlines. The three
+  decoration toggles are off by default.
+- Stopped settings saves from creating or writing `axon.json`. A project file
+  is read when it exists, but saves only touch the user settings file.
+- Removed the dead `theme_overrides` setting and kept theme and glass ownership
+  with the user profile.
+- Fixed OpenCode model discovery in the terminal and sidebar by waiting for the
+  catalog to populate and giving OpenCode its own startup budget.
+- Restored OpenCode Go account models without sharing Axon conversations with
+  the OpenCode TUI by passing the stored API key to the managed server.
+- Isolated development state under `AXON_STATE_DIR` and `~/.axon-dev`, made a
+  missing packaged core visible with a native dialog, and added a release check
+  that packaged extensions match the source tree.
+- Moved CI and release builds to Node 24, matching Electron 42.
+- Stopped the workspace watcher from exhausting file descriptors on generated
+  trees such as `ios/Pods`, which caused `spawn EBADF` failures in Git.
+- Kept Markdown task checkboxes and their labels on the same line instead of
+  pushing the text below the checkbox.
+- See the [v4.3.2 Release Notes](docs/releases/v4.3.2.md) for the included
+  commits.
+
 ## v4.3.1
 
 - Made Git discovery work in packaged builds by resolving Git through the
