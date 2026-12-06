@@ -18,6 +18,8 @@ const EDITOR_INTERACTION_POLICY = {
   hoverDelay: 100,
   hoverHidingDelay: 80,
   quickSuggestionsDelay: 0,
+  gutterLineNumberMinChars: 4,
+  gutterLineDecorationsWidth: 24,
   // Fallback for renderer hot reload only. Persisted settings always carry the
   // user's code top spacing, so the default here matches the settings default
   // instead of becoming a second source of truth.
@@ -91,9 +93,12 @@ export function createEditorSurfaceOptions({
     },
     scrollBeyondLastLine: true,
     lineNumbers: "on",
+    lineNumbersMinChars: EDITOR_INTERACTION_POLICY.gutterLineNumberMinChars,
+    lineDecorationsWidth:
+      EDITOR_INTERACTION_POLICY.gutterLineDecorationsWidth,
     glyphMargin: documentFeaturesEnabled,
     folding: foldingEnabled,
-    showFoldingControls: foldingEnabled ? "mouseover" : "never",
+    showFoldingControls: foldingEnabled ? "always" : "never",
     stickyScroll: {
       enabled: documentFeaturesEnabled && editorSettings.stickyScrollEnabled,
     },
