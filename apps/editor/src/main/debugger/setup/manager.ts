@@ -17,7 +17,7 @@ import { getDeveloperToolSpawnEnvironment } from "../../process/environment";
 import { resolveRuntimeCommand, runManagedToolCommand } from "../../languageTools/install/ecosystemInstaller";
 import { downloadVerifiedArchive } from "../download/downloadArchive";
 import { DelveRuntimeManager } from "./runtime/delveRuntime";
-import { resolveNativeDebugger } from "./native/nativeDebugger";
+import { inspectNativeToolchain, resolveNativeDebugger } from "./native/nativeDebugger";
 import { CodeLldbRuntimeManager } from "./runtime/codelldbRuntime";
 import { NodeRuntimeManager } from "./runtime/nodeRuntime";
 
@@ -140,10 +140,16 @@ export class DebuggerAdapterManager {
   }
 
   private async getNativeStatus(id: "cpp" | "rust") {
-    const runtime = await resolveNativeDebugger() ?? await this.codeLldbRuntime.resolve();
+    const [systemRuntime, toolchain] = await Promise.all([
+      resolveNativeDebugger(),
+      inspectNativeToolchain(),
+    ]);
+    const runtime = systemRuntime ?? await this.codeLldbRuntime.resolve();
     return runtime
       ? adapterStatus(id, runtime.command.includes(this.root) ? "installed" : "available", runtime.command.includes(this.root) ? "CodeLLDB is installed in Axon’s managed tools directory." : `${runtime.command} is available for native debugging.`, await commandVersion(runtime.command, ["--version"]))
-      : adapterStatus(id, "missing", "Axon will install a private CodeLLDB adapter.");
+      : adapterStatus(id, "missing", toolchain.gdb || toolchain.lldb
+        ? "A system native debugger was found; install Axon’s private CodeLLDB DAP adapter."
+        : "Axon will install a private CodeLLDB adapter.");
   }
 
   private async failed(id: DebuggerAdapterId, message: string): Promise<DebuggerAdapterInstallResult> {

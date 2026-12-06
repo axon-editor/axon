@@ -14,6 +14,21 @@ export interface DapLaunchRequest {
   buildFlags?: string;
   env?: Record<string, string>;
   stopOnEntry?: boolean;
+  breakpoints?: DapSourceBreakpoint[];
+}
+
+export interface DapSourceBreakpoint {
+  filePath: string;
+  lineNumber: number;
+  column?: number;
+}
+
+export interface DapBreakpoint {
+  id: number | null;
+  verified: boolean;
+  filePath: string;
+  lineNumber: number;
+  message: string | null;
 }
 
 export interface DapThread {
@@ -48,6 +63,9 @@ export interface DapSessionSnapshot {
   threads: DapThread[];
   stackFrames: DapStackFrame[];
   variables: DapVariable[];
+  breakpoints: DapBreakpoint[];
+  currentThreadId: number | null;
+  currentFrameId: number | null;
   console: DapConsoleEntry[];
   error: string | null;
 }

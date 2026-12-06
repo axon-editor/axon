@@ -36,6 +36,12 @@ export class DapSessionManager {
     return session.request(command, argumentsValue);
   }
 
+  selectFrame(sessionId: string, frameId: number) {
+    const session = this.sessions.get(sessionId);
+    if (!session) throw new Error("The debugger session is no longer active.");
+    return session.selectFrame(frameId);
+  }
+
   stop(sessionId: string) {
     const session = this.sessions.get(sessionId);
     if (!session) return false;

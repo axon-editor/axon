@@ -11,7 +11,9 @@
     "onCommand:axon.debug.open",
     "onDebugType:node",
     "onDebugType:go",
-    "onDebugType:python"
+    "onDebugType:python",
+    "onDebugType:cpp",
+    "onDebugType:rust"
   ],
   "contributes": {
     "commands": [
@@ -47,12 +49,18 @@
       {
         "type": "cpp",
         "label": "C/C++",
-        "languages": ["c", "cpp", "objective-c", "objective-cpp"]
+        "languages": ["c", "cpp", "objective-c", "objective-cpp"],
+        "configurationAttributes": {
+          "launch": { "required": ["program"], "properties": ["cwd", "args", "stopOnEntry"] }
+        }
       },
       {
         "type": "rust",
         "label": "Rust",
-        "languages": ["rust"]
+        "languages": ["rust"],
+        "configurationAttributes": {
+          "launch": { "required": ["program"], "properties": ["cwd", "args", "stopOnEntry"] }
+        }
       }
     ]
   }

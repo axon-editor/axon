@@ -474,6 +474,8 @@ contextBridge.exposeInMainWorld("axon", {
     command: string,
     argumentsValue?: Record<string, unknown>,
   ) => ipcRenderer.invoke("debugger:request", sessionId, command, argumentsValue),
+  selectDebuggerFrame: (sessionId: string, frameId: number): Promise<DapSessionSnapshot> =>
+    ipcRenderer.invoke("debugger:selectFrame", sessionId, frameId),
   stopDebuggerSession: (sessionId: string): Promise<boolean> =>
     ipcRenderer.invoke("debugger:stop", sessionId),
   getDebuggerSnapshot: (

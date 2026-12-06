@@ -16,6 +16,7 @@ export function registerDapHandlers(manager: DapSessionManager) {
     return manager.start(request, BrowserWindow.fromWebContents(event.sender));
   });
   ipcMain.handle("debugger:request", (_event, sessionId: string, command: string, argumentsValue?: Record<string, unknown>) => manager.request(sessionId, command, argumentsValue));
+  ipcMain.handle("debugger:selectFrame", (_event, sessionId: string, frameId: number) => manager.selectFrame(sessionId, frameId));
   ipcMain.handle("debugger:stop", (_event, sessionId: string) => manager.stop(sessionId));
   ipcMain.handle("debugger:snapshot", (_event, sessionId: string) => manager.getSnapshot(sessionId));
 }

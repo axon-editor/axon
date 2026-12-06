@@ -11,7 +11,9 @@ import path from "path";
 import type { DebuggerAdapterId } from "../../../shared/editor/debugging/debugger";
 import type {
   DapClientEvent,
+  DapBreakpoint,
   DapLaunchRequest,
+  DapSourceBreakpoint,
   DapSessionSnapshot,
   DapStackFrame,
   DapThread,
@@ -30,6 +32,7 @@ import { resolveNativeLaunchRequest } from "../setup/launch/nativeLaunch";
 
 const MAX_CONSOLE_ENTRIES = 100;
 const MAX_PACKET_BYTES = 16 * 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 interface DapResponse {
   type: "response";
@@ -79,7 +82,7 @@ export class DapSession {
   readonly snapshot: DapSessionSnapshot;
   private readonly process: ChildProcess;
   private readonly transport: DapTransport;
-  private readonly pending = new Map<number, (response: DapResponse) => void>();
+  private readonly pending = new Map<number, { resolve: (response: DapResponse) => void; reject: (error: Error) => void; timeout: NodeJS.Timeout }>();
   private sequence = 0;
   private input = Buffer.alloc(0);
 
@@ -102,6 +105,9 @@ export class DapSession {
       threads: [],
       stackFrames: [],
       variables: [],
+      breakpoints: [],
+      currentThreadId: null,
+      currentFrameId: null,
       console: [],
       error: null,
     };
@@ -117,11 +123,14 @@ export class DapSession {
     this.process.stderr?.on("data", (chunk: Buffer) => this.addConsole("stderr", chunk.toString("utf8")));
     this.transport.onError((error) => this.fail(error.message));
     this.transport.onClose(() => {
+      this.rejectPending(new Error("Debugger adapter closed the transport."));
       if (this.snapshot.state !== "error") this.snapshot.state = "terminated";
       this.emit();
       this.publish({ type: "closed", sessionId: this.snapshot.sessionId });
     });
-    void this.initialize(request);
+    void this.initialize(request).catch((error: unknown) => {
+      this.fail(error instanceof Error ? error.message : "Debugger session initialization failed.");
+    });
   }
 
   static async create(
@@ -150,14 +159,37 @@ export class DapSession {
     const requestSeq = ++this.sequence;
     // Register the resolver before writing because a fast adapter can answer
     // immediately, and the response must never arrive before it is tracked.
-    const response = new Promise<DapResponse>((resolve) => this.pending.set(requestSeq, resolve));
+    const response = new Promise<DapResponse>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.pending.delete(requestSeq);
+        reject(new Error(`Debugger request timed out: ${command}.`));
+      }, REQUEST_TIMEOUT_MS);
+      this.pending.set(requestSeq, { resolve, reject, timeout });
+    });
     const payload = JSON.stringify({ seq: requestSeq, type: "request", command, arguments: argumentsValue });
     const packet = Buffer.from(`Content-Length: ${Buffer.byteLength(payload, "utf8")}\r\n\r\n${payload}`, "utf8");
-    this.transport.write(packet);
+    try {
+      this.transport.write(packet);
+    } catch (error) {
+      const pending = this.pending.get(requestSeq);
+      if (pending) {
+        clearTimeout(pending.timeout);
+        pending.reject(error instanceof Error ? error : new Error("Debugger transport write failed."));
+        this.pending.delete(requestSeq);
+      }
+    }
     return response;
   }
 
+  async selectFrame(frameId: number) {
+    this.snapshot.currentFrameId = frameId;
+    await this.refreshVariables(frameId);
+    this.emit();
+    return this.snapshot;
+  }
+
   close() {
+    this.rejectPending(new Error("Debugger session closed."));
     this.transport.close();
   }
 
@@ -181,6 +213,7 @@ export class DapSession {
       launchArguments.buildFlags = request.buildFlags;
       launchArguments.env = request.env;
     }
+    await this.syncBreakpoints(request.breakpoints ?? []);
     const launched = await this.request("launch", launchArguments);
     if (!launched.success) return this.fail(launched.message ?? "Debugger launch failed.");
     await this.request("configurationDone");
@@ -215,14 +248,23 @@ export class DapSession {
     if (message.type === "response") {
       // Responses are matched by sequence rather than command because several
       // requests can be in flight while a stopped event is being inspected.
-      this.pending.get(message.request_seq)?.(message);
-      this.pending.delete(message.request_seq);
+      const pending = this.pending.get(message.request_seq);
+      if (pending) {
+        clearTimeout(pending.timeout);
+        pending.resolve(message);
+        this.pending.delete(message.request_seq);
+      }
       return;
     }
     if (message.event === "stopped") {
       this.snapshot.state = "stopped";
+      this.snapshot.currentThreadId = typeof asRecord(message.body).threadId === "number"
+        ? asRecord(message.body).threadId as number
+        : this.snapshot.currentThreadId;
       // Stack and variable data is only valid after the adapter reports a stop.
-      void this.refreshStoppedState(asRecord(message.body).threadId as number | undefined);
+      void this.refreshStoppedState(this.snapshot.currentThreadId ?? undefined).catch((error: unknown) => {
+        this.fail(error instanceof Error ? error.message : "Debugger stopped-state refresh failed.");
+      });
     }
     if (message.event === "continued") this.snapshot.state = "running";
     if (message.event === "output") {
@@ -238,6 +280,7 @@ export class DapSession {
     this.snapshot.threads = (asRecord(threads.body).threads as DapThread[] | undefined) ?? [];
     const selectedThread = threadId ?? this.snapshot.threads[0]?.id;
     if (!selectedThread) return this.emit();
+    this.snapshot.currentThreadId = selectedThread;
     const stack = await this.request("stackTrace", { threadId: selectedThread });
     const frames = (asRecord(stack.body).stackFrames as Array<Record<string, unknown>> | undefined) ?? [];
     this.snapshot.stackFrames = frames.map((frame): DapStackFrame => ({
@@ -246,9 +289,19 @@ export class DapSession {
       filePath: typeof asRecord(frame.source).path === "string" ? asRecord(frame.source).path as string : null,
       lineNumber: typeof frame.line === "number" ? frame.line : null,
     }));
+    this.snapshot.currentFrameId = this.snapshot.stackFrames[0]?.id ?? null;
     // DAP exposes locals through scopes and variable references, so each stop
     // refreshes the chain instead of retaining stale values from the prior frame.
-    const scopes = await this.request("scopes", { frameId: this.snapshot.stackFrames[0]?.id });
+    await this.refreshVariables(this.snapshot.currentFrameId);
+    this.emit();
+  }
+
+  private async refreshVariables(frameId: number | null) {
+    if (frameId === null) {
+      this.snapshot.variables = [];
+      return;
+    }
+    const scopes = await this.request("scopes", { frameId });
     const scope = (asRecord(scopes.body).scopes as Array<Record<string, unknown>> | undefined)?.[0];
     if (typeof scope?.variablesReference === "number") {
       const variables = await this.request("variables", { variablesReference: scope.variablesReference });
@@ -257,8 +310,9 @@ export class DapSession {
         value: String(variable.value ?? ""),
         variablesReference: Number(variable.variablesReference ?? 0),
       }));
+      return;
     }
-    this.emit();
+    this.snapshot.variables = [];
   }
 
   private addConsole(category: string, output: string) {
@@ -269,13 +323,49 @@ export class DapSession {
   private fail(message: string) {
     this.snapshot.state = "error";
     this.snapshot.error = message;
+    this.rejectPending(new Error(message));
     this.emit();
   }
 
   private emit() {
     // Clone collections at the IPC boundary so a later adapter event cannot
     // mutate a snapshot that the renderer is already rendering.
-    this.publish({ type: "snapshot", snapshot: { ...this.snapshot, threads: [...this.snapshot.threads], stackFrames: [...this.snapshot.stackFrames], variables: [...this.snapshot.variables], console: [...this.snapshot.console] } });
+    this.publish({ type: "snapshot", snapshot: { ...this.snapshot, threads: [...this.snapshot.threads], stackFrames: [...this.snapshot.stackFrames], variables: [...this.snapshot.variables], breakpoints: [...this.snapshot.breakpoints], console: [...this.snapshot.console] } });
+  }
+
+  private async syncBreakpoints(breakpoints: DapSourceBreakpoint[]) {
+    const grouped = new Map<string, DapSourceBreakpoint[]>();
+    for (const breakpoint of breakpoints) {
+      const current = grouped.get(breakpoint.filePath) ?? [];
+      current.push(breakpoint);
+      grouped.set(breakpoint.filePath, current);
+    }
+    for (const [filePath, fileBreakpoints] of grouped) {
+      const response = await this.request("setBreakpoints", {
+        source: { path: filePath },
+        breakpoints: fileBreakpoints.map((breakpoint) => ({ line: breakpoint.lineNumber, column: breakpoint.column })),
+      });
+      const adapterBreakpoints = (asRecord(response.body).breakpoints as Array<Record<string, unknown>> | undefined) ?? [];
+      this.snapshot.breakpoints.push(...fileBreakpoints.map((breakpoint, index): DapBreakpoint => {
+        const adapterBreakpoint = adapterBreakpoints[index];
+        return {
+          id: typeof adapterBreakpoint?.id === "number" ? adapterBreakpoint.id : null,
+          verified: adapterBreakpoint?.verified === true,
+          filePath,
+          lineNumber: typeof adapterBreakpoint?.line === "number" ? adapterBreakpoint.line : breakpoint.lineNumber,
+          message: typeof adapterBreakpoint?.message === "string" ? adapterBreakpoint.message : null,
+        };
+      }));
+    }
+    this.emit();
+  }
+
+  private rejectPending(error: Error) {
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timeout);
+      pending.reject(error);
+    }
+    this.pending.clear();
   }
 }
 

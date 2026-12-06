@@ -68,6 +68,10 @@ export default function DebuggerModal({
       cwd,
       args: [],
       mode: id === "go" ? goMode : undefined,
+      breakpoints: breakpoints.map((breakpoint) => ({
+        filePath: breakpoint.filePath,
+        lineNumber: breakpoint.lineNumber,
+      })),
     }).then(setSession).catch((error: Error) => setSetupMessage(error.message));
   };
 
@@ -84,7 +88,7 @@ export default function DebuggerModal({
     if (!session || !watchExpression.trim()) return;
     void window.axon.requestDebugger(session.sessionId, "evaluate", {
       expression: watchExpression,
-      frameId: session.stackFrames[0]?.id,
+      frameId: session.currentFrameId ?? session.stackFrames[0]?.id,
       context: "watch",
     }).then((response) => {
       const body = (response as { body?: { result?: string } }).body;
@@ -95,22 +99,31 @@ export default function DebuggerModal({
   useEffect(() => {
     const handleBreakpointChanged = (event: Event) => {
       const detail = (event as CustomEvent<Breakpoint & { enabled: boolean }>).detail;
-      setBreakpoints((current) => {
-        const existing = current.filter(
-          (breakpoint) =>
-            breakpoint.filePath !== detail.filePath ||
-            breakpoint.lineNumber !== detail.lineNumber,
-        );
-        return detail.enabled
-          ? [...existing, { filePath: detail.filePath, lineNumber: detail.lineNumber }]
-          : existing;
-      });
+      const existing = breakpoints.filter(
+        (breakpoint) =>
+          breakpoint.filePath !== detail.filePath ||
+          breakpoint.lineNumber !== detail.lineNumber,
+      );
+      const next = detail.enabled
+        ? [...existing, { filePath: detail.filePath, lineNumber: detail.lineNumber }]
+        : existing;
+      setBreakpoints(next);
+      if (session) {
+        // DAP replaces all breakpoints for a source in one request, including
+        // an empty list when the final gutter breakpoint is removed.
+        void window.axon.requestDebugger(session.sessionId, "setBreakpoints", {
+          source: { path: detail.filePath },
+          breakpoints: next
+            .filter((breakpoint) => breakpoint.filePath === detail.filePath)
+            .map((breakpoint) => ({ line: breakpoint.lineNumber })),
+        });
+      }
     };
 
     window.addEventListener("axon:debugBreakpointChanged", handleBreakpointChanged);
     return () =>
       window.removeEventListener("axon:debugBreakpointChanged", handleBreakpointChanged);
-  }, []);
+  }, [breakpoints, session]);
 
   return (
     <div className="axon-modal-overlay fixed inset-0 z-[80] flex items-center justify-center bg-black/35 p-8" onMouseDown={onClose}>
@@ -142,9 +155,9 @@ export default function DebuggerModal({
           </div>
           <aside className="min-h-0 overflow-auto p-4">
             <div className="text-[11px] uppercase tracking-[0.14em] opacity-45">Breakpoints</div>
-            {breakpoints.length ? breakpoints.map((breakpoint) => <div key={`${breakpoint.filePath}:${breakpoint.lineNumber}`} className="mt-2 flex items-center gap-2 text-[11px]"><CircleDot size={12} className="shrink-0 text-[var(--axon-error-foreground)]" /><span className="min-w-0 truncate">{breakpoint.filePath}</span><span className="opacity-55">:{breakpoint.lineNumber}</span></div>) : <div className="mt-3 text-[11px] opacity-55">Click the gutter beside a line to add a breakpoint.</div>}
+            {breakpoints.length ? breakpoints.map((breakpoint) => { const status = session?.breakpoints.find((candidate) => candidate.filePath === breakpoint.filePath && candidate.lineNumber === breakpoint.lineNumber); return <div key={`${breakpoint.filePath}:${breakpoint.lineNumber}`} title={status?.message ?? undefined} className="mt-2 flex items-center gap-2 text-[11px]"><CircleDot size={12} className={`shrink-0 ${status?.verified ? "text-[var(--axon-success-foreground)]" : "text-[var(--axon-error-foreground)]"}`} /><span className="min-w-0 truncate">{breakpoint.filePath}</span><span className="opacity-55">:{breakpoint.lineNumber}</span></div>; }) : <div className="mt-3 text-[11px] opacity-55">Click the gutter beside a line to add a breakpoint.</div>}
             {activeFilePath && <div className="mt-6 border-t border-[var(--axon-panel-border)] pt-3 text-[10px] opacity-45">Active file: {activeFilePath}</div>}
-            {session && <div className="mt-6 border-t border-[var(--axon-panel-border)] pt-3"><div className="flex items-center justify-between"><div className="text-[11px] uppercase tracking-[0.14em] opacity-45">{session.state} · Threads</div><div className="flex gap-1"><button type="button" aria-label="Continue" onClick={() => sendDebuggerRequest("continue", { threadId: session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><Play size={12} /></button><button type="button" aria-label="Step over" onClick={() => sendDebuggerRequest("next", { threadId: session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><SkipForward size={12} /></button><button type="button" aria-label="Step out" onClick={() => sendDebuggerRequest("stepOut", { threadId: session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><SkipBack size={12} /></button></div></div>{session.threads.map((thread) => <div key={thread.id} className="mt-2 text-[11px]">{thread.name}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Stack</div>{session.stackFrames.map((frame) => <div key={frame.id} className="mt-2 truncate text-[11px]">{frame.name}{frame.filePath && ` · ${frame.filePath}:${frame.lineNumber ?? "?"}`}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Variables</div>{session.variables.map((variable) => <div key={variable.name} className="mt-2 truncate text-[11px]"><span className="opacity-65">{variable.name}</span> = {variable.value}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Watch</div><div className="mt-2 flex gap-1"><input value={watchExpression} onChange={(event) => setWatchExpression(event.target.value)} onKeyDown={(event) => event.key === "Enter" && evaluateWatch()} placeholder="Expression" className="min-w-0 flex-1 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-editor-background)] px-1.5 py-1 text-[11px] outline-none" /><button type="button" onClick={evaluateWatch} className="cursor-pointer rounded border border-[var(--axon-panel-border)] px-1.5 py-1 text-[10px] opacity-70 hover:opacity-100">Eval</button></div>{watchResult && <div className="mt-2 truncate text-[11px] opacity-70">{watchResult}</div>}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Debug Console</div>{session.console.map((entry, index) => <div key={`${entry.category}:${index}`} className="mt-2 whitespace-pre-wrap text-[11px] opacity-70">{entry.output}</div>)}</div>}
+            {session && <div className="mt-6 border-t border-[var(--axon-panel-border)] pt-3"><div className="flex items-center justify-between"><div className="text-[11px] uppercase tracking-[0.14em] opacity-45">{session.state} · Threads</div><div className="flex gap-1"><button type="button" aria-label="Continue" onClick={() => sendDebuggerRequest("continue", { threadId: session.currentThreadId ?? session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><Play size={12} /></button><button type="button" aria-label="Step over" onClick={() => sendDebuggerRequest("next", { threadId: session.currentThreadId ?? session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><SkipForward size={12} /></button><button type="button" aria-label="Step out" onClick={() => sendDebuggerRequest("stepOut", { threadId: session.currentThreadId ?? session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><SkipBack size={12} /></button></div></div>{session.threads.map((thread) => <div key={thread.id} className="mt-2 text-[11px]">{thread.name}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Stack</div>{session.stackFrames.map((frame) => <button type="button" key={frame.id} onClick={() => void window.axon.selectDebuggerFrame(session.sessionId, frame.id).then(setSession)} className={`mt-2 block w-full truncate text-left text-[11px] ${session.currentFrameId === frame.id ? "text-[var(--axon-syntax-function)]" : ""}`}>{frame.name}{frame.filePath && ` · ${frame.filePath}:${frame.lineNumber ?? "?"}`}</button>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Variables</div>{session.variables.map((variable) => <div key={variable.name} className="mt-2 truncate text-[11px]"><span className="opacity-65">{variable.name}</span> = {variable.value}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Watch</div><div className="mt-2 flex gap-1"><input value={watchExpression} onChange={(event) => setWatchExpression(event.target.value)} onKeyDown={(event) => event.key === "Enter" && evaluateWatch()} placeholder="Expression" className="min-w-0 flex-1 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-editor-background)] px-1.5 py-1 text-[11px] outline-none" /><button type="button" onClick={evaluateWatch} className="cursor-pointer rounded border border-[var(--axon-panel-border)] px-1.5 py-1 text-[10px] opacity-70 hover:opacity-100">Eval</button></div>{watchResult && <div className="mt-2 truncate text-[11px] opacity-70">{watchResult}</div>}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Debug Console</div>{session.console.map((entry, index) => <div key={`${entry.category}:${index}`} className="mt-2 whitespace-pre-wrap text-[11px] opacity-70">{entry.output}</div>)}</div>}
           </aside>
         </div>
       </section>

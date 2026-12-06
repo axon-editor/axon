@@ -363,6 +363,10 @@ declare global {
         command: string,
         argumentsValue?: Record<string, unknown>,
       ) => Promise<unknown>;
+      selectDebuggerFrame: (
+        sessionId: string,
+        frameId: number,
+      ) => Promise<DapSessionSnapshot>;
       stopDebuggerSession: (sessionId: string) => Promise<boolean>;
       getDebuggerSnapshot: (
         sessionId: string,

@@ -58,7 +58,17 @@ function downloadAttempt(
           reject(new Error("Managed download exceeded the redirect limit."));
           return;
         }
-        void downloadAttempt({ ...options, url: response.headers.location }, redirectCount + 1).then(resolve, reject);
+        // Release hosts occasionally return a relative redirect. Resolving it
+        // against the current URL keeps the retry path valid without allowing
+        // a malformed location to escape into the HTTPS client.
+        let redirectedUrl: string;
+        try {
+          redirectedUrl = new URL(response.headers.location, options.url).toString();
+        } catch {
+          reject(new Error("Managed download received an invalid redirect URL."));
+          return;
+        }
+        void downloadAttempt({ ...options, url: redirectedUrl }, redirectCount + 1).then(resolve, reject);
         return;
       }
       if (response.statusCode !== 200) {
