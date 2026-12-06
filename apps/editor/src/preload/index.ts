@@ -120,6 +120,11 @@ import {
   type DebuggerAdapterInstallResult,
   type DebuggerAdapterStatus,
 } from "../shared/editor/debugging/debugger";
+import type {
+  DapClientEvent,
+  DapLaunchRequest,
+  DapSessionSnapshot,
+} from "../shared/editor/debugging/dap";
 import {
   type UpdateActionResult,
   type UpdateInfo,
@@ -461,6 +466,20 @@ contextBridge.exposeInMainWorld("axon", {
     id: DebuggerAdapterId,
   ): Promise<DebuggerAdapterInstallResult> =>
     ipcRenderer.invoke("debugger:installAdapter", id),
+  startDebuggerSession: (
+    request: DapLaunchRequest,
+  ): Promise<DapSessionSnapshot> => ipcRenderer.invoke("debugger:start", request),
+  requestDebugger: (
+    sessionId: string,
+    command: string,
+    argumentsValue?: Record<string, unknown>,
+  ) => ipcRenderer.invoke("debugger:request", sessionId, command, argumentsValue),
+  stopDebuggerSession: (sessionId: string): Promise<boolean> =>
+    ipcRenderer.invoke("debugger:stop", sessionId),
+  getDebuggerSnapshot: (
+    sessionId: string,
+  ): Promise<DapSessionSnapshot | null> =>
+    ipcRenderer.invoke("debugger:snapshot", sessionId),
   stopLanguageServers: (
     folderPath: string,
   ): Promise<LanguageServerLifecycleResult> =>
@@ -856,6 +875,11 @@ contextBridge.exposeInMainWorld("axon", {
       callback(event);
     ipcRenderer.on("languageTools:progress", handler);
     return () => ipcRenderer.removeListener("languageTools:progress", handler);
+  },
+  onDebuggerEvent: (callback: (event: DapClientEvent) => void) => {
+    const handler = (_event: unknown, event: DapClientEvent) => callback(event);
+    ipcRenderer.on("debugger:event", handler);
+    return () => ipcRenderer.removeListener("debugger:event", handler);
   },
   onTaskOutput: (callback: (event: TaskOutputEvent) => void) => {
     const handler = (_: unknown, event: TaskOutputEvent) => callback(event);

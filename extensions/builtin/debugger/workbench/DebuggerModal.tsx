@@ -3,12 +3,13 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Bug, CircleDot, Download, LoaderCircle, Play, X } from "lucide-react";
+import { Bug, CircleDot, Download, LoaderCircle, Play, SkipBack, SkipForward, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type {
   DebuggerAdapterId,
   DebuggerAdapterStatus,
 } from "@axon-editor/shared/editor/debugging/debugger";
+import type { DapSessionSnapshot } from "@axon-editor/shared/editor/debugging/dap";
 
 interface Breakpoint {
   filePath: string;
@@ -30,9 +31,20 @@ export default function DebuggerModal({
   const [adapterStatuses, setAdapterStatuses] = useState<DebuggerAdapterStatus[]>([]);
   const [installingType, setInstallingType] = useState<DebuggerAdapterId | null>(null);
   const [setupMessage, setSetupMessage] = useState<string | null>(null);
+  const [session, setSession] = useState<DapSessionSnapshot | null>(null);
+  const [watchExpression, setWatchExpression] = useState("");
+  const [watchResult, setWatchResult] = useState<string | null>(null);
 
   useEffect(() => {
     void window.axon.listDebuggerAdapters().then(setAdapterStatuses);
+  }, []);
+
+  useEffect(() => {
+    const dispose = window.axon.onDebuggerEvent((event) => {
+      if (event.type === "snapshot") setSession(event.snapshot);
+      if (event.type === "closed") setSession(null);
+    });
+    return dispose;
   }, []);
 
   const installAdapter = (id: DebuggerAdapterId) => {
@@ -42,6 +54,40 @@ export default function DebuggerModal({
       setSetupMessage(result.message);
       return window.axon.listDebuggerAdapters();
     }).then(setAdapterStatuses).finally(() => setInstallingType(null));
+  };
+
+  const startDebugger = (id: DebuggerAdapterId) => {
+    if (!activeFilePath) return;
+    const pathParts = activeFilePath.split(/[\\/]/u);
+    const cwd = pathParts.slice(0, -1).join("/") || ".";
+    setSetupMessage(null);
+    void window.axon.startDebuggerSession({
+      adapterId: id,
+      program: activeFilePath,
+      cwd,
+      args: [],
+    }).then(setSession).catch((error: Error) => setSetupMessage(error.message));
+  };
+
+  const stopDebugger = () => {
+    if (session) void window.axon.stopDebuggerSession(session.sessionId).then(() => setSession(null));
+  };
+
+  const sendDebuggerRequest = (command: string, argumentsValue?: Record<string, unknown>) => {
+    if (!session) return;
+    void window.axon.requestDebugger(session.sessionId, command, argumentsValue);
+  };
+
+  const evaluateWatch = () => {
+    if (!session || !watchExpression.trim()) return;
+    void window.axon.requestDebugger(session.sessionId, "evaluate", {
+      expression: watchExpression,
+      frameId: session.stackFrames[0]?.id,
+      context: "watch",
+    }).then((response) => {
+      const body = (response as { body?: { result?: string } }).body;
+      setWatchResult(body?.result ?? "No value returned.");
+    });
   };
 
   useEffect(() => {
@@ -82,7 +128,8 @@ export default function DebuggerModal({
                   const status = adapterStatuses.find((candidate) => candidate.id === type);
                   const adapterId = type as DebuggerAdapterId;
                   const isInstalling = installingType === adapterId;
-                  return <div key={type} className="flex items-center gap-1.5 rounded border border-[var(--axon-panel-border)] px-2 py-1.5 text-[11px]"><Play size={12} className="opacity-45" /><span>{status?.label ?? type}</span><span className="opacity-50">{status?.state ?? "checking"}</span>{status?.state !== "installed" && <button type="button" aria-label={`Install ${type} debugger adapter`} disabled={isInstalling || status?.state === "unsupported"} onClick={() => installAdapter(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100 disabled:cursor-default disabled:opacity-35">{isInstalling ? <LoaderCircle size={12} className="animate-spin" /> : <Download size={12} />}<span>Install</span></button>}</div>;
+                  const isActive = session?.adapterId === adapterId;
+                  return <div key={type} className="flex items-center gap-1.5 rounded border border-[var(--axon-panel-border)] px-2 py-1.5 text-[11px]"><Play size={12} className="opacity-45" /><span>{status?.label ?? type}</span><span className="opacity-50">{status?.state ?? "checking"}</span>{status?.state === "installed" && <button type="button" aria-label={`${isActive ? "Stop" : "Start"} ${type} debugger`} onClick={() => isActive ? stopDebugger() : startDebugger(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100">{isActive ? <Square size={12} /> : <Play size={12} />}<span>{isActive ? "Stop" : "Start"}</span></button>}{status?.state !== "installed" && <button type="button" aria-label={`Install ${type} debugger adapter`} disabled={isInstalling || status?.state === "unsupported"} onClick={() => installAdapter(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100 disabled:cursor-default disabled:opacity-35">{isInstalling ? <LoaderCircle size={12} className="animate-spin" /> : <Download size={12} />}<span>Install</span></button>}</div>;
                 })}
               </div>
               {setupMessage && <div className="mt-3 text-[11px] opacity-65">{setupMessage}</div>}
@@ -93,6 +140,7 @@ export default function DebuggerModal({
             <div className="text-[11px] uppercase tracking-[0.14em] opacity-45">Breakpoints</div>
             {breakpoints.length ? breakpoints.map((breakpoint) => <div key={`${breakpoint.filePath}:${breakpoint.lineNumber}`} className="mt-2 flex items-center gap-2 text-[11px]"><CircleDot size={12} className="shrink-0 text-[var(--axon-error-foreground)]" /><span className="min-w-0 truncate">{breakpoint.filePath}</span><span className="opacity-55">:{breakpoint.lineNumber}</span></div>) : <div className="mt-3 text-[11px] opacity-55">Click the gutter beside a line to add a breakpoint.</div>}
             {activeFilePath && <div className="mt-6 border-t border-[var(--axon-panel-border)] pt-3 text-[10px] opacity-45">Active file: {activeFilePath}</div>}
+            {session && <div className="mt-6 border-t border-[var(--axon-panel-border)] pt-3"><div className="flex items-center justify-between"><div className="text-[11px] uppercase tracking-[0.14em] opacity-45">{session.state} · Threads</div><div className="flex gap-1"><button type="button" aria-label="Continue" onClick={() => sendDebuggerRequest("continue", { threadId: session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><Play size={12} /></button><button type="button" aria-label="Step over" onClick={() => sendDebuggerRequest("next", { threadId: session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><SkipForward size={12} /></button><button type="button" aria-label="Step out" onClick={() => sendDebuggerRequest("stepOut", { threadId: session.threads[0]?.id })} className="cursor-pointer opacity-65 hover:opacity-100"><SkipBack size={12} /></button></div></div>{session.threads.map((thread) => <div key={thread.id} className="mt-2 text-[11px]">{thread.name}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Stack</div>{session.stackFrames.map((frame) => <div key={frame.id} className="mt-2 truncate text-[11px]">{frame.name}{frame.filePath && ` · ${frame.filePath}:${frame.lineNumber ?? "?"}`}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Variables</div>{session.variables.map((variable) => <div key={variable.name} className="mt-2 truncate text-[11px]"><span className="opacity-65">{variable.name}</span> = {variable.value}</div>)}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Watch</div><div className="mt-2 flex gap-1"><input value={watchExpression} onChange={(event) => setWatchExpression(event.target.value)} onKeyDown={(event) => event.key === "Enter" && evaluateWatch()} placeholder="Expression" className="min-w-0 flex-1 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-editor-background)] px-1.5 py-1 text-[11px] outline-none" /><button type="button" onClick={evaluateWatch} className="cursor-pointer rounded border border-[var(--axon-panel-border)] px-1.5 py-1 text-[10px] opacity-70 hover:opacity-100">Eval</button></div>{watchResult && <div className="mt-2 truncate text-[11px] opacity-70">{watchResult}</div>}<div className="mt-4 text-[11px] uppercase tracking-[0.14em] opacity-45">Debug Console</div>{session.console.map((entry, index) => <div key={`${entry.category}:${index}`} className="mt-2 whitespace-pre-wrap text-[11px] opacity-70">{entry.output}</div>)}</div>}
           </aside>
         </div>
       </section>

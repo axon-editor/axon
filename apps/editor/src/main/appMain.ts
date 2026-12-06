@@ -105,6 +105,8 @@ import {
 import { registerTerminalHandlers } from "./terminal/handlers";
 import { registerDebuggerHandlers } from "./debugger/handlers/handlers";
 import { DebuggerAdapterManager } from "./debugger/setup/manager";
+import { registerDapHandlers } from "./debugger/dap/handlers";
+import { DapSessionManager } from "./debugger/dap/manager";
 
 // Packaging is the source of truth, not NODE_ENV. A packaged build always runs
 // production paths even if the parent shell exports NODE_ENV, and an unpackaged
@@ -526,6 +528,7 @@ registerManagedLanguageToolHandlers(
   new ManagedLanguageToolManager({ sendToRenderer }),
 );
 registerDebuggerHandlers(new DebuggerAdapterManager());
+registerDapHandlers(new DapSessionManager(sendToRenderer));
 registerSettingsHandlers({
   authorizeWorkspaceRoot: (rendererId, rootPath, persist) =>
     workspaceCapabilities.authorize(rendererId, rootPath, persist),

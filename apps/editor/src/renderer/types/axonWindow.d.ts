@@ -89,6 +89,11 @@ import type {
   DebuggerAdapterStatus,
 } from "../../shared/editor/debugging/debugger";
 import type {
+  DapClientEvent,
+  DapLaunchRequest,
+  DapSessionSnapshot,
+} from "../../shared/editor/debugging/dap";
+import type {
   SpotifyActionResult,
   SpotifyAuthResult,
   SpotifyDevicesResult,
@@ -350,6 +355,21 @@ declare global {
       installDebuggerAdapter: (
         id: DebuggerAdapterId,
       ) => Promise<DebuggerAdapterInstallResult>;
+      startDebuggerSession: (
+        request: DapLaunchRequest,
+      ) => Promise<DapSessionSnapshot>;
+      requestDebugger: (
+        sessionId: string,
+        command: string,
+        argumentsValue?: Record<string, unknown>,
+      ) => Promise<unknown>;
+      stopDebuggerSession: (sessionId: string) => Promise<boolean>;
+      getDebuggerSnapshot: (
+        sessionId: string,
+      ) => Promise<DapSessionSnapshot | null>;
+      onDebuggerEvent: (
+        callback: (event: DapClientEvent) => void,
+      ) => () => void;
       onManagedLanguageToolProgress: (
         callback: (event: ManagedLanguageToolProgress) => void,
       ) => () => void;
