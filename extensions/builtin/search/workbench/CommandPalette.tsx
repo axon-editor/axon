@@ -39,6 +39,7 @@ const PAGE_NAVIGATION_STEP = 6;
 interface Props {
   tree: FileNode | null;
   folderPath: string | null;
+  openFilePaths: string[];
   open: boolean;
   commands: CommandPaletteCommand[];
   onClose: () => void;
@@ -64,6 +65,7 @@ type PaletteItem =
       title: string;
       subtitle: string;
       file: FileNode;
+      isOpen: boolean;
       score: number;
     };
 
@@ -98,6 +100,7 @@ function commandIcon(commandId: AxonCommand): LucideIcon {
 export default function CommandPalette({
   tree,
   folderPath,
+  openFilePaths,
   open,
   commands,
   onClose,
@@ -112,6 +115,7 @@ export default function CommandPalette({
 
   const treeFiles = useMemo(() => (tree ? flattenTree(tree) : []), [tree]);
   const allFiles = projectFiles.length > 0 ? projectFiles : treeFiles;
+  const openFileSet = useMemo(() => new Set(openFilePaths), [openFilePaths]);
 
   useEffect(() => {
     if (!folderPath) {
@@ -173,9 +177,11 @@ export default function CommandPalette({
 
     const fileLimit =
       normalizedQuery.length > 0 ? FILE_RESULT_LIMIT : EMPTY_FILE_RESULT_LIMIT;
-    const fileItems = searchFiles(allFiles, normalizedQuery, fileLimit).map<
-      PaletteItem
-    >(({ file, score }) => {
+    const fileItems = searchFiles(
+      allFiles,
+      normalizedQuery,
+      fileLimit,
+    ).map<Extract<PaletteItem, { type: "file" }>>(({ file, score }) => {
       const parts = file.path.split("/");
       const title = parts.pop() ?? file.path;
       return {
@@ -184,16 +190,20 @@ export default function CommandPalette({
         title,
         subtitle: parts.join("/"),
         file,
+        isOpen: openFileSet.has(file.path),
         score,
       };
     });
 
     if (normalizedQuery.length > 0) return fileItems;
+    const openFileItems = fileItems.filter((item) => item.isOpen);
+    const otherFileItems = fileItems.filter((item) => !item.isOpen);
     return [
-      ...fileItems,
+      ...openFileItems,
+      ...otherFileItems,
       ...commandItems.slice(0, COMMAND_RESULT_LIMIT),
     ].slice(0, PALETTE_RESULT_LIMIT);
-  }, [allFiles, commands, query]);
+  }, [allFiles, commands, openFileSet, query]);
 
   // reset state every time palette opens; the shared search input focuses itself
   useEffect(() => {
@@ -355,6 +365,11 @@ export default function CommandPalette({
             >
               {getFileIcon(item.title)}
               <span className="text-[13px] truncate">{item.title}</span>
+              {item.isOpen && (
+                <span className="shrink-0 rounded border border-[var(--axon-panel-border)] px-1.5 py-0.5 text-[10px] text-[var(--axon-editor-foreground)] opacity-45">
+                  open
+                </span>
+              )}
               <span className="ml-auto max-w-48 shrink-0 truncate text-[11px] text-[var(--axon-editor-foreground)] opacity-35">
                 {item.subtitle}
               </span>

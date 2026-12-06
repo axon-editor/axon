@@ -81,6 +81,7 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
     language,
     languageToolsContribution,
     languageToolsOpen,
+    layout,
     loading,
     paletteCommands,
     paletteOpen,
@@ -167,6 +168,9 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
           <CommandPalette
             tree={tree}
             folderPath={folderPath}
+            openFilePaths={Array.from(
+              new Set(layout.panes.flatMap((pane) => pane.openTabs)),
+            )}
             open={paletteOpen}
             commands={paletteCommands}
             onClose={() => setPaletteOpen(false)}
