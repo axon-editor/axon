@@ -15,6 +15,8 @@ import { requestCodeSnapshot } from "@axon-builtin-code-snapshot/lib/codeSnapsho
 
 export type EditorActionRequest =
   | "definition"
+  | "peek-definition"
+  | "quick-fix"
   | "references"
   | "rename"
   | "format"
@@ -32,12 +34,13 @@ interface UseEditorActionsOptions {
 }
 
 const monacoActionByRequest: Record<
-  Exclude<EditorActionRequest, "definition" | "inspect-token" | "snapshot">,
+  Exclude<EditorActionRequest, "definition" | "peek-definition" | "inspect-token" | "snapshot">,
   string
 > = {
   references: "editor.action.referenceSearch.trigger",
   rename: "editor.action.rename",
   format: "editor.action.formatDocument",
+  "quick-fix": "editor.action.quickFix",
 };
 
 export function useEditorActions({
@@ -110,6 +113,11 @@ export function useEditorActions({
             void editor.getAction("editor.action.revealDefinition")?.run();
           }
         });
+        return;
+      }
+
+      if (action === "peek-definition") {
+        void editor.getAction("editor.action.peekDefinition")?.run();
         return;
       }
 

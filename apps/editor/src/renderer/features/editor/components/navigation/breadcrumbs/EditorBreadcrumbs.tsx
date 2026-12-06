@@ -3,15 +3,17 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ChevronRight } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ChevronRight, History } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { type FileSymbol } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileSymbols";
 import BufferSymbolsPopover from "./BufferSymbolsPopover";
+import FileTimelinePopover from "../timeline/FileTimelinePopover";
 
 interface Props {
   activeSymbol: FileSymbol | undefined;
   breadcrumbSegments: string[];
   filePath: string;
+  folderPath: string | null;
   open: boolean;
   symbols: FileSymbol[];
   onSelectSymbol: (symbol: FileSymbol) => void;
@@ -23,6 +25,7 @@ export default function EditorBreadcrumbs({
   activeSymbol,
   breadcrumbSegments,
   filePath,
+  folderPath,
   open,
   symbols,
   onSelectSymbol,
@@ -30,9 +33,10 @@ export default function EditorBreadcrumbs({
   onClose,
 }: Props) {
   const breadcrumbRootRef = useRef<HTMLDivElement | null>(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !timelineOpen) return;
 
     // The symbol browser is visually attached to the breadcrumb bar, but it is
     // still an overlay over the editor. Listening at the document boundary lets
@@ -48,9 +52,12 @@ export default function EditorBreadcrumbs({
         return;
       }
       onClose();
+      setTimelineOpen(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      onClose();
+      setTimelineOpen(false);
     };
 
     document.addEventListener("pointerdown", handlePointerDown, true);
@@ -59,7 +66,7 @@ export default function EditorBreadcrumbs({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [onClose, open]);
+  }, [onClose, open, timelineOpen]);
 
   return (
     <div
@@ -122,6 +129,20 @@ export default function EditorBreadcrumbs({
           symbols={symbols}
           onSelect={onSelectSymbol}
         />
+      )}
+      {folderPath && (
+        <button
+          type="button"
+          aria-label="Show file timeline"
+          title="Show file timeline"
+          onClick={() => setTimelineOpen((current) => !current)}
+          className="ml-auto flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--axon-editor-foreground)] opacity-45 transition-colors hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+        >
+          <History size={13} />
+        </button>
+      )}
+      {timelineOpen && folderPath && (
+        <FileTimelinePopover filePath={filePath} folderPath={folderPath} />
       )}
     </div>
   );

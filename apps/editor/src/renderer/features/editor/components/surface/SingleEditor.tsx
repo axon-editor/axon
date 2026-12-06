@@ -22,9 +22,9 @@ import {
   RICH_SEMANTIC_DECORATION_LANGUAGES,
 } from "@axon-editor/services/lsp/renderer/semanticTokens/decorations/semanticTokenDecorations";
 import { onDidUpdateSemanticTokens } from "@axon-editor/services/lsp/renderer/semanticTokens/lsp/lspSemanticTokens";
-import EditorBreadcrumbHeader from "../navigation/EditorBreadcrumbHeader";
+import EditorBreadcrumbHeader from "../navigation/breadcrumbs/EditorBreadcrumbHeader";
 import MonacoEditorSurface from "./MonacoEditorSurface";
-import TokenInspectorModal from "../navigation/TokenInspectorModal";
+import TokenInspectorModal from "../navigation/inspection/TokenInspectorModal";
 import {
   getModel,
   detectLanguage,
@@ -788,6 +788,7 @@ export default function SingleEditor({
       cursorLine={cursorPosition.line}
       editorRef={editorRef}
       filePath={filePath}
+      folderPath={folderPath}
       largeDocument={largeDocument}
       liveContent={liveContent}
     />

@@ -34,6 +34,8 @@ export const AXON_COMMANDS = {
   OPEN_LANGUAGE_TOOLS: "open-language-tools",
   INSPECT_EDITOR_TOKEN: "inspect-editor-token",
   GO_TO_DEFINITION: "go-to-definition",
+  PEEK_DEFINITION: "peek-definition",
+  QUICK_FIX: "quick-fix",
   FIND_REFERENCES: "find-references",
   RENAME_SYMBOL: "rename-symbol",
   FORMAT_DOCUMENT: "format-document",

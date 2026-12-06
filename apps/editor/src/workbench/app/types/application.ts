@@ -24,6 +24,8 @@ export type RefreshGitStatus = (options?: {
 
 export type EditorActionRequest =
   | "definition"
+  | "peek-definition"
+  | "quick-fix"
   | "references"
   | "rename"
   | "format"

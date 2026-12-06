@@ -341,6 +341,14 @@ export function useAppCommandRunner({
           if (!requireTrustedWorkspace("Language server navigation")) break;
           runEditorAction("definition");
           break;
+        case AXON_COMMANDS.PEEK_DEFINITION:
+          if (!requireTrustedWorkspace("Language server navigation")) break;
+          runEditorAction("peek-definition");
+          break;
+        case AXON_COMMANDS.QUICK_FIX:
+          if (!requireTrustedWorkspace("Language server code actions")) break;
+          runEditorAction("quick-fix");
+          break;
         case AXON_COMMANDS.FIND_REFERENCES:
           if (!requireTrustedWorkspace("Language server navigation")) break;
           runEditorAction("references");

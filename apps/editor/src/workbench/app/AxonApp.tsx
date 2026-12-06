@@ -68,6 +68,7 @@ import {
 import "../../renderer/App.css";
 import { useCliToolInstallPrompt } from "../../renderer/features/cli/useCliToolInstallPrompt";
 import { useLanguageToolInstallPrompt } from "../../renderer/features/languageTools/useLanguageToolInstallPrompt";
+import { type EditorActionRequest } from "./types/application";
 import { useManagedLanguageToolInstallations } from "../../renderer/features/languageTools/useManagedLanguageToolInstallations";
 import { useSpotify } from "@axon-builtin-spotify/lib/useSpotify";
 import { useWindowFullScreen } from "./lib/ui/useWindowFullScreen";
@@ -711,23 +712,11 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     void requestCloseTab(layout.activePaneId, activeFile);
   };
   const runEditorAction = useCallback(
-    (
-      action:
-        | "definition"
-        | "references"
-        | "rename"
-        | "format"
-        | "snapshot"
-        | "inspect-token",
-    ) => {
+    (action: EditorActionRequest) => {
       const activeFile = activePane?.activeFile;
       if (!activeFile) return;
-      // App owns global commands, but SingleEditor owns Monaco. Keeping this
-      // as a small typed browser event lets the command palette, shortcuts,
-      // and future menu items trigger editor-native behavior without leaking
-      // Monaco action ids into the app shell. When real LSP providers are
-      // registered later, this bridge can stay the same while Monaco receives
-      // richer definitions and references behind the scenes.
+      // App owns global commands while SingleEditor owns Monaco; this typed
+      // browser event keeps command surfaces independent from Monaco ids.
       window.dispatchEvent(
         new CustomEvent("axon:editorAction", {
           detail: { path: activeFile, action },

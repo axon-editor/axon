@@ -125,6 +125,11 @@ export function createEditorSurfaceOptions({
       vertical: "auto",
       horizontal: "auto",
       useShadows: false,
+      verticalScrollbarSize: 10,
+      horizontalScrollbarSize: 10,
+      arrowSize: 0,
+      alwaysConsumeMouseWheel: false,
+      ignoreHorizontalScrollbarInContentHeight: true,
     },
     quickSuggestions:
       documentFeaturesEnabled && editorSettings.quickSuggestionsEnabled

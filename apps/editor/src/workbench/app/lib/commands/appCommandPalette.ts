@@ -218,6 +218,22 @@ export function buildAppPaletteCommands({
       disabled: !activeFilePath || !workspaceTrusted,
     },
     {
+      id: AXON_COMMANDS.PEEK_DEFINITION,
+      title: "Peek Definition",
+      group: "Navigation",
+      subtitle: activeFilePath ? "Preview the symbol definition in place" : "Select a file first",
+      keywords: ["definition", "peek", "symbol"],
+      disabled: !activeFilePath || !workspaceTrusted,
+    },
+    {
+      id: AXON_COMMANDS.QUICK_FIX,
+      title: "Quick Fix",
+      group: "Language",
+      subtitle: activeFilePath ? "Apply an available code action at the cursor" : "Select a file first",
+      keywords: ["quick fix", "code action", "lightbulb", "diagnostic"],
+      disabled: !activeFilePath || !workspaceTrusted,
+    },
+    {
       id: AXON_COMMANDS.FIND_REFERENCES,
       title: "Find References",
       group: "Navigation",

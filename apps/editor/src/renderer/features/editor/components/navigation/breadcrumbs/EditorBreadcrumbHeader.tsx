@@ -6,13 +6,14 @@
 import { useCallback, useMemo, useState, type RefObject } from "react";
 import * as monaco from "monaco-editor";
 import { collectFileSymbols } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileSymbols";
-import { normalizePath } from "../../lib/formatting/editorDocumentHelpers";
+import { normalizePath } from "../../../lib/formatting/editorDocumentHelpers";
 import EditorBreadcrumbs from "./EditorBreadcrumbs";
 
 interface Props {
   cursorLine: number;
   editorRef: RefObject<monaco.editor.IStandaloneCodeEditor | null>;
   filePath: string;
+  folderPath: string | null;
   largeDocument: boolean;
   liveContent: string;
 }
@@ -21,6 +22,7 @@ export default function EditorBreadcrumbHeader({
   cursorLine,
   editorRef,
   filePath,
+  folderPath,
   largeDocument,
   liveContent,
 }: Props) {
@@ -58,6 +60,7 @@ export default function EditorBreadcrumbHeader({
       activeSymbol={activeSymbol}
       breadcrumbSegments={breadcrumbSegments}
       filePath={filePath}
+      folderPath={folderPath}
       open={open}
       symbols={symbols}
       onSelectSymbol={jumpToSymbol}
