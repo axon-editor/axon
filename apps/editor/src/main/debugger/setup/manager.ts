@@ -5,9 +5,7 @@
 
 import { app } from "electron";
 import { execFile } from "child_process";
-import { createHash } from "crypto";
 import fs from "fs/promises";
-import https from "https";
 import path from "path";
 import { promisify } from "util";
 import type {
@@ -18,6 +16,7 @@ import type {
 import { getDeveloperToolSpawnEnvironment } from "../../process/environment";
 import { resolveRuntimeCommand, runManagedToolCommand } from "../../languageTools/install/ecosystemInstaller";
 import { NodeRuntimeManager } from "./runtime/nodeRuntime";
+import { downloadVerifiedArchive } from "../download/downloadArchive";
 
 const execFileAsync = promisify(execFile);
 const DEBUGGER_ROOT = "debugger-adapters";
@@ -26,8 +25,6 @@ const DEBUGPY_VERSION = "1.8.22";
 const JS_DEBUG_VERSION = "v1.140.1";
 const JS_DEBUG_SHA256 = "c72fab31bcbfdce6ad1f42adfd28eff8d4681dd3b03b5e2e6f9e72e6f9927faf";
 const JS_DEBUG_URL = `https://github.com/microsoft/vscode-js-debug/releases/download/${JS_DEBUG_VERSION}/js-debug-dap-${JS_DEBUG_VERSION}.tar.gz`;
-const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024;
-const MAX_REDIRECTS = 3;
 
 const adapterLabels: Record<DebuggerAdapterId, string> = {
   node: "Node.js",
@@ -159,46 +156,11 @@ export class DebuggerAdapterManager {
     await fs.mkdir(stagingRoot, { recursive: true });
     // The archive is downloaded into Axon's private root, verified, and only
     // then extracted so a failed or tampered release cannot replace the adapter.
-    const archive = await downloadArchive(JS_DEBUG_URL);
-    const digest = createHash("sha256").update(archive).digest("hex");
-    if (digest !== JS_DEBUG_SHA256) throw new Error("The downloaded js-debug archive failed SHA-256 verification.");
+    const archive = await downloadVerifiedArchive({ url: JS_DEBUG_URL, sha256: JS_DEBUG_SHA256, maxBytes: 32 * 1024 * 1024 });
     await fs.writeFile(archivePath, archive);
     await execFileAsync("tar", ["-xzf", archivePath, "-C", stagingRoot]);
     await fs.rm(finalRoot, { recursive: true, force: true });
     await fs.rename(path.join(stagingRoot, "js-debug"), finalRoot);
     return this.success("node", `js-debug ${JS_DEBUG_VERSION} installed in Axon’s managed tools directory.`);
   }
-}
-
-function downloadArchive(url: string, redirectCount = 0): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    https.get(url, (response) => {
-      if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-        response.resume();
-        if (redirectCount >= MAX_REDIRECTS) {
-          reject(new Error("js-debug download exceeded the redirect limit."));
-          return;
-        }
-        void downloadArchive(response.headers.location, redirectCount + 1).then(resolve, reject);
-        return;
-      }
-      if (response.statusCode !== 200) {
-        response.resume();
-        reject(new Error(`js-debug download failed with HTTP ${response.statusCode ?? "unknown"}.`));
-        return;
-      }
-      const chunks: Buffer[] = [];
-      let totalBytes = 0;
-      response.on("data", (chunk: Buffer) => {
-        totalBytes += chunk.length;
-        if (totalBytes > MAX_DOWNLOAD_BYTES) {
-          response.destroy(new Error("js-debug download exceeded the size limit."));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      response.once("end", () => resolve(Buffer.concat(chunks)));
-      response.once("error", reject);
-    }).once("error", reject);
-  });
 }

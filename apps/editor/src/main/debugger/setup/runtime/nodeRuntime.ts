@@ -5,17 +5,14 @@
 
 import { app } from "electron";
 import { execFile } from "child_process";
-import { createHash } from "crypto";
 import fs from "fs/promises";
-import https from "https";
 import path from "path";
 import { promisify } from "util";
 import { resolveRuntimeCommand } from "../../../languageTools/install/ecosystemInstaller";
+import { downloadVerifiedArchive } from "../../download/downloadArchive";
 
 const execFileAsync = promisify(execFile);
 const NODE_VERSION = "v24.23.0";
-const MAX_DOWNLOAD_BYTES = 80 * 1024 * 1024;
-const MAX_REDIRECTS = 3;
 
 const NODE_RELEASES: Record<string, { archive: string; sha256: string; root: string; executable: string }> = {
   "darwin-arm64": { archive: "node-v24.23.0-darwin-arm64.tar.gz", sha256: "fceeebf57c1f4f18aa6aa92114e60e3a55fa8a31210fffac52a2886b24a957c6", root: "node-v24.23.0-darwin-arm64", executable: "bin/node" },
@@ -51,43 +48,11 @@ export class NodeRuntimeManager {
     const stagingRoot = path.join(this.root, "staging");
     await fs.mkdir(path.dirname(archivePath), { recursive: true });
     await fs.mkdir(stagingRoot, { recursive: true });
-    const archive = await downloadArchive(`https://nodejs.org/dist/${NODE_VERSION}/${release.archive}`);
-    const digest = createHash("sha256").update(archive).digest("hex");
-    if (digest !== release.sha256) throw new Error("The downloaded Node.js runtime failed SHA-256 verification.");
+    const archive = await downloadVerifiedArchive({ url: `https://nodejs.org/dist/${NODE_VERSION}/${release.archive}`, sha256: release.sha256 });
     await fs.writeFile(archivePath, archive);
     await execFileAsync("tar", ["-xf", archivePath, "-C", stagingRoot]);
     await fs.rm(path.join(this.root, release.root), { recursive: true, force: true });
     await fs.rename(path.join(stagingRoot, release.root), path.join(this.root, release.root));
     return path.join(this.root, release.root, release.executable);
   }
-}
-
-function downloadArchive(url: string, redirectCount = 0): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    https.get(url, (response) => {
-      if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-        response.resume();
-        if (redirectCount >= MAX_REDIRECTS) return reject(new Error("Node.js download exceeded the redirect limit."));
-        void downloadArchive(response.headers.location, redirectCount + 1).then(resolve, reject);
-        return;
-      }
-      if (response.statusCode !== 200) {
-        response.resume();
-        reject(new Error(`Node.js download failed with HTTP ${response.statusCode ?? "unknown"}.`));
-        return;
-      }
-      const chunks: Buffer[] = [];
-      let totalBytes = 0;
-      response.on("data", (chunk: Buffer) => {
-        totalBytes += chunk.length;
-        if (totalBytes > MAX_DOWNLOAD_BYTES) {
-          response.destroy(new Error("Node.js download exceeded the size limit."));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      response.once("end", () => resolve(Buffer.concat(chunks)));
-      response.once("error", reject);
-    }).once("error", reject);
-  });
 }
