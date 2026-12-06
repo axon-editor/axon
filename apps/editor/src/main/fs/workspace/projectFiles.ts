@@ -14,8 +14,10 @@ export interface ProjectFileEntry {
 }
 
 
-export function shouldSkipProjectFilePath(candidatePath: string) {
-  const normalizedPath = candidatePath.replace(/\\/g, "/");
+export function shouldSkipProjectFilePath(candidatePath: string, workspaceRoot?: string) {
+  const normalizedPath = workspaceRoot
+    ? path.relative(path.resolve(workspaceRoot), path.resolve(candidatePath)).replace(/\\/g, "/")
+    : candidatePath.replace(/\\/g, "/");
   const segments = normalizedPath.split("/").filter(Boolean);
   return segments.some((segment) => {
     if (isGeneratedDirectoryName(segment)) return true;
@@ -44,7 +46,7 @@ export async function listProjectFiles(
     const directories = pending.splice(-DIRECTORY_READ_CONCURRENCY);
     const directoryEntries = await Promise.all(
       directories.map(async (directory) => {
-        if (shouldSkipProjectFilePath(directory)) return null;
+        if (shouldSkipProjectFilePath(directory, root)) return null;
         try {
           return {
             directory,
@@ -64,7 +66,7 @@ export async function listProjectFiles(
       )) {
         if (files.length >= limit) break;
         const absolutePath = path.join(directory, entry.name);
-        if (shouldSkipProjectFilePath(absolutePath)) continue;
+        if (shouldSkipProjectFilePath(absolutePath, root)) continue;
         if (entry.isDirectory()) {
           pending.push(absolutePath);
           continue;

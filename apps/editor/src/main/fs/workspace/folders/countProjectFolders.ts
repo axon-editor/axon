@@ -17,7 +17,7 @@ export async function countProjectFolders(rootPath: string) {
     const directories = pending.splice(-DIRECTORY_READ_CONCURRENCY);
     const directoryEntries = await Promise.all(
       directories.map(async (directory) => {
-        if (shouldSkipProjectFilePath(directory)) return null;
+        if (shouldSkipProjectFilePath(directory, rootPath)) return null;
         try {
           return { directory, entries: await fs.readdir(directory, { withFileTypes: true }) };
         } catch {
@@ -31,7 +31,7 @@ export async function countProjectFolders(rootPath: string) {
       for (const entry of result.entries) {
         if (!entry.isDirectory()) continue;
         const childPath = path.join(result.directory, entry.name);
-        if (shouldSkipProjectFilePath(childPath)) continue;
+        if (shouldSkipProjectFilePath(childPath, rootPath)) continue;
         folderCount += 1;
         pending.push(childPath);
       }
