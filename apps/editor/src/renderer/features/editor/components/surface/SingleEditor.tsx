@@ -49,6 +49,7 @@ import useGitLineDecorations from "../../lib/git/useGitLineDecorations";
 import useGitLineTrace from "../../lib/git/useGitLineTrace";
 import { useAxonBufferDocument } from "../../lib/buffer/loading/useAxonBufferDocument";
 import { useEditorSave } from "../../lib/hooks/persistence/useEditorSave";
+import { useEditorBreakpoints } from "../../lib/hooks/debugging/useEditorBreakpoints";
 import {
   AXON_EDITOR_SAVE_EVENT,
   type EditorSaveEventDetail,
@@ -100,6 +101,7 @@ export default function SingleEditor({
     useState<TokenInspectorReport | null>(null);
 
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  useEditorBreakpoints(editorRef, filePath, editorReadyNonce);
   const suggestTimerRef = useRef<number | null>(null);
   const lspSyncTimerRef = useRef<number | null>(null);
   const semanticDecorationTimerRef = useRef<number | null>(null);

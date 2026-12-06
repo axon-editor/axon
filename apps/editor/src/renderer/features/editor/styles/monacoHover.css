@@ -286,3 +286,11 @@
     animation: none !important;
   }
 }
+.axon-editor-breakpoint-glyph {
+  width: 8px;
+  height: 8px;
+  margin: 6px 0 0 5px;
+  border-radius: 999px;
+  background: var(--axon-error-foreground);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--axon-error-foreground) 18%, transparent);
+}

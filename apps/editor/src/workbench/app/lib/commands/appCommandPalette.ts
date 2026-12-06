@@ -174,6 +174,16 @@ export function buildAppPaletteCommands({
       disabled: !folderPath || !workspaceTrusted,
     },
     {
+      id: AXON_COMMANDS.OPEN_DEBUGGER,
+      title: "Open Debugger",
+      group: "Workspace",
+      subtitle: !workspaceTrusted
+        ? "Trust this workspace before opening the debugger"
+        : "Open breakpoints and debug adapter controls",
+      keywords: ["debug", "debugger", "breakpoint", "run"],
+      disabled: !workspaceTrusted,
+    },
+    {
       id: AXON_COMMANDS.OPEN_FILE_OUTLINE,
       title: "File Outline",
       group: "Navigation",

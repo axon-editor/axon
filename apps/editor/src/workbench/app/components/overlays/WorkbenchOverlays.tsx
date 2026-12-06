@@ -26,6 +26,9 @@ const SourceControlModal = React.lazy(
 const TestExplorerModal = React.lazy(
   () => import("@axon-builtin-testing/TestExplorerModal"),
 );
+const DebuggerModal = React.lazy(
+  () => import("@axon-builtin-debugger/DebuggerModal"),
+);
 const TaskRunnerModal = React.lazy(
   () => import("@axon-builtin-tasks/TaskRunnerModal"),
 );
@@ -60,6 +63,7 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
     activeRootId,
     appendOutput,
     diagnostics,
+    debuggerOpen,
     diffFilePath,
     diffOpen,
     extensionState,
@@ -103,6 +107,7 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
     setTaskRunnerOpen,
     setTerminalOpen,
     setTestExplorerOpen,
+    setDebuggerOpen,
     setUpdateModalOpen,
     setWorkspaceOverviewOpen,
     setWorkspaceSearchOpen,
@@ -164,6 +169,13 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
   return (
     <>
       <React.Suspense fallback={null}>
+        {debuggerOpen && (
+          <DebuggerModal
+            activeFilePath={activePane?.activeFile ?? null}
+            debuggerTypes={extensionState?.contributionRegistry.debuggerProviders.map((record) => record.contribution.type) ?? []}
+            onClose={() => setDebuggerOpen(false)}
+          />
+        )}
         {paletteOpen && (
           <CommandPalette
             tree={tree}

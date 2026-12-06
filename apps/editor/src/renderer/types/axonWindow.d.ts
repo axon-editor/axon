@@ -84,6 +84,11 @@ import type {
   ManagedLanguageToolStatus,
 } from "../../shared/editor/language/tools/languageTools";
 import type {
+  DebuggerAdapterId,
+  DebuggerAdapterInstallResult,
+  DebuggerAdapterStatus,
+} from "../../shared/editor/debugging/debugger";
+import type {
   SpotifyActionResult,
   SpotifyAuthResult,
   SpotifyDevicesResult,
@@ -341,6 +346,10 @@ declare global {
       uninstallManagedLanguageTool: (
         id: ManagedLanguageToolId,
       ) => Promise<ManagedLanguageToolInstallResult>;
+      listDebuggerAdapters: () => Promise<DebuggerAdapterStatus[]>;
+      installDebuggerAdapter: (
+        id: DebuggerAdapterId,
+      ) => Promise<DebuggerAdapterInstallResult>;
       onManagedLanguageToolProgress: (
         callback: (event: ManagedLanguageToolProgress) => void,
       ) => () => void;

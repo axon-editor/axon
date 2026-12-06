@@ -70,6 +70,7 @@ interface AppCommandRunnerOptions {
   setTaskRunnerOpen: StateSetter<boolean>;
   setTerminalOpen: StateSetter<boolean>;
   setTestExplorerOpen: StateSetter<boolean>;
+  setDebuggerOpen: StateSetter<boolean>;
   setUpdateModalOpen: StateSetter<boolean>;
   setWorkspaceOverviewOpen: StateSetter<boolean>;
   setWorkspaceSearchOpen: StateSetter<boolean>;
@@ -121,6 +122,7 @@ export function useAppCommandRunner({
   setTaskRunnerOpen,
   setTerminalOpen,
   setTestExplorerOpen,
+  setDebuggerOpen,
   setUpdateModalOpen,
   setWorkspaceOverviewOpen,
   setWorkspaceSearchOpen,
@@ -327,6 +329,11 @@ export function useAppCommandRunner({
           activateExtensionEvent("onCommand:axon.testing.open");
           activateExtensionEvent("onView:axon.tests");
           setTestExplorerOpen(true);
+          break;
+        case AXON_COMMANDS.OPEN_DEBUGGER:
+          if (!requireTrustedWorkspace("Debugger")) break;
+          activateExtensionEvent("onCommand:axon.debug.open");
+          setDebuggerOpen(true);
           break;
         case AXON_COMMANDS.OPEN_FILE_OUTLINE:
           setFileOutlineOpen(true);
@@ -571,6 +578,7 @@ export function useAppCommandRunner({
       setTaskRunnerOpen,
       setTerminalOpen,
       setTestExplorerOpen,
+      setDebuggerOpen,
       setUpdateModalOpen,
       setWorkspaceOverviewOpen,
       setWorkspaceSearchOpen,

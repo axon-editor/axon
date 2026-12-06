@@ -112,6 +112,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
   const [workspaceSearchOpen, setWorkspaceSearchOpen] = useState(false);
   const [taskRunnerOpen, setTaskRunnerOpen] = useState(false);
   const [testExplorerOpen, setTestExplorerOpen] = useState(false);
+  const [debuggerOpen, setDebuggerOpen] = useState(false);
   const [languageToolsOpen, setLanguageToolsOpen] = useState(false);
   const [fileOutlineOpen, setFileOutlineOpen] = useState(false);
   const [bottomPanelOpen, setBottomPanelOpen] = useState(false);
@@ -462,10 +463,9 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
   );
   useEffect(() => {
     // Rendering with a fallback is enough to survive this launch, but leaving
-    // the unavailable ID on disk would make every future launch repeat the
+    // the unavailable ID on disk would repeat the
     // same recovery path. Once the registry has loaded at least one theme, I
-    // silently persist the effective ID so the boot shell, renderer, and
-    // settings picker all begin the next session from the same valid value.
+    // Persisting the effective ID keeps the next session on the same valid value.
     if (
       !settingsHydrated ||
       extensionThemes.length === 0 ||
@@ -715,8 +715,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     (action: EditorActionRequest) => {
       const activeFile = activePane?.activeFile;
       if (!activeFile) return;
-      // App owns global commands while SingleEditor owns Monaco; this typed
-      // browser event keeps command surfaces independent from Monaco ids.
       window.dispatchEvent(
         new CustomEvent("axon:editorAction", {
           detail: { path: activeFile, action },
@@ -770,6 +768,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     setTaskRunnerOpen,
     setTerminalOpen,
     setTestExplorerOpen,
+    setDebuggerOpen,
     setUpdateModalOpen,
     setWorkspaceOverviewOpen,
     setWorkspaceSearchOpen,
@@ -940,6 +939,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     terminalCreateWorkingDirectory,
     terminalOpen,
     testExplorerOpen,
+    debuggerOpen,
     terminalColors,
     themeSyntax,
     themeTokens,
@@ -977,6 +977,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     setTaskRunnerOpen,
     setTerminalOpen,
     setTestExplorerOpen,
+    setDebuggerOpen,
     setUpdateModalOpen,
     setWorkspaceOverviewOpen,
     setWorkspaceSearchOpen,

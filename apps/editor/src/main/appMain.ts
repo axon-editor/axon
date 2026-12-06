@@ -103,6 +103,8 @@ import {
   registerAgentConversationHandlers,
 } from "./ai/conversations";
 import { registerTerminalHandlers } from "./terminal/handlers";
+import { registerDebuggerHandlers } from "./debugger/handlers/handlers";
+import { DebuggerAdapterManager } from "./debugger/setup/manager";
 
 // Packaging is the source of truth, not NODE_ENV. A packaged build always runs
 // production paths even if the parent shell exports NODE_ENV, and an unpackaged
@@ -523,6 +525,7 @@ registerLspHandlers(workspaceCapabilities);
 registerManagedLanguageToolHandlers(
   new ManagedLanguageToolManager({ sendToRenderer }),
 );
+registerDebuggerHandlers(new DebuggerAdapterManager());
 registerSettingsHandlers({
   authorizeWorkspaceRoot: (rendererId, rootPath, persist) =>
     workspaceCapabilities.authorize(rendererId, rootPath, persist),

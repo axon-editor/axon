@@ -116,6 +116,11 @@ import {
   type ManagedLanguageToolStatus,
 } from "../shared/editor/language/tools/languageTools";
 import {
+  type DebuggerAdapterId,
+  type DebuggerAdapterInstallResult,
+  type DebuggerAdapterStatus,
+} from "../shared/editor/debugging/debugger";
+import {
   type UpdateActionResult,
   type UpdateInfo,
   type UpdateInstallState,
@@ -450,6 +455,12 @@ contextBridge.exposeInMainWorld("axon", {
     id: ManagedLanguageToolId,
   ): Promise<ManagedLanguageToolInstallResult> =>
     ipcRenderer.invoke("languageTools:uninstall", id),
+  listDebuggerAdapters: (): Promise<DebuggerAdapterStatus[]> =>
+    ipcRenderer.invoke("debugger:listAdapters"),
+  installDebuggerAdapter: (
+    id: DebuggerAdapterId,
+  ): Promise<DebuggerAdapterInstallResult> =>
+    ipcRenderer.invoke("debugger:installAdapter", id),
   stopLanguageServers: (
     folderPath: string,
   ): Promise<LanguageServerLifecycleResult> =>
