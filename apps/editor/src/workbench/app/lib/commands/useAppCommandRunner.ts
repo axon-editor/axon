@@ -36,6 +36,7 @@ interface AppCommandRunnerOptions {
   handleOpenHtmlPreview: (filePath: string) => void;
   handleOpenSettingsJson: () => Promise<void>;
   handleOpenSettingsTab: () => void;
+  navigateHistory: (direction: -1 | 1) => void;
   handleSaveActiveFile: () => void;
   handleSaveActiveFileAs: () => Promise<void>;
   handleToggleAutoSave: () => void;
@@ -86,6 +87,7 @@ export function useAppCommandRunner({
   handleOpenHtmlPreview,
   handleOpenSettingsJson,
   handleOpenSettingsTab,
+  navigateHistory,
   handleSaveActiveFile,
   handleSaveActiveFileAs,
   handleToggleAutoSave,
@@ -301,6 +303,12 @@ export function useAppCommandRunner({
           break;
         case AXON_COMMANDS.OPEN_COMMAND_PALETTE:
           setPaletteOpen((prev: boolean) => !prev);
+          break;
+        case AXON_COMMANDS.GO_BACK:
+          navigateHistory(-1);
+          break;
+        case AXON_COMMANDS.GO_FORWARD:
+          navigateHistory(1);
           break;
         case AXON_COMMANDS.OPEN_WORKSPACE_OVERVIEW:
           setWorkspaceOverviewOpen(true);
@@ -526,6 +534,7 @@ export function useAppCommandRunner({
       handleToggleAutoSave,
       folderPath,
       navigateDiagnostic,
+      navigateHistory,
       openProblemsTab,
       refreshGitStatus,
       refreshProjectDiagnostics,

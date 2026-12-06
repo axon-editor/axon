@@ -13,6 +13,8 @@ export const AXON_COMMANDS = {
   TOGGLE_AUTO_SAVE: "toggle-auto-save",
   CLOSE_TAB: "close-tab",
   OPEN_COMMAND_PALETTE: "open-command-palette",
+  GO_BACK: "go-back",
+  GO_FORWARD: "go-forward",
   OPEN_WORKSPACE_OVERVIEW: "open-workspace-overview",
   OPEN_WORKSPACE_SEARCH: "open-workspace-search",
   OPEN_PROBLEMS_PANEL: "open-problems-panel",

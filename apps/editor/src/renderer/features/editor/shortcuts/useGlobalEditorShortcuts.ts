@@ -167,6 +167,26 @@ export function useGlobalEditorShortcuts({
       if (
         (event.metaKey || event.ctrlKey) &&
         !event.shiftKey &&
+        !event.altKey &&
+        event.key === "["
+      ) {
+        event.preventDefault();
+        runCommand(AXON_COMMANDS.GO_BACK);
+        return;
+      }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key === "]"
+      ) {
+        event.preventDefault();
+        runCommand(AXON_COMMANDS.GO_FORWARD);
+        return;
+      }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
         event.key.toLowerCase() === "b"
       ) {
         event.preventDefault();

@@ -110,6 +110,22 @@ export function buildAppPaletteCommands({
       keywords: ["workspace", "project"],
     },
     {
+      id: AXON_COMMANDS.GO_BACK,
+      title: "Navigate Back",
+      group: "Navigation",
+      shortcut: "Cmd [",
+      subtitle: "Return to the previous file",
+      keywords: ["history", "previous", "location"],
+    },
+    {
+      id: AXON_COMMANDS.GO_FORWARD,
+      title: "Navigate Forward",
+      group: "Navigation",
+      shortcut: "Cmd ]",
+      subtitle: "Move forward in file history",
+      keywords: ["history", "next", "location"],
+    },
+    {
       id: AXON_COMMANDS.OPEN_WORKSPACE_SEARCH,
       title: "Search Workspace",
       group: "Search",

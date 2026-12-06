@@ -71,6 +71,7 @@ import { useLanguageToolInstallPrompt } from "../../renderer/features/languageTo
 import { useManagedLanguageToolInstallations } from "../../renderer/features/languageTools/useManagedLanguageToolInstallations";
 import { useSpotify } from "@axon-builtin-spotify/lib/useSpotify";
 import { useWindowFullScreen } from "./lib/ui/useWindowFullScreen";
+import { useNavigationHistory } from "./lib/navigation/useNavigationHistory";
 import {
   hasSeenAxonOnboarding,
   markAxonOnboardingSeen,
@@ -388,6 +389,17 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     terminalOpen,
     workspaceRoots,
   });
+  const { goBack, goForward } = useNavigationHistory({
+    activePath: activePane?.activeFile ?? null,
+    onNavigate: handleFileSelect,
+  });
+  const navigateHistory = useCallback(
+    (direction: -1 | 1) => {
+      if (direction === -1) goBack();
+      else goForward();
+    },
+    [goBack, goForward],
+  );
   const {
     handleNewTerminal,
     handleOpenExtensionWebview,
@@ -733,6 +745,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     handleOpenHtmlPreview,
     handleOpenSettingsJson,
     handleOpenSettingsTab,
+    navigateHistory,
     handleSaveActiveFile,
     handleSaveActiveFileAs,
     handleToggleAutoSave,
