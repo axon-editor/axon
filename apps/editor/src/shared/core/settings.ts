@@ -251,6 +251,7 @@ export interface EditorSettings {
   snippetsPreventQuickSuggestions: boolean;
   suggestShowInlineDetails: boolean;
   suggestShowStatusBar: boolean;
+  showWorkspaceStats: boolean;
   lineTraceEnabled: boolean;
   rememberExpandedFolders: boolean;
 }
@@ -349,6 +350,7 @@ export const DEFAULT_SETTINGS: AxonSettings = {
     snippetsPreventQuickSuggestions: false,
     suggestShowInlineDetails: true,
     suggestShowStatusBar: false,
+    showWorkspaceStats: true,
     lineTraceEnabled: true,
     rememberExpandedFolders: true,
   },
@@ -761,6 +763,10 @@ export function normalizeSettings(value: unknown): AxonSettings {
         typeof editor.suggestShowStatusBar === "boolean"
           ? editor.suggestShowStatusBar
           : DEFAULT_SETTINGS.editor.suggestShowStatusBar,
+      showWorkspaceStats:
+        typeof editor.showWorkspaceStats === "boolean"
+          ? editor.showWorkspaceStats
+          : DEFAULT_SETTINGS.editor.showWorkspaceStats,
       lineTraceEnabled:
         typeof editor.lineTraceEnabled === "boolean"
           ? editor.lineTraceEnabled

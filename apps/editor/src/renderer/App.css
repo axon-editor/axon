@@ -973,9 +973,76 @@ html.axon-native-glass .axon-tooltip {
   white-space: nowrap;
 }
 
+/* The count rolls as a whole value so additions and deletions read as movement,
+ * instead of showing a fast stream of intermediate totals that is hard to scan. */
+.axon-count-roll {
+  display: inline-block;
+  height: 1.2em;
+  vertical-align: bottom;
+  white-space: pre;
+}
+
+.axon-count-roll__digit {
+  position: relative;
+  display: inline-block;
+  width: 1ch;
+  height: 1.2em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.axon-count-roll__static {
+  display: inline-block;
+  width: 1ch;
+}
+
+.axon-count-roll__value {
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+}
+
+.axon-count-roll__value--old-up {
+  animation: axonCountRollOldUp 280ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
+}
+
+.axon-count-roll__value--new-up {
+  transform: translateY(100%);
+  animation: axonCountRollNewUp 280ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
+}
+
+.axon-count-roll__value--old-down {
+  animation: axonCountRollOldDown 280ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
+}
+
+.axon-count-roll__value--new-down {
+  transform: translateY(-100%);
+  animation: axonCountRollNewDown 280ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
+}
+
+@keyframes axonCountRollOldUp {
+  to { transform: translateY(-100%); opacity: 0; }
+}
+
+@keyframes axonCountRollNewUp {
+  to { transform: translateY(0); }
+}
+
+@keyframes axonCountRollOldDown {
+  to { transform: translateY(100%); opacity: 0; }
+}
+
+@keyframes axonCountRollNewDown {
+  to { transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .axon-reveal {
     transition-duration: 1ms;
+  }
+
+  .axon-count-roll__value {
+    animation-duration: 1ms !important;
   }
 }
 

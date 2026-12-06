@@ -10,6 +10,7 @@ import {
   type WorkspaceIndexSummary,
 } from "../../../shared/workspace/workspaceIndex";
 import { listProjectFiles } from "./projectFiles";
+import { countProjectFolders } from "./folders/countProjectFolders";
 
 const workspaceIndexCache = new Map<
   string,
@@ -71,7 +72,10 @@ async function buildWorkspaceIndex(
   workspacePath: string,
   limit: number,
 ): Promise<WorkspaceIndexSummary> {
-  const files = await listProjectFiles(workspacePath, limit);
+  const [files, folderCount] = await Promise.all([
+    listProjectFiles(workspacePath, limit),
+    countProjectFolders(workspacePath),
+  ]);
   const languageCounts: Record<string, number> = {};
   const indexedFiles: WorkspaceIndexFile[] = [];
 
@@ -114,6 +118,7 @@ async function buildWorkspaceIndex(
     workspacePath,
     generatedAt: new Date().toISOString(),
     indexedFileCount: indexedFiles.length,
+    folderCount,
     truncated: indexedFiles.length >= limit,
     languageCounts,
     files: indexedFiles,

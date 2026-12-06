@@ -161,6 +161,18 @@ export default function EditorBehaviorSettingsSection({
       </SettingsField>
 
       <SettingsField
+        rowKey="workspace-stats"
+        label="Workspace file and folder counts"
+        description="Shows animated workspace totals beside the Git Graph status-bar control, including workspaces without a Git repository."
+      >
+        <SettingsToggle
+          checked={draft.editor.showWorkspaceStats}
+          onChange={(checked) => onUpdateEditor("showWorkspaceStats", checked)}
+          label={draft.editor.showWorkspaceStats ? "Visible" : "Hidden"}
+        />
+      </SettingsField>
+
+      <SettingsField
         rowKey="code-folding"
         label="Code folding"
         description="Enables fold controls and folding keyboard commands."

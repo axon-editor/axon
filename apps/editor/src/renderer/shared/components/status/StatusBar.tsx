@@ -26,6 +26,7 @@ import Tooltip from "../primitives/Tooltip";
 import Reveal from "../primitives/Reveal";
 import { type BottomPanelTab } from "../../../../platform/panel/bottomPanel";
 import { type ResolvedThemeTokens } from "../../lib/theme/themeTokens";
+import AnimatedWorkspaceCount from "../animated/AnimatedWorkspaceCount";
 
 type view = "files" | "history" | "spotify";
 
@@ -67,6 +68,8 @@ interface Props {
   gitBranch: string | null;
   gitChangeCount: number;
   gitGraphOpen: boolean;
+  showWorkspaceStats: boolean;
+  workspaceStats: { files: number; folders: number } | null;
   themeTokens: ResolvedThemeTokens;
   onToggleSidebar: () => void;
   onOpenWorkspaceSearch: () => void;
@@ -102,6 +105,8 @@ export default function StatusBar({
   gitBranch,
   gitChangeCount,
   gitGraphOpen,
+  showWorkspaceStats,
+  workspaceStats,
   themeTokens,
   onToggleSidebar,
   onOpenWorkspaceSearch,
@@ -242,18 +247,21 @@ export default function StatusBar({
           </Tooltip>
         </Reveal>
 
-        <Reveal show={!!gitBranch}>
-          <Tooltip label="Git Graph" side="top">
-            <button
-              type="button"
-              onClick={onOpenGitGraph}
-              aria-label="Open Git Graph"
-              aria-pressed={gitGraphOpen}
-              className={`flex h-5 w-6 cursor-pointer items-center justify-center rounded transition-colors ${gitGraphOpen ? activeControlClass : idleControlClass}`}
-            >
-              <GitGraph size={12} />
-            </button>
-          </Tooltip>
+        <Reveal show={hasWorkspace && showWorkspaceStats}>
+          <div className="flex items-center gap-1">
+            <Tooltip label="Git Graph" side="top">
+              <button
+                type="button"
+                onClick={onOpenGitGraph}
+                aria-label="Open Git Graph"
+                aria-pressed={gitGraphOpen}
+                className={`flex h-5 w-6 cursor-pointer items-center justify-center rounded transition-colors ${gitGraphOpen ? activeControlClass : idleControlClass}`}
+              >
+                <GitGraph size={12} />
+              </button>
+            </Tooltip>
+            {workspaceStats && <AnimatedWorkspaceCount files={workspaceStats.files} folders={workspaceStats.folders} />}
+          </div>
         </Reveal>
       </div>
 

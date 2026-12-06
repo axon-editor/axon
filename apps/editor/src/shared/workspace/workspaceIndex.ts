@@ -17,6 +17,7 @@ export interface WorkspaceIndexSummary {
   workspacePath: string;
   generatedAt: string;
   indexedFileCount: number;
+  folderCount: number;
   truncated: boolean;
   languageCounts: Record<string, number>;
   files: WorkspaceIndexFile[];
