@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { app } from "electron";
-import { spawn, type ChildProcessWithoutNullStreams } from "child_process";
+import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "child_process";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
@@ -26,6 +26,7 @@ import { CodeLldbRuntimeManager } from "../setup/runtime/codelldbRuntime";
 import type { DapTransport } from "./transport/transport";
 import { connectTcpTransport } from "./transport/tcpTransport";
 import { createStdioTransport } from "./transport/stdioTransport";
+import { resolveNativeLaunchRequest } from "../setup/launch/nativeLaunch";
 
 const MAX_CONSOLE_ENTRIES = 100;
 const MAX_PACKET_BYTES = 16 * 1024 * 1024;
@@ -76,13 +77,13 @@ function adapterCommand(adapterId: DebuggerAdapterId, nodeCommand?: string, goCo
 
 export class DapSession {
   readonly snapshot: DapSessionSnapshot;
-  private readonly process: ChildProcessWithoutNullStreams;
+  private readonly process: ChildProcess;
   private readonly transport: DapTransport;
   private readonly pending = new Map<number, (response: DapResponse) => void>();
   private sequence = 0;
   private input = Buffer.alloc(0);
 
-  private constructor(
+  constructor(
     request: DapLaunchRequest,
     private readonly publish: (event: DapClientEvent) => void,
     environment: NodeJS.ProcessEnv,
@@ -91,7 +92,7 @@ export class DapSession {
     nativeCommand?: string,
     nativeTransport: "stdio" | "tcp" = "stdio",
     transport?: DapTransport,
-    existingProcess?: ChildProcessWithoutNullStreams,
+    existingProcess?: ChildProcess,
   ) {
     const adapter = adapterCommand(request.adapterId, nodeCommand, goCommand, nativeCommand, nativeTransport);
     this.snapshot = {
@@ -111,9 +112,9 @@ export class DapSession {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });
-    this.transport = transport ?? createStdioTransport(this.process);
+    this.transport = transport ?? createStdioTransport(this.process as ChildProcessWithoutNullStreams);
     this.transport.onData((chunk: Buffer) => this.consume(chunk));
-    this.process.stderr.on("data", (chunk: Buffer) => this.addConsole("stderr", chunk.toString("utf8")));
+    this.process.stderr?.on("data", (chunk: Buffer) => this.addConsole("stderr", chunk.toString("utf8")));
     this.transport.onError((error) => this.fail(error.message));
     this.transport.onClose(() => {
       if (this.snapshot.state !== "error") this.snapshot.state = "terminated";
@@ -139,9 +140,9 @@ export class DapSession {
       : null;
     const launchRequest = request.adapterId === "go"
       ? { ...request, cwd: await resolveGoModuleRoot(request.cwd) }
-      : request;
-    const nativeTransport = nativeRuntime?.transport ?? "stdio";
-    if (nativeTransport === "tcp") return createTcpSession(launchRequest, publish, environment, nativeRuntime.command);
+      : await resolveNativeLaunchRequest(request);
+    const nativeTransport = nativeRuntime && "transport" in nativeRuntime ? nativeRuntime.transport : "stdio";
+    if (nativeTransport === "tcp" && nativeRuntime) return createTcpSession(launchRequest, publish, environment, nativeRuntime.command);
     return new DapSession(launchRequest, publish, environment, nodeRuntime?.command ?? undefined, goRuntime ?? undefined, nativeRuntime?.command, nativeTransport);
   }
 
@@ -171,7 +172,9 @@ export class DapSession {
       supportsVariablePaging: true,
     });
     if (!initialized.success) return this.fail(initialized.message ?? "Debugger initialization failed.");
-    const launchArguments: Record<string, unknown> = { program: request.program, cwd: request.cwd, args: request.args, noDebug: false };
+    const launchArguments: Record<string, unknown> = { program: request.program, cwd: request.cwd, args: request.args, noDebug: false, stopOnEntry: request.stopOnEntry };
+    if (request.adapterId === "rust") launchArguments.sourceLanguages = ["rust"];
+    if (request.adapterId === "cpp") launchArguments.sourceLanguages = ["cpp"];
     if (request.adapterId === "go") {
       launchArguments.mode = request.mode ?? "debug";
       launchArguments.dlvCwd = request.cwd;

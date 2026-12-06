@@ -13,6 +13,7 @@ export interface DapLaunchRequest {
   mode?: "debug" | "test" | "exec";
   buildFlags?: string;
   env?: Record<string, string>;
+  stopOnEntry?: boolean;
 }
 
 export interface DapThread {

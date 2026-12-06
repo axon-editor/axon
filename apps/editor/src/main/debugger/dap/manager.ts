@@ -63,5 +63,5 @@ export class DapSessionManager {
 }
 
 export function isDebuggerAdapterId(value: unknown): value is DebuggerAdapterId {
-  return value === "node" || value === "go" || value === "python";
+  return value === "node" || value === "go" || value === "python" || value === "cpp" || value === "rust";
 }

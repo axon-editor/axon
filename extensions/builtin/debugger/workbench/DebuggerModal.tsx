@@ -131,7 +131,7 @@ export default function DebuggerModal({
                   const adapterId = type as DebuggerAdapterId;
                   const isInstalling = installingType === adapterId;
                   const isActive = session?.adapterId === adapterId;
-                  const canInstall = adapterId === "node" || adapterId === "go" || adapterId === "python";
+                  const canInstall = adapterId === "node" || adapterId === "go" || adapterId === "python" || adapterId === "cpp" || adapterId === "rust";
                   return <div key={type} className="flex items-center gap-1.5 rounded border border-[var(--axon-panel-border)] px-2 py-1.5 text-[11px]"><Play size={12} className="opacity-45" /><span>{status?.label ?? type}</span><span className="opacity-50">{status?.state ?? "checking"}</span>{(status?.state === "installed" || status?.state === "available") && <button type="button" aria-label={`${isActive ? "Stop" : "Start"} ${type} debugger`} onClick={() => isActive ? stopDebugger() : startDebugger(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100">{isActive ? <Square size={12} /> : <Play size={12} />}<span>{isActive ? "Stop" : "Start"}</span></button>}{canInstall && status?.state !== "installed" && <button type="button" aria-label={`Install ${type} debugger adapter`} disabled={isInstalling || status?.state === "unsupported"} onClick={() => installAdapter(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100 disabled:cursor-default disabled:opacity-35">{isInstalling ? <LoaderCircle size={12} className="animate-spin" /> : <Download size={12} />}<span>Install</span></button>}</div>;
                 })}
               </div>

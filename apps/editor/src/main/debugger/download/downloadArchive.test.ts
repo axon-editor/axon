@@ -24,12 +24,12 @@ describe("downloadVerifiedArchive", () => {
   it("returns a verified archive from a successful response", async () => {
     const body = Buffer.from("managed debugger");
     const sha256 = createHash("sha256").update(body).digest("hex");
-    vi.spyOn(https, "get").mockImplementation(((_url, callback) => {
+    vi.spyOn(https, "get").mockImplementation(((_url: unknown, callback: unknown) => {
       const request = new EventEmitter() as EventEmitter & { setTimeout: () => void };
       request.setTimeout = () => undefined;
-      queueMicrotask(() => callback(response(200, body)));
+      queueMicrotask(() => (callback as (value: ReturnType<typeof response>) => void)(response(200, body)));
       return request;
-    }) as typeof https.get);
+    }) as unknown as typeof https.get);
 
     await expect(downloadVerifiedArchive({ url: "https://example.test/debugger", sha256 })).resolves.toEqual(body);
     vi.restoreAllMocks();
@@ -37,12 +37,12 @@ describe("downloadVerifiedArchive", () => {
 
   it("rejects a response when the archive digest does not match", async () => {
     const body = Buffer.from("tampered debugger");
-    vi.spyOn(https, "get").mockImplementation(((_url, callback) => {
+    vi.spyOn(https, "get").mockImplementation(((_url: unknown, callback: unknown) => {
       const request = new EventEmitter() as EventEmitter & { setTimeout: () => void };
       request.setTimeout = () => undefined;
-      queueMicrotask(() => callback(response(200, body)));
+      queueMicrotask(() => (callback as (value: ReturnType<typeof response>) => void)(response(200, body)));
       return request;
-    }) as typeof https.get);
+    }) as unknown as typeof https.get);
 
     await expect(downloadVerifiedArchive({ url: "https://example.test/debugger", sha256: "0".repeat(64), maxRetries: 0 }))
       .rejects.toThrow("SHA-256 verification");
