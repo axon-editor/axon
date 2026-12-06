@@ -45,6 +45,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, tea.Quit
 		}
+		if m.questionOpen {
+			return m.updateQuestion(msg)
+		}
 		if m.approvalOpen {
 			return m.updateApproval(msg)
 		}
@@ -192,6 +195,7 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 
 	events := make(chan client.Event, eventBuffer)
 	decisions := make(chan client.Decision, decisionBuffer)
+	questions := make(chan client.QuestionAnswer, decisionBuffer)
 	ctx, cancel := context.WithCancel(context.Background())
 	allowlist := m.commandAllowlist
 	if allowlist == nil {
@@ -200,10 +204,14 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 	}
 	m.events = events
 	m.decisions = decisions
+	m.questions = questions
 	m.cancel = cancel
 	m.approvalOpen = false
 	m.approval = components.Approval{}
 	m.approvalID = ""
+	m.questionOpen = false
+	m.question = client.QuestionRequest{}
+	m.questionAnswersStore = nil
 	m.updateTranscript()
 	// Persist the question before the model answers. If the process dies
 	// mid-stream the user can still resume and see what was asked.
@@ -219,6 +227,7 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 		ModelID:          modelID,
 		BackendSessionID: m.session.BackendSessionID,
 		Decisions:        decisions,
+		Questions:        questions,
 		CommandAllowed: func(command string) bool {
 			_, ok := allowlist.Load(command)
 			return ok
@@ -521,6 +530,94 @@ func (m Model) updateApproval(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// updateQuestion keeps answer submission in the overlay so normal composer
+// keys cannot leak into the prompt while OpenCode is waiting on the response.
+func (m Model) updateQuestion(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	prompt := m.question.Questions[m.questionIndex]
+	switch msg.String() {
+	case "up", "k":
+		if len(prompt.Options) > 0 {
+			m.questionSelection = (m.questionSelection - 1 + len(prompt.Options)) % len(prompt.Options)
+		}
+	case "down", "j":
+		if len(prompt.Options) > 0 {
+			m.questionSelection = (m.questionSelection + 1) % len(prompt.Options)
+		}
+	case "enter":
+		answers := []string{}
+		if strings.TrimSpace(m.questionInput) != "" {
+			answers = []string{strings.TrimSpace(m.questionInput)}
+		} else if len(prompt.Options) > 0 {
+			answers = append(answers, prompt.Options[m.questionSelection].Label)
+		}
+		m.answerQuestion(answers)
+	case "esc":
+		m.finishQuestion(true)
+	case "backspace", "ctrl+h":
+		if len(m.questionInput) > 0 {
+			m.questionInput = m.questionInput[:len(m.questionInput)-1]
+		}
+	default:
+		if msg.Type == tea.KeyRunes {
+			m.questionInput += string(msg.Runes)
+		}
+	}
+	return m, nil
+}
+
+func (m *Model) answerQuestion(answer []string) {
+	if m.questionIndex >= len(m.question.Questions) {
+		return
+	}
+	// A multi-question response is accumulated on the model through the
+	// question's temporary answer rows, keeping the channel payload ordered.
+	if existing := m.questionAnswers(); len(existing) == m.questionIndex {
+		m.setQuestionAnswers(append(existing, answer))
+	} else {
+		rows := existing
+		for len(rows) <= m.questionIndex {
+			rows = append(rows, []string{})
+		}
+		rows[m.questionIndex] = answer
+		m.setQuestionAnswers(rows)
+	}
+	if m.questionIndex+1 < len(m.question.Questions) {
+		m.questionIndex++
+		m.questionSelection = 0
+		m.questionInput = ""
+		return
+	}
+	m.finishQuestion(false)
+}
+
+func (m *Model) finishQuestion(rejected bool) {
+	if m.questions != nil {
+		answers := m.questionAnswers()
+		select {
+		case m.questions <- client.QuestionAnswer{ID: m.question.ID, Answers: answers, Rejected: rejected}:
+		default:
+		}
+	}
+	m.questionOpen = false
+	m.question = client.QuestionRequest{}
+	m.questionIndex = 0
+	m.questionSelection = 0
+	m.questionInput = ""
+	m.status = "Working..."
+	m.updateTranscript()
+}
+
+func (m *Model) questionAnswers() [][]string {
+	if m.questionAnswersStore == nil {
+		return nil
+	}
+	return m.questionAnswersStore
+}
+
+func (m *Model) setQuestionAnswers(answers [][]string) {
+	m.questionAnswersStore = answers
+}
+
 // openApproval creates the waiting card before the decision exists. The same
 // call id turns that card into the running row, so approve and deny both update
 // one visible entry instead of adding a second card later.
@@ -535,6 +632,19 @@ func (m *Model) openApproval(event client.Event) {
 	m.approvalOpen = true
 	m.status = "Waiting for approval"
 	m.conversation.AppendWaitingTool(event)
+}
+
+func (m *Model) openQuestion(request *client.QuestionRequest) {
+	if request == nil || len(request.Questions) == 0 {
+		return
+	}
+	m.question = *request
+	m.questionOpen = true
+	m.questionIndex = 0
+	m.questionSelection = 0
+	m.questionAnswersStore = nil
+	m.questionInput = ""
+	m.status = "Waiting for answer"
 }
 
 // sendDecision is deliberately non-blocking. The agent is waiting on the
@@ -624,6 +734,10 @@ func (m Model) HandleStreamEvent(event client.Event) (tea.Model, tea.Cmd) {
 		m.conversation.Responding = false
 		m.openApproval(event)
 		m.updateTranscript()
+	case client.QuestionAsked:
+		m.conversation.Responding = false
+		m.openQuestion(event.Question)
+		m.updateTranscript()
 	case client.ToolStart:
 		m.conversation.Responding = false
 		// Thinking is complete once a tool starts; collapse it so the loader
@@ -678,6 +792,9 @@ func (m *Model) finishStream(status string) {
 	m.approvalOpen = false
 	m.approval = components.Approval{}
 	m.approvalID = ""
+	m.questionOpen = false
+	m.question = client.QuestionRequest{}
+	m.questionAnswersStore = nil
 	m.conversation.ThoughtOpen = false
 	m.saveSession()
 }

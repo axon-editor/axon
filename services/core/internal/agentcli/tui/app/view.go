@@ -6,6 +6,7 @@ package app
 import (
 	"strings"
 
+	questionview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/question"
 	transcriptview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/transcript"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/charmbracelet/lipgloss"
@@ -27,6 +28,9 @@ func (m *Model) layout() {
 	// Header, blank line, status, blank line, optional command menu, composer,
 	// hints, and path.
 	viewportHeight := m.height - 1 - 3 - menuHeight - composerHeight - 1 - 1
+	if m.approvalOpen || m.questionOpen {
+		viewportHeight -= 9
+	}
 	if viewportHeight < 3 {
 		viewportHeight = 3
 	}
@@ -93,6 +97,12 @@ func (m Model) View() string {
 		m.renderStatusLine(),
 		"",
 	}
+	if m.approvalOpen {
+		parts = append(parts, m.approval.View(m.width, 9))
+	}
+	if m.questionOpen {
+		parts = append(parts, questionview.View(m.question, m.questionIndex, m.questionSelection, m.questionInput, m.width, 9))
+	}
 	if m.composer.Open {
 		parts = append(parts, m.composer.Menu.View(m.width))
 	}
@@ -105,12 +115,10 @@ func (m Model) View() string {
 	return lipgloss.JoinVertical(lipgloss.Left, parts...)
 }
 
-// overlayView owns the whole screen. A session picker or approval prompt must
-// never leave the composer visible behind it.
+// overlayView owns the whole screen only for pickers. Approvals and questions
+// stay inline so the transcript remains visible while the agent waits.
 func (m Model) overlayView() (string, bool) {
 	switch {
-	case m.approvalOpen:
-		return m.approval.View(m.width, m.height), true
 	case m.conversation.ThoughtOpen:
 		return m.conversation.ThoughtPicker.View(m.width, m.height), true
 	case m.sessionPickerOpen:

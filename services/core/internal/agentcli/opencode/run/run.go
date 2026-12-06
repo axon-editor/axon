@@ -90,7 +90,7 @@ func run(
 		return err
 	}
 
-	handler := newHandler(ctx, api, sessionID, emit, request.Decisions)
+	handler := newHandler(ctx, api, sessionID, emit, request.Decisions, request.Questions)
 	result := make(chan error, 1)
 	go func() {
 		result <- opencodeclient.ScanEvents(body, func(event opencodeclient.Event) error {

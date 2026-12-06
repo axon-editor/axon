@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	opencodeclient "github.com/GordenArcher/axon-core/internal/agentcli/opencode/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/run/permission"
@@ -22,6 +23,7 @@ type handler struct {
 	sessionID  string
 	send       func(tuiclient.Event) error
 	decisions  <-chan tuiclient.Decision
+	questions  <-chan tuiclient.QuestionAnswer
 	toolNames  map[string]string
 	toolInputs map[string]map[string]any
 	done       bool
@@ -36,6 +38,7 @@ func newHandler(
 	sessionID string,
 	send func(tuiclient.Event) error,
 	decisions <-chan tuiclient.Decision,
+	questions <-chan tuiclient.QuestionAnswer,
 ) *handler {
 	return &handler{
 		ctx:        ctx,
@@ -43,6 +46,7 @@ func newHandler(
 		sessionID:  sessionID,
 		send:       send,
 		decisions:  decisions,
+		questions:  questions,
 		toolNames:  make(map[string]string),
 		toolInputs: make(map[string]map[string]any),
 	}
@@ -81,6 +85,8 @@ func (h *handler) handle(event opencodeclient.Event) error {
 		h.toolFinished(event.Type, data)
 	case "permission.asked":
 		return h.permissionAsked(data)
+	case "question.asked", "question.v2.asked":
+		return h.questionAsked(data)
 	case "session.status":
 		return h.statusValue(data)
 	case "session.step.started":
@@ -100,6 +106,73 @@ func (h *handler) handle(event opencodeclient.Event) error {
 		return h.emit(tuiclient.Event{Kind: tuiclient.Error, Text: errorText(data)})
 	}
 	return nil
+}
+
+func (h *handler) questionAsked(data map[string]any) error {
+	request, ok := questionFromData(data)
+	if !ok {
+		return nil
+	}
+	if err := h.emit(tuiclient.Event{Kind: tuiclient.QuestionAsked, Question: &request}); err != nil {
+		return err
+	}
+
+	answer, answered := awaitQuestion(h.ctx, h.questions, request.ID)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if !answered || answer.Rejected {
+		_ = h.api.RejectQuestion(ctx, request.ID)
+		return nil
+	}
+	_ = h.api.ReplyQuestion(ctx, request.ID, answer.Answers)
+	return nil
+}
+
+func questionFromData(data map[string]any) (tuiclient.QuestionRequest, bool) {
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		return tuiclient.QuestionRequest{}, false
+	}
+	var wire opencodeclient.QuestionRequest
+	if err := json.Unmarshal(encoded, &wire); err != nil {
+		return tuiclient.QuestionRequest{}, false
+	}
+	id := strings.TrimSpace(wire.RequestID)
+	if id == "" {
+		id = strings.TrimSpace(wire.ID)
+	}
+	if id == "" || strings.TrimSpace(wire.SessionID) == "" || len(wire.Questions) == 0 {
+		return tuiclient.QuestionRequest{}, false
+	}
+	request := tuiclient.QuestionRequest{ID: id, SessionID: wire.SessionID}
+	for _, prompt := range wire.Questions {
+		if strings.TrimSpace(prompt.Question) == "" {
+			continue
+		}
+		converted := tuiclient.QuestionPrompt{
+			Header: prompt.Header, Question: prompt.Question, Multiple: prompt.Multiple, Custom: prompt.Custom == nil || *prompt.Custom,
+		}
+		for _, option := range prompt.Options {
+			converted.Options = append(converted.Options, tuiclient.QuestionOption{Label: option.Label, Description: option.Description})
+		}
+		request.Questions = append(request.Questions, converted)
+	}
+	return request, len(request.Questions) > 0
+}
+
+func awaitQuestion(ctx context.Context, questions <-chan tuiclient.QuestionAnswer, id string) (tuiclient.QuestionAnswer, bool) {
+	if questions == nil {
+		return tuiclient.QuestionAnswer{}, false
+	}
+	select {
+	case answer, ok := <-questions:
+		if !ok || answer.ID != id {
+			return tuiclient.QuestionAnswer{}, false
+		}
+		return answer, true
+	case <-ctx.Done():
+		return tuiclient.QuestionAnswer{}, false
+	}
 }
 
 func (h *handler) emit(event tuiclient.Event) error {

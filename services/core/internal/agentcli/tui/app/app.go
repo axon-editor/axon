@@ -51,10 +51,18 @@ type Model struct {
 	events    chan client.Event
 	cancel    context.CancelFunc
 	decisions chan client.Decision
+	questions chan client.QuestionAnswer
 
 	approvalOpen bool
 	approval     components.Approval
 	approvalID   string
+
+	questionOpen         bool
+	question             client.QuestionRequest
+	questionIndex        int
+	questionSelection    int
+	questionAnswersStore [][]string
+	questionInput        string
 
 	commandAllowlist *sync.Map
 }

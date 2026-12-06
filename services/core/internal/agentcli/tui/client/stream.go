@@ -22,6 +22,7 @@ const (
 	Done
 	Cancelled
 	Error
+	QuestionAsked
 )
 
 type Event struct {
@@ -46,6 +47,26 @@ type Event struct {
 	Details      string
 	Approval     string
 	AllowSession bool
+	Question     *QuestionRequest
+}
+
+type QuestionOption struct {
+	Label       string
+	Description string
+}
+
+type QuestionPrompt struct {
+	Header   string
+	Question string
+	Options  []QuestionOption
+	Multiple bool
+	Custom   bool
+}
+
+type QuestionRequest struct {
+	ID        string
+	SessionID string
+	Questions []QuestionPrompt
 }
 
 // Decision is the user's answer to an ApprovalRequest. It travels back to the
@@ -54,6 +75,12 @@ type Decision struct {
 	ID           string
 	Approved     bool
 	AllowSession bool
+}
+
+type QuestionAnswer struct {
+	ID       string
+	Answers  [][]string
+	Rejected bool
 }
 
 type Request struct {
@@ -82,6 +109,7 @@ type Request struct {
 	// Decisions is shared with the TUI. The agent blocks on it while a mutating
 	// tool is waiting for approval.
 	Decisions <-chan Decision
+	Questions chan QuestionAnswer
 
 	// CommandAllowed and AllowCommand keep the exact-command allowlist in the
 	// TUI model so it survives across turns. The agent only calls them for

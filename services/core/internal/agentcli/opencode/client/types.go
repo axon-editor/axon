@@ -64,6 +64,26 @@ type PermissionRequest struct {
 	Message   string           `json:"message"`
 }
 
+type QuestionOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description"`
+}
+
+type QuestionPrompt struct {
+	Header   string           `json:"header"`
+	Question string           `json:"question"`
+	Options  []QuestionOption `json:"options"`
+	Multiple bool             `json:"multiple"`
+	Custom   *bool            `json:"custom"`
+}
+
+type QuestionRequest struct {
+	RequestID string           `json:"requestID"`
+	ID        string           `json:"id"`
+	SessionID string           `json:"sessionID"`
+	Questions []QuestionPrompt `json:"questions"`
+}
+
 type Event struct {
 	Type string         `json:"type"`
 	Data map[string]any `json:"data"`

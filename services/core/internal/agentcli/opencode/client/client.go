@@ -190,6 +190,36 @@ func (c *Client) ReplyPermission(
 	)
 }
 
+// ReplyQuestion completes the provider's blocked question request. OpenCode
+// expects one answer array per prompt, even when the user selected only one
+// option, so the TUI keeps that nesting intact instead of flattening it.
+func (c *Client) ReplyQuestion(
+	ctx context.Context,
+	requestID string,
+	answers [][]string,
+) error {
+	return c.request(
+		ctx,
+		http.MethodPost,
+		"/api/question/"+requestID+"/reply",
+		map[string]any{"answers": answers},
+		nil,
+	)
+}
+
+// RejectQuestion releases a question the user skipped. Leaving it pending
+// would keep the OpenCode session busy forever and make the next prompt look
+// broken even though the user intentionally cancelled this one.
+func (c *Client) RejectQuestion(ctx context.Context, requestID string) error {
+	return c.request(
+		ctx,
+		http.MethodPost,
+		"/api/question/"+requestID+"/reject",
+		map[string]any{},
+		nil,
+	)
+}
+
 // Events opens the long-lived SSE stream. The caller owns the response body.
 func (c *Client) Events(ctx context.Context) (io.ReadCloser, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/event", nil)

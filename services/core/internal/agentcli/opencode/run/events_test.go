@@ -22,6 +22,7 @@ func newTestHandler() (*handler, *[]tuiclient.Event) {
 			return nil
 		},
 		nil,
+		nil,
 	)
 	return handler, &collected
 }
@@ -108,5 +109,34 @@ func TestHandlerFinishesOnExecutionSucceeded(t *testing.T) {
 	}
 	if len(*collected) != 1 || (*collected)[0].Kind != tuiclient.Done {
 		t.Fatalf("done event = %#v", *collected)
+	}
+}
+
+func TestQuestionFromDataSupportsRequestIDAndCustomAnswers(t *testing.T) {
+	custom := true
+	request, ok := questionFromData(map[string]any{
+		"requestID": "question-1",
+		"sessionID": "session-1",
+		"questions": []any{map[string]any{
+			"header":   "Project type",
+			"question": "Which project is this?",
+			"custom":   custom,
+			"options": []any{map[string]any{
+				"label":       "Go",
+				"description": "A Go service",
+			}},
+		}},
+	})
+	if !ok {
+		t.Fatal("question payload was rejected")
+	}
+	if request.ID != "question-1" || request.SessionID != "session-1" {
+		t.Fatalf("request identity = %#v", request)
+	}
+	if len(request.Questions) != 1 || !request.Questions[0].Custom {
+		t.Fatalf("question details = %#v", request.Questions)
+	}
+	if request.Questions[0].Options[0].Label != "Go" {
+		t.Fatalf("question option = %#v", request.Questions[0].Options)
 	}
 }
