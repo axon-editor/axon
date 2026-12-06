@@ -123,6 +123,27 @@ export interface AiUiToolResult {
   // directory for the rest of the window session. The main process ignores it
   // for every tool except run_command.
   allowForSession?: boolean;
+  questionAnswers?: string[][];
+  questionRejected?: boolean;
+}
+
+export interface AiQuestionOption {
+  label: string;
+  description?: string;
+}
+
+export interface AiQuestionPrompt {
+  header?: string;
+  question: string;
+  options?: AiQuestionOption[];
+  multiple?: boolean;
+  custom?: boolean;
+}
+
+export interface AiQuestionRequest {
+  requestId: string;
+  sessionId: string;
+  questions: AiQuestionPrompt[];
 }
 
 export interface AiChatRequest {
@@ -201,7 +222,8 @@ export type AiChatStreamEventType =
   | "cancelled"
   | "tool-proposed"
   | "tool-started"
-  | "tool-result";
+  | "tool-result"
+  | "question-asked";
 
 export interface AiChatStreamEvent {
   requestId: string;
@@ -214,6 +236,7 @@ export interface AiChatStreamEvent {
   sessionId?: string;
   tool?: AiToolCall;
   toolResult?: AiUiToolResult;
+  question?: AiQuestionRequest;
 }
 
 export type AiModelCompatibility = "great" | "ok" | "unsupported";

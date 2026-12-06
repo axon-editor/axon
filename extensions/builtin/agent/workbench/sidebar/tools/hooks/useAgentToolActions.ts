@@ -7,6 +7,7 @@ import { type Dispatch, type SetStateAction, useCallback } from "react";
 import { type AiEditFileProposal } from "@axon-editor/shared/ai/ai";
 import {
   type AgentMessage,
+  type AgentQuestionState,
   type AgentToolCallState,
 } from "../../../lib/conversation";
 import { type AgentToolRunResult } from "../../../lib/actions/agentToolActions";
@@ -28,6 +29,7 @@ interface Params {
 
 export interface AgentToolActions {
   allowTool: (messageId: number, tool: AgentToolCallState) => void;
+  answerQuestion: (question: AgentQuestionState, answers: string[][]) => void;
   applyEdit: (file: AiEditFileProposal) => void;
   handleCopied: (messageId: number) => void;
   openMessageLink: (href: string) => void;
@@ -37,6 +39,7 @@ export interface AgentToolActions {
     allowForSession?: boolean,
   ) => void;
   skipTool: (messageId: number, tool: AgentToolCallState) => void;
+  rejectQuestion: (question: AgentQuestionState) => void;
 }
 
 // Tool approval, edit application, link opening, and copy feedback all mutate
@@ -169,6 +172,50 @@ export function useAgentToolActions({
     [setToolStatus],
   );
 
+  const answerQuestion = useCallback(
+    (question: AgentQuestionState, answers: string[][]) => {
+      void window.axon.reportAiUiToolResult({
+        callId: question.requestId,
+        ok: true,
+        questionAnswers: answers,
+      });
+      setMessages((current) =>
+        current.map((message) => ({
+          ...message,
+          timeline: message.timeline?.map((entry) =>
+            entry.kind === "question" && entry.question.requestId === question.requestId
+              ? { ...entry, question: { ...entry.question, status: "answered" } }
+              : entry,
+          ),
+        })),
+      );
+    },
+    [setMessages],
+  );
+
+  const rejectQuestion = useCallback(
+    (question: AgentQuestionState) => {
+      void window.axon.reportAiUiToolResult({
+        callId: question.requestId,
+        ok: false,
+        rejected: true,
+        questionRejected: true,
+        message: "Skipped by user.",
+      });
+      setMessages((current) =>
+        current.map((message) => ({
+          ...message,
+          timeline: message.timeline?.map((entry) =>
+            entry.kind === "question" && entry.question.requestId === question.requestId
+              ? { ...entry, question: { ...entry.question, status: "rejected" } }
+              : entry,
+          ),
+        })),
+      );
+    },
+    [setMessages],
+  );
+
   const handleCopied = useCallback(
     (messageId: number) => {
       setCopiedId(messageId);
@@ -179,10 +226,12 @@ export function useAgentToolActions({
 
   return {
     allowTool,
+    answerQuestion,
     applyEdit,
     handleCopied,
     openMessageLink,
     runTool,
     skipTool,
+    rejectQuestion,
   };
 }

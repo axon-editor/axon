@@ -24,9 +24,14 @@ const LOG_LIMIT = 8_192;
 // mutating tool goes through the sidebar.
 const MANAGED_PERMISSION_CONFIG = JSON.stringify({
   permission: {
+    read: "allow",
+    list: "allow",
+    glob: "allow",
+    grep: "allow",
     bash: "ask",
     edit: "ask",
     webfetch: "ask",
+    question: "allow",
   },
 });
 

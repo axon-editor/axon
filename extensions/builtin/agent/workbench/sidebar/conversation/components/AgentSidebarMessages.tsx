@@ -13,6 +13,7 @@ import AgentMessageList from "../../../chat/messages/list/components/AgentMessag
 import {
   type AgentMessage,
   type AgentToolCallState,
+  type AgentQuestionState,
 } from "../../../lib/conversation";
 import { type AgentModelRuntimeState } from "../../../lib/hooks/useAgentModelRuntime";
 import AgentRuntimeStatusPanel from "../../runtime/components/AgentRuntimeStatusPanel";
@@ -37,6 +38,8 @@ interface Props {
   onReconnectOpenCode: () => void;
   onRunTool: (messageId: number, tool: AgentToolCallState) => void;
   onSkipTool: (messageId: number, tool: AgentToolCallState) => void;
+  onAnswerQuestion: (question: AgentQuestionState, answers: string[][]) => void;
+  onRejectQuestion: (question: AgentQuestionState) => void;
   reconnectDisabled: boolean;
 }
 
@@ -60,6 +63,8 @@ export default function AgentSidebarMessages({
   onReconnectOpenCode,
   onRunTool,
   onSkipTool,
+  onAnswerQuestion,
+  onRejectQuestion,
   reconnectDisabled,
 }: Props) {
   return (
@@ -111,6 +116,8 @@ export default function AgentSidebarMessages({
             onRunTool={onRunTool}
             onAllowTool={onAllowTool}
             onSkipTool={onSkipTool}
+            onAnswerQuestion={onAnswerQuestion}
+            onRejectQuestion={onRejectQuestion}
             onCopied={onCopied}
             streaming={streaming}
           />

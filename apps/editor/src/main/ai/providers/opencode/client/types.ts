@@ -69,6 +69,26 @@ export interface OpenCodePermissionRequest {
 
 export type OpenCodePermissionDecision = "once" | "always" | "reject";
 
+export interface OpenCodeQuestionOption {
+  label: string;
+  description?: string;
+}
+
+export interface OpenCodeQuestionPrompt {
+  header?: string;
+  question: string;
+  options?: OpenCodeQuestionOption[];
+  multiple?: boolean;
+  custom?: boolean;
+}
+
+export interface OpenCodeQuestionRequest {
+  requestID?: string;
+  id?: string;
+  sessionID: string;
+  questions: OpenCodeQuestionPrompt[];
+}
+
 export interface OpenCodeShellInfo {
   id: string;
   status?: string;

@@ -6,6 +6,7 @@
 import {
   type AiActionId,
   type AiChatResult,
+  type AiQuestionRequest,
   type AiToolKind,
 } from "@axon-editor/shared/ai/ai";
 
@@ -30,11 +31,16 @@ export interface AgentToolCallState {
   permissionOnly?: boolean;
 }
 
+export interface AgentQuestionState extends AiQuestionRequest {
+  status: "pending" | "answered" | "rejected";
+}
+
 export type AgentTimelineEntry =
   | { id: string; kind: "status"; label: string }
   | { id: string; kind: "text"; content: string }
   | { id: string; kind: "thought"; content: string }
-  | { id: string; kind: "tool"; tool: AgentToolCallState };
+  | { id: string; kind: "tool"; tool: AgentToolCallState }
+  | { id: string; kind: "question"; question: AgentQuestionState };
 
 export interface AgentMessage {
   id: number;

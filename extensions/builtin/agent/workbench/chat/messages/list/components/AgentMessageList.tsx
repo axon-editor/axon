@@ -8,6 +8,7 @@ import { type AiEditFileProposal } from "@axon-editor/shared/ai/ai";
 import {
   type AgentMessage,
   type AgentToolCallState,
+  type AgentQuestionState,
 } from "../../../../lib/conversation";
 import AssistantMessage from "../../assistant/components/AssistantMessage";
 import MessageContextMenu from "../../context-menu/components/MessageContextMenu";
@@ -25,6 +26,8 @@ interface Props {
   onRunTool?: (messageId: number, tool: AgentToolCallState) => void;
   onAllowTool?: (messageId: number, tool: AgentToolCallState) => void;
   onSkipTool?: (messageId: number, tool: AgentToolCallState) => void;
+  onAnswerQuestion?: (question: AgentQuestionState, answers: string[][]) => void;
+  onRejectQuestion?: (question: AgentQuestionState) => void;
   streaming?: boolean;
 }
 
@@ -94,6 +97,8 @@ function AgentMessageList(props: Props) {
             onRunTool={props.onRunTool}
             onAllowTool={props.onAllowTool}
             onSkipTool={props.onSkipTool}
+            onAnswerQuestion={props.onAnswerQuestion}
+            onRejectQuestion={props.onRejectQuestion}
           />
         ),
       )}

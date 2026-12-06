@@ -32,6 +32,8 @@ export interface OpenCodeClient {
     decision: OpenCodePermissionDecision,
     message?: string,
   ) => Promise<void>;
+  replyQuestion: (requestID: string, answers: string[][]) => Promise<void>;
+  rejectQuestion: (requestID: string) => Promise<void>;
   setModel: (sessionID: string, model: OpenCodeSessionModel) => Promise<void>;
 }
 
@@ -121,6 +123,20 @@ export function createOpenCodeClient(
           }),
         },
       );
+    },
+
+    replyQuestion: async (requestID, answers) => {
+      await request<void>(`/api/question/${requestID}/reply`, {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      });
+    },
+
+    rejectQuestion: async (requestID) => {
+      await request<void>(`/api/question/${requestID}/reject`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
     },
 
     setModel: async (sessionID, model) => {

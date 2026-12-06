@@ -7,6 +7,7 @@ export {
   type AgentConversation,
   type AgentConversationState,
   type AgentMessage,
+  type AgentQuestionState,
   type AgentTimelineEntry,
   type AgentToolCallState,
   type AgentToolStatus,

@@ -7,6 +7,7 @@ import { memo, useMemo } from "react";
 import { type AiEditFileProposal } from "@axon-editor/shared/ai/ai";
 import AgentThoughtBlock from "../../../content/thought/components/AgentThoughtBlock";
 import AgentToolCard from "../../../content/tools/components/AgentToolCard";
+import AgentQuestionCard from "../../../content/questions/components/AgentQuestionCard";
 import EditProposalCard from "../../../content/edit/components/EditProposalCard";
 import SmoothText from "../../../content/reveal/components/SmoothText";
 import MessageHeader from "../../header/components/MessageHeader";
@@ -14,6 +15,7 @@ import StreamingIndicator from "../../../indicators/StreamingIndicator";
 import {
   type AgentTimelineEntry,
   type AgentToolCallState,
+  type AgentQuestionState,
 } from "../../../../lib/conversation";
 
 interface AssistantMessageProps {
@@ -34,6 +36,8 @@ interface AssistantMessageProps {
   onRunTool?: (messageId: number, tool: AgentToolCallState) => void;
   onAllowTool?: (messageId: number, tool: AgentToolCallState) => void;
   onSkipTool?: (messageId: number, tool: AgentToolCallState) => void;
+  onAnswerQuestion?: (question: AgentQuestionState, answers: string[][]) => void;
+  onRejectQuestion?: (question: AgentQuestionState) => void;
 }
 
 // Rebuilding the timeline on every streamed token forced every tool card and
@@ -58,6 +62,8 @@ function AssistantMessage({
   onRunTool,
   onAllowTool,
   onSkipTool,
+  onAnswerQuestion,
+  onRejectQuestion,
 }: AssistantMessageProps) {
   const { entries, lastStatusId, lastEntryId } = useMemo(() => {
     const nextEntries: AgentTimelineEntry[] =
@@ -135,6 +141,16 @@ function AssistantMessage({
                 onRun={(next) => onRunTool?.(messageId, next)}
                 onAllow={(next) => onAllowTool?.(messageId, next)}
                 onSkip={(next) => onSkipTool?.(messageId, next)}
+              />
+            );
+          }
+          if (entry.kind === "question") {
+            return (
+              <AgentQuestionCard
+                key={entry.id}
+                question={entry.question}
+                onAnswer={(question, answers) => onAnswerQuestion?.(question, answers)}
+                onReject={(question) => onRejectQuestion?.(question)}
               />
             );
           }

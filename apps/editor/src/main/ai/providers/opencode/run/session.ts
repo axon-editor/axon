@@ -17,6 +17,7 @@ import { readOpenCodeEvents } from "../client/sse";
 import {
   type OpenCodePermissionDecision,
   type OpenCodePermissionRequest,
+  type OpenCodeQuestionRequest,
   type OpenCodeSessionModel,
 } from "../client/types";
 import { ensureOpenCodeServer } from "../server/lifecycle";
@@ -36,14 +37,23 @@ interface OpenCodeRun {
   toolInputs: Map<string, Record<string, unknown>>;
   toolNames: Map<string, string>;
   permissionsByTool: Map<string, string>;
+  questionsByRequest: Map<string, string>;
 }
 
 const runs = new Map<string, OpenCodeRun>();
 const pendingPermissions = new Map<string, { run: OpenCodeRun; requestID: string }>();
+const pendingQuestions = new Map<string, { run: OpenCodeRun; requestID: string }>();
 const conversationSessions = new Map<string, string>();
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function clearPendingQuestions(run: OpenCodeRun) {
+  for (const requestID of run.questionsByRequest.keys()) {
+    pendingQuestions.delete(requestID);
+  }
+  run.questionsByRequest.clear();
 }
 
 function conversationKey(folderPath: string | null, conversationId?: string) {
@@ -155,6 +165,7 @@ function finishRun(run: OpenCodeRun, sendDone: boolean) {
     pendingPermissions.delete(toolID);
   }
   run.permissionsByTool.clear();
+  clearPendingQuestions(run);
   run.toolInputs.clear();
   run.toolNames.clear();
   run.controller.abort();
@@ -202,6 +213,12 @@ async function consumeEvents(run: OpenCodeRun, onReady: () => void) {
               requestID: permission.id,
             });
             run.permissionsByTool.set(toolID, permission.id);
+          },
+          onQuestion: (question: OpenCodeQuestionRequest) => {
+            const requestID = question.requestID ?? question.id;
+            if (!requestID) return;
+            pendingQuestions.set(requestID, { run, requestID });
+            run.questionsByRequest.set(requestID, requestID);
           },
         });
       }
@@ -256,6 +273,7 @@ export async function startOpenCodeRun(input: {
     toolInputs: new Map(),
     toolNames: new Map(),
     permissionsByTool: new Map(),
+    questionsByRequest: new Map(),
   };
   runs.set(requestId, run);
 
@@ -353,6 +371,23 @@ export function resolveOpenCodePermission(result: AiUiToolResult): boolean {
         result.message,
       )
       .catch(() => {});
+  }
+  return true;
+}
+
+export function resolveOpenCodeQuestion(result: AiUiToolResult): boolean {
+  const question = pendingQuestions.get(result.callId);
+  if (!question) return false;
+
+  pendingQuestions.delete(result.callId);
+  question.run.questionsByRequest.delete(result.callId);
+  const client = question.run.client;
+  if (client) {
+    const reply =
+      result.questionRejected || result.rejected || !result.ok
+        ? client.rejectQuestion(question.requestID)
+        : client.replyQuestion(question.requestID, result.questionAnswers ?? []);
+    void reply.catch(() => {});
   }
   return true;
 }

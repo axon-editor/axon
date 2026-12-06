@@ -209,6 +209,8 @@ export default function AxonAgentSidebar(props: Props) {
         onReconnectOpenCode={() => void modelRuntime.reconnectOpenCode()}
         onRunTool={toolActions.runTool}
         onSkipTool={toolActions.skipTool}
+        onAnswerQuestion={toolActions.answerQuestion}
+        onRejectQuestion={toolActions.rejectQuestion}
         reconnectDisabled={busy}
       />
 

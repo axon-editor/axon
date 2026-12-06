@@ -25,6 +25,7 @@ import {
   cancelOpenCodeRun,
   hasActiveOpenCodeRun,
   resolveOpenCodePermission,
+  resolveOpenCodeQuestion,
   startOpenCodeRun,
 } from "../providers/opencode/run/session";
 import { stopOpenCodeServer } from "../providers/opencode/server/lifecycle";
@@ -336,6 +337,7 @@ export function registerAiHandlers(deps: {
       // OpenCode permissions are parked in the OpenCode run registry. Only fall
       // back to the local agent bridge when the call id does not belong to one
       // of those pending requests.
+      if (resolveOpenCodeQuestion(result)) return true;
       if (resolveOpenCodePermission(result)) return true;
       return resolveUiTool(result);
     },

@@ -7,6 +7,7 @@ import { type AiChatStreamEvent } from "../../../../../shared/ai/ai";
 import {
   type OpenCodeEvent,
   type OpenCodePermissionRequest,
+  type OpenCodeQuestionRequest,
 } from "../client/types";
 import {
   createToolCall,
@@ -25,6 +26,7 @@ export interface OpenCodeEventContext {
     permission: OpenCodePermissionRequest,
     toolID: string,
   ) => void;
+  onQuestion: (question: OpenCodeQuestionRequest) => void;
 }
 
 // OpenCode streams the whole server's event bus. Filtering here by the root
@@ -107,6 +109,30 @@ export function handleOpenCodeEvent(
         permissionArguments(permission),
         true,
       ),
+    });
+    return;
+  }
+
+  if (event.type === "question.asked" || event.type === "question.v2.asked") {
+    const question = data as unknown as OpenCodeQuestionRequest;
+    const requestID =
+      typeof question.requestID === "string"
+        ? question.requestID
+        : typeof question.id === "string"
+          ? question.id
+          : null;
+    if (!requestID || !question.sessionID || !Array.isArray(question.questions)) {
+      return;
+    }
+    context.onQuestion({ ...question, requestID });
+    context.send({
+      requestId: context.requestId,
+      type: "question-asked",
+      question: {
+        requestId: requestID,
+        sessionId: question.sessionID,
+        questions: question.questions,
+      },
     });
     return;
   }

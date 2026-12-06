@@ -19,6 +19,7 @@ import {
   finalizeAgentTimeline,
 } from "../conversation/timeline";
 import { upsertAgentTool } from "../conversation/timeline/upsert/upsertAgentTool";
+import { upsertAgentQuestion } from "../conversation/questions/state/upsertAgentQuestion";
 import {
   actionCanApplyEdits,
   parseEditProposal,
@@ -197,6 +198,20 @@ export function useAgentChatStream({
         ) {
           onFileWrittenRef.current?.(argumentPath);
         }
+        return;
+      }
+
+      if (event.type === "question-asked" && event.question) {
+        setMessages((current) =>
+          current.map((item) =>
+            item.id === stream.messageId
+              ? upsertAgentQuestion(item, {
+                  ...event.question!,
+                  status: "pending",
+                })
+              : item,
+          ),
+        );
         return;
       }
 
