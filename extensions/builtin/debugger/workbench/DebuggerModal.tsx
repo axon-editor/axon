@@ -34,6 +34,7 @@ export default function DebuggerModal({
   const [session, setSession] = useState<DapSessionSnapshot | null>(null);
   const [watchExpression, setWatchExpression] = useState("");
   const [watchResult, setWatchResult] = useState<string | null>(null);
+  const [goMode, setGoMode] = useState<"debug" | "test" | "exec">("debug");
 
   useEffect(() => {
     void window.axon.listDebuggerAdapters().then(setAdapterStatuses);
@@ -66,6 +67,7 @@ export default function DebuggerModal({
       program: activeFilePath,
       cwd,
       args: [],
+      mode: id === "go" ? goMode : undefined,
     }).then(setSession).catch((error: Error) => setSetupMessage(error.message));
   };
 
@@ -129,9 +131,11 @@ export default function DebuggerModal({
                   const adapterId = type as DebuggerAdapterId;
                   const isInstalling = installingType === adapterId;
                   const isActive = session?.adapterId === adapterId;
-                  return <div key={type} className="flex items-center gap-1.5 rounded border border-[var(--axon-panel-border)] px-2 py-1.5 text-[11px]"><Play size={12} className="opacity-45" /><span>{status?.label ?? type}</span><span className="opacity-50">{status?.state ?? "checking"}</span>{status?.state === "installed" && <button type="button" aria-label={`${isActive ? "Stop" : "Start"} ${type} debugger`} onClick={() => isActive ? stopDebugger() : startDebugger(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100">{isActive ? <Square size={12} /> : <Play size={12} />}<span>{isActive ? "Stop" : "Start"}</span></button>}{status?.state !== "installed" && <button type="button" aria-label={`Install ${type} debugger adapter`} disabled={isInstalling || status?.state === "unsupported"} onClick={() => installAdapter(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100 disabled:cursor-default disabled:opacity-35">{isInstalling ? <LoaderCircle size={12} className="animate-spin" /> : <Download size={12} />}<span>Install</span></button>}</div>;
+                  const canInstall = adapterId === "node" || adapterId === "go" || adapterId === "python";
+                  return <div key={type} className="flex items-center gap-1.5 rounded border border-[var(--axon-panel-border)] px-2 py-1.5 text-[11px]"><Play size={12} className="opacity-45" /><span>{status?.label ?? type}</span><span className="opacity-50">{status?.state ?? "checking"}</span>{(status?.state === "installed" || status?.state === "available") && <button type="button" aria-label={`${isActive ? "Stop" : "Start"} ${type} debugger`} onClick={() => isActive ? stopDebugger() : startDebugger(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100">{isActive ? <Square size={12} /> : <Play size={12} />}<span>{isActive ? "Stop" : "Start"}</span></button>}{canInstall && status?.state !== "installed" && <button type="button" aria-label={`Install ${type} debugger adapter`} disabled={isInstalling || status?.state === "unsupported"} onClick={() => installAdapter(adapterId)} className="ml-1 flex cursor-pointer items-center gap-1 opacity-70 hover:opacity-100 disabled:cursor-default disabled:opacity-35">{isInstalling ? <LoaderCircle size={12} className="animate-spin" /> : <Download size={12} />}<span>Install</span></button>}</div>;
                 })}
               </div>
+              {debuggerTypes.includes("go") && <label className="mt-3 flex items-center gap-2 text-[11px] opacity-70">Go launch mode<select value={goMode} onChange={(event) => setGoMode(event.target.value as "debug" | "test" | "exec")} className="rounded border border-[var(--axon-panel-border)] bg-[var(--axon-editor-background)] px-1.5 py-1 text-[11px]"><option value="debug">debug</option><option value="test">test</option><option value="exec">exec</option></select></label>}
               {setupMessage && <div className="mt-3 text-[11px] opacity-65">{setupMessage}</div>}
             </div>
             {!debuggerTypes.length && <div className="mt-3 text-[11px] opacity-55">No debugger adapters are installed for this workspace.</div>}

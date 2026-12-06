@@ -43,6 +43,16 @@
         "type": "python",
         "label": "Python",
         "languages": ["python"]
+      },
+      {
+        "type": "cpp",
+        "label": "C/C++",
+        "languages": ["c", "cpp", "objective-c", "objective-cpp"]
+      },
+      {
+        "type": "rust",
+        "label": "Rust",
+        "languages": ["rust"]
       }
     ]
   }

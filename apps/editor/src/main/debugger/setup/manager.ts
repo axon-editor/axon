@@ -15,12 +15,14 @@ import type {
 } from "../../../shared/editor/debugging/debugger";
 import { getDeveloperToolSpawnEnvironment } from "../../process/environment";
 import { resolveRuntimeCommand, runManagedToolCommand } from "../../languageTools/install/ecosystemInstaller";
-import { NodeRuntimeManager } from "./runtime/nodeRuntime";
 import { downloadVerifiedArchive } from "../download/downloadArchive";
+import { DelveRuntimeManager } from "./runtime/delveRuntime";
+import { resolveNativeDebugger } from "./native/nativeDebugger";
+import { CodeLldbRuntimeManager } from "./runtime/codelldbRuntime";
+import { NodeRuntimeManager } from "./runtime/nodeRuntime";
 
 const execFileAsync = promisify(execFile);
 const DEBUGGER_ROOT = "debugger-adapters";
-const DELVE_VERSION = "v1.27.2";
 const DEBUGPY_VERSION = "1.8.22";
 const JS_DEBUG_VERSION = "v1.140.1";
 const JS_DEBUG_SHA256 = "c72fab31bcbfdce6ad1f42adfd28eff8d4681dd3b03b5e2e6f9e72e6f9927faf";
@@ -30,6 +32,8 @@ const adapterLabels: Record<DebuggerAdapterId, string> = {
   node: "Node.js",
   go: "Go",
   python: "Python",
+  cpp: "C/C++",
+  rust: "Rust",
 };
 
 function adapterStatus(
@@ -52,13 +56,17 @@ async function commandVersion(command: string, args: string[]) {
 
 export class DebuggerAdapterManager {
   private readonly root = path.join(app.getPath("userData"), DEBUGGER_ROOT);
+  private readonly delveRuntime = new DelveRuntimeManager();
   private readonly nodeRuntime = new NodeRuntimeManager();
+  private readonly codeLldbRuntime = new CodeLldbRuntimeManager();
 
   async listStatuses(): Promise<DebuggerAdapterStatus[]> {
     return Promise.all([
       this.getNodeStatus(),
       this.getGoStatus(),
       this.getPythonStatus(),
+      this.getNativeStatus("cpp"),
+      this.getNativeStatus("rust"),
     ]);
   }
 
@@ -67,22 +75,17 @@ export class DebuggerAdapterManager {
       return this.installNodeAdapter();
     }
 
-    const environment = await getDeveloperToolSpawnEnvironment();
     if (id === "go") {
-      const runtime = await resolveRuntimeCommand(["go"]);
-      if (!runtime) return this.failed(id, "Go is required before Axon can install Delve.");
-      const binRoot = path.join(this.root, "go", "bin");
-      await fs.mkdir(binRoot, { recursive: true });
-      await runManagedToolCommand({
-        command: runtime.command,
-        args: ["install", `github.com/go-delve/delve/cmd/dlv@${DELVE_VERSION}`],
-        cwd: binRoot,
-        env: { ...environment, ...runtime.env, GOBIN: binRoot },
-        signal: new AbortController().signal,
-      });
-      return this.success(id, `Delve ${DELVE_VERSION} installed in Axon’s managed tools directory.`);
+      await this.delveRuntime.install();
+      return this.success(id, "Delve installed in Axon’s managed tools directory.");
     }
 
+    if (id === "cpp" || id === "rust") {
+      await this.codeLldbRuntime.install();
+      return this.success(id, "CodeLLDB installed in Axon’s managed tools directory.");
+    }
+
+    const environment = await getDeveloperToolSpawnEnvironment();
     const runtime = await resolveRuntimeCommand(["python3", "python"]);
     if (!runtime) return this.failed(id, "Python is required before Axon can install debugpy.");
     const environmentRoot = path.join(this.root, "python");
@@ -120,11 +123,10 @@ export class DebuggerAdapterManager {
   }
 
   private async getGoStatus() {
-    const binary = path.join(this.root, "go", "bin", process.platform === "win32" ? "dlv.exe" : "dlv");
-    const installed = await fs.access(binary).then(() => true).catch(() => false);
-    return installed
-      ? adapterStatus("go", "installed", "Delve is installed in Axon’s managed tools directory.", await commandVersion(binary, ["version"]))
-      : adapterStatus("go", "missing", "Install Delve into Axon’s managed tools directory.");
+    const binary = await this.delveRuntime.resolve();
+    return binary
+      ? adapterStatus("go", binary.includes(this.root) ? "installed" : "available", binary.includes(this.root) ? "Delve is installed in Axon’s managed tools directory." : "Delve is available on the system.", await commandVersion(binary, ["version"]))
+      : adapterStatus("go", "missing", "Axon will install a private Delve runtime.");
   }
 
   private async getPythonStatus() {
@@ -135,6 +137,13 @@ export class DebuggerAdapterManager {
     return installed
       ? adapterStatus("python", "installed", "debugpy is installed in Axon’s managed Python environment.", await commandVersion(pythonPath, ["-m", "debugpy", "--version"]))
       : adapterStatus("python", "missing", "Install debugpy into Axon’s managed Python environment.");
+  }
+
+  private async getNativeStatus(id: "cpp" | "rust") {
+    const runtime = await resolveNativeDebugger() ?? await this.codeLldbRuntime.resolve();
+    return runtime
+      ? adapterStatus(id, runtime.command.includes(this.root) ? "installed" : "available", runtime.command.includes(this.root) ? "CodeLLDB is installed in Axon’s managed tools directory." : `${runtime.command} is available for native debugging.`, await commandVersion(runtime.command, ["--version"]))
+      : adapterStatus(id, "missing", "Axon will install a private CodeLLDB adapter.");
   }
 
   private async failed(id: DebuggerAdapterId, message: string): Promise<DebuggerAdapterInstallResult> {

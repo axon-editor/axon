@@ -6,6 +6,7 @@
 import { app } from "electron";
 import { spawn, type ChildProcessWithoutNullStreams } from "child_process";
 import { randomUUID } from "crypto";
+import fs from "fs/promises";
 import path from "path";
 import type { DebuggerAdapterId } from "../../../shared/editor/debugging/debugger";
 import type {
@@ -19,6 +20,12 @@ import type {
 import { getDeveloperToolSpawnEnvironment } from "../../process/environment";
 import { resolveRuntimeCommand } from "../../languageTools/install/ecosystemInstaller";
 import { NodeRuntimeManager } from "../setup/runtime/nodeRuntime";
+import { DelveRuntimeManager } from "../setup/runtime/delveRuntime";
+import { resolveNativeDebugger } from "../setup/native/nativeDebugger";
+import { CodeLldbRuntimeManager } from "../setup/runtime/codelldbRuntime";
+import type { DapTransport } from "./transport/transport";
+import { connectTcpTransport } from "./transport/tcpTransport";
+import { createStdioTransport } from "./transport/stdioTransport";
 
 const MAX_CONSOLE_ENTRIES = 100;
 const MAX_PACKET_BYTES = 16 * 1024 * 1024;
@@ -44,13 +51,20 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 // Adapter commands stay here so language contributions describe capabilities while
 // the session owns the security-sensitive decision about which executable may run.
-function adapterCommand(adapterId: DebuggerAdapterId, nodeCommand?: string) {
+function adapterCommand(adapterId: DebuggerAdapterId, nodeCommand?: string, goCommand?: string, nativeCommand?: string, nativeTransport: "stdio" | "tcp" = "stdio") {
   const root = path.join(app.getPath("userData"), "debugger-adapters");
   if (adapterId === "node") {
     if (!nodeCommand) throw new Error("Node.js is required before starting the managed js-debug adapter.");
     return { command: nodeCommand, args: [path.join(root, "node", "js-debug", "src", "dapDebugServer.js")] };
   }
-  if (adapterId === "go") return { command: path.join(root, "go", "bin", process.platform === "win32" ? "dlv.exe" : "dlv"), args: ["dap"] };
+  if (adapterId === "go") {
+    if (!goCommand) throw new Error("The managed Delve adapter is required before starting Go debugging.");
+    return { command: goCommand, args: ["dap"] };
+  }
+  if (adapterId === "cpp" || adapterId === "rust") {
+    if (!nativeCommand) throw new Error("A native DAP adapter is required before starting C/C++ or Rust debugging.");
+    return { command: nativeCommand, args: nativeTransport === "tcp" ? ["--port", "0"] : [] };
+  }
   if (adapterId === "python") {
     const python = process.platform === "win32"
       ? path.join(root, "python", "Scripts", "python.exe")
@@ -63,6 +77,7 @@ function adapterCommand(adapterId: DebuggerAdapterId, nodeCommand?: string) {
 export class DapSession {
   readonly snapshot: DapSessionSnapshot;
   private readonly process: ChildProcessWithoutNullStreams;
+  private readonly transport: DapTransport;
   private readonly pending = new Map<number, (response: DapResponse) => void>();
   private sequence = 0;
   private input = Buffer.alloc(0);
@@ -72,8 +87,13 @@ export class DapSession {
     private readonly publish: (event: DapClientEvent) => void,
     environment: NodeJS.ProcessEnv,
     nodeCommand?: string,
+    goCommand?: string,
+    nativeCommand?: string,
+    nativeTransport: "stdio" | "tcp" = "stdio",
+    transport?: DapTransport,
+    existingProcess?: ChildProcessWithoutNullStreams,
   ) {
-    const adapter = adapterCommand(request.adapterId, nodeCommand);
+    const adapter = adapterCommand(request.adapterId, nodeCommand, goCommand, nativeCommand, nativeTransport);
     this.snapshot = {
       sessionId: randomUUID(),
       adapterId: request.adapterId,
@@ -84,17 +104,18 @@ export class DapSession {
       console: [],
       error: null,
     };
-    this.process = spawn(adapter.command, adapter.args, {
+    this.process = existingProcess ?? spawn(adapter.command, adapter.args, {
       cwd: request.cwd,
       env: environment,
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });
-    this.process.stdout.on("data", (chunk: Buffer) => this.consume(chunk));
+    this.transport = transport ?? createStdioTransport(this.process);
+    this.transport.onData((chunk: Buffer) => this.consume(chunk));
     this.process.stderr.on("data", (chunk: Buffer) => this.addConsole("stderr", chunk.toString("utf8")));
-    this.process.once("error", (error) => this.fail(error.message));
-    this.process.once("exit", () => {
+    this.transport.onError((error) => this.fail(error.message));
+    this.transport.onClose(() => {
       if (this.snapshot.state !== "error") this.snapshot.state = "terminated";
       this.emit();
       this.publish({ type: "closed", sessionId: this.snapshot.sessionId });
@@ -112,7 +133,16 @@ export class DapSession {
     const nodeRuntime = request.adapterId === "node"
       ? await resolveRuntimeCommand(["node"]) ?? { command: await new NodeRuntimeManager().resolve() }
       : null;
-    return new DapSession(request, publish, environment, nodeRuntime?.command ?? undefined);
+    const goRuntime = request.adapterId === "go" ? await new DelveRuntimeManager().resolve() : null;
+    const nativeRuntime = request.adapterId === "cpp" || request.adapterId === "rust"
+      ? await resolveNativeDebugger() ?? await new CodeLldbRuntimeManager().resolve()
+      : null;
+    const launchRequest = request.adapterId === "go"
+      ? { ...request, cwd: await resolveGoModuleRoot(request.cwd) }
+      : request;
+    const nativeTransport = nativeRuntime?.transport ?? "stdio";
+    if (nativeTransport === "tcp") return createTcpSession(launchRequest, publish, environment, nativeRuntime.command);
+    return new DapSession(launchRequest, publish, environment, nodeRuntime?.command ?? undefined, goRuntime ?? undefined, nativeRuntime?.command, nativeTransport);
   }
 
   request(command: string, argumentsValue?: Record<string, unknown>) {
@@ -122,12 +152,12 @@ export class DapSession {
     const response = new Promise<DapResponse>((resolve) => this.pending.set(requestSeq, resolve));
     const payload = JSON.stringify({ seq: requestSeq, type: "request", command, arguments: argumentsValue });
     const packet = Buffer.from(`Content-Length: ${Buffer.byteLength(payload, "utf8")}\r\n\r\n${payload}`, "utf8");
-    this.process.stdin.write(packet);
+    this.transport.write(packet);
     return response;
   }
 
   close() {
-    this.process.kill();
+    this.transport.close();
   }
 
   private async initialize(request: DapLaunchRequest) {
@@ -141,7 +171,14 @@ export class DapSession {
       supportsVariablePaging: true,
     });
     if (!initialized.success) return this.fail(initialized.message ?? "Debugger initialization failed.");
-    const launched = await this.request("launch", { program: request.program, cwd: request.cwd, args: request.args, noDebug: false });
+    const launchArguments: Record<string, unknown> = { program: request.program, cwd: request.cwd, args: request.args, noDebug: false };
+    if (request.adapterId === "go") {
+      launchArguments.mode = request.mode ?? "debug";
+      launchArguments.dlvCwd = request.cwd;
+      launchArguments.buildFlags = request.buildFlags;
+      launchArguments.env = request.env;
+    }
+    const launched = await this.request("launch", launchArguments);
     if (!launched.success) return this.fail(launched.message ?? "Debugger launch failed.");
     await this.request("configurationDone");
     this.snapshot.state = "running";
@@ -237,4 +274,58 @@ export class DapSession {
     // mutate a snapshot that the renderer is already rendering.
     this.publish({ type: "snapshot", snapshot: { ...this.snapshot, threads: [...this.snapshot.threads], stackFrames: [...this.snapshot.stackFrames], variables: [...this.snapshot.variables], console: [...this.snapshot.console] } });
   }
+}
+
+async function resolveGoModuleRoot(startPath: string) {
+  // Delve resolves packages relative to its working directory, so walking up
+  // to go.mod keeps workspace launches stable when the active file is nested.
+  let currentPath = startPath;
+  while (true) {
+    const moduleFile = path.join(currentPath, "go.mod");
+    if (await fs.access(moduleFile).then(() => true).catch(() => false)) return currentPath;
+    const parentPath = path.dirname(currentPath);
+    if (parentPath === currentPath) return startPath;
+    currentPath = parentPath;
+  }
+}
+
+async function createTcpSession(
+  request: DapLaunchRequest,
+  publish: (event: DapClientEvent) => void,
+  environment: NodeJS.ProcessEnv,
+  command: string,
+) {
+  const adapterProcess = spawn(command, ["--port", "0"], {
+    cwd: request.cwd,
+    env: environment,
+    shell: false,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const port = await new Promise<number>((resolve, reject) => {
+    let output = "";
+    const timeout = setTimeout(() => reject(new Error("CodeLLDB did not publish a TCP port in time.")), 10_000);
+    adapterProcess.stdout.on("data", (chunk: Buffer) => {
+      output += chunk.toString("utf8");
+      const match = output.match(/(?:port|listening on)\D+(\d+)/iu);
+      if (match) {
+        clearTimeout(timeout);
+        resolve(Number(match[1]));
+      }
+    });
+    adapterProcess.once("error", reject);
+    adapterProcess.once("exit", (code) => reject(new Error(`CodeLLDB exited before opening a TCP port (${code ?? "unknown"}).`)));
+  });
+  const tcpTransport = await connectTcpTransport(port);
+  const transport: DapTransport = {
+    write: tcpTransport.write,
+    close: () => {
+      tcpTransport.close();
+      adapterProcess.kill();
+    },
+    onData: tcpTransport.onData,
+    onError: tcpTransport.onError,
+    onClose: tcpTransport.onClose,
+  };
+  return new DapSession(request, publish, environment, undefined, undefined, command, "tcp", transport, adapterProcess);
 }

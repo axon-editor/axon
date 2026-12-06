@@ -10,6 +10,9 @@ export interface DapLaunchRequest {
   program: string;
   cwd: string;
   args: string[];
+  mode?: "debug" | "test" | "exec";
+  buildFlags?: string;
+  env?: Record<string, string>;
 }
 
 export interface DapThread {

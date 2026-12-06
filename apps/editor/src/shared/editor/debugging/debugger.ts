@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export type DebuggerAdapterId = "node" | "go" | "python";
+export type DebuggerAdapterId = "node" | "go" | "python" | "cpp" | "rust";
 
 export type DebuggerAdapterState = "installed" | "available" | "missing" | "unsupported";
 
