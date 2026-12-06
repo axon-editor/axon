@@ -17,6 +17,8 @@ import type {
   DapVariable,
 } from "../../../shared/editor/debugging/dap";
 import { getDeveloperToolSpawnEnvironment } from "../../process/environment";
+import { resolveRuntimeCommand } from "../../languageTools/install/ecosystemInstaller";
+import { NodeRuntimeManager } from "../setup/runtime/nodeRuntime";
 
 const MAX_CONSOLE_ENTRIES = 100;
 const MAX_PACKET_BYTES = 16 * 1024 * 1024;
@@ -42,8 +44,12 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 // Adapter commands stay here so language contributions describe capabilities while
 // the session owns the security-sensitive decision about which executable may run.
-function adapterCommand(adapterId: DebuggerAdapterId) {
+function adapterCommand(adapterId: DebuggerAdapterId, nodeCommand?: string) {
   const root = path.join(app.getPath("userData"), "debugger-adapters");
+  if (adapterId === "node") {
+    if (!nodeCommand) throw new Error("Node.js is required before starting the managed js-debug adapter.");
+    return { command: nodeCommand, args: [path.join(root, "node", "js-debug", "src", "dapDebugServer.js")] };
+  }
   if (adapterId === "go") return { command: path.join(root, "go", "bin", process.platform === "win32" ? "dlv.exe" : "dlv"), args: ["dap"] };
   if (adapterId === "python") {
     const python = process.platform === "win32"
@@ -65,8 +71,9 @@ export class DapSession {
     request: DapLaunchRequest,
     private readonly publish: (event: DapClientEvent) => void,
     environment: NodeJS.ProcessEnv,
+    nodeCommand?: string,
   ) {
-    const adapter = adapterCommand(request.adapterId);
+    const adapter = adapterCommand(request.adapterId, nodeCommand);
     this.snapshot = {
       sessionId: randomUUID(),
       adapterId: request.adapterId,
@@ -101,7 +108,11 @@ export class DapSession {
   ) {
     // Resolve the login-shell environment before spawning. GUI launches do not
     // inherit the same PATH as the developer's terminal, especially on macOS.
-    return new DapSession(request, publish, await getDeveloperToolSpawnEnvironment());
+    const environment = await getDeveloperToolSpawnEnvironment();
+    const nodeRuntime = request.adapterId === "node"
+      ? await resolveRuntimeCommand(["node"]) ?? { command: await new NodeRuntimeManager().resolve() }
+      : null;
+    return new DapSession(request, publish, environment, nodeRuntime?.command ?? undefined);
   }
 
   request(command: string, argumentsValue?: Record<string, unknown>) {

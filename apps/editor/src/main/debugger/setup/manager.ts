@@ -5,7 +5,9 @@
 
 import { app } from "electron";
 import { execFile } from "child_process";
+import { createHash } from "crypto";
 import fs from "fs/promises";
+import https from "https";
 import path from "path";
 import { promisify } from "util";
 import type {
@@ -15,11 +17,17 @@ import type {
 } from "../../../shared/editor/debugging/debugger";
 import { getDeveloperToolSpawnEnvironment } from "../../process/environment";
 import { resolveRuntimeCommand, runManagedToolCommand } from "../../languageTools/install/ecosystemInstaller";
+import { NodeRuntimeManager } from "./runtime/nodeRuntime";
 
 const execFileAsync = promisify(execFile);
 const DEBUGGER_ROOT = "debugger-adapters";
 const DELVE_VERSION = "v1.27.2";
 const DEBUGPY_VERSION = "1.8.22";
+const JS_DEBUG_VERSION = "v1.140.1";
+const JS_DEBUG_SHA256 = "c72fab31bcbfdce6ad1f42adfd28eff8d4681dd3b03b5e2e6f9e72e6f9927faf";
+const JS_DEBUG_URL = `https://github.com/microsoft/vscode-js-debug/releases/download/${JS_DEBUG_VERSION}/js-debug-dap-${JS_DEBUG_VERSION}.tar.gz`;
+const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
 
 const adapterLabels: Record<DebuggerAdapterId, string> = {
   node: "Node.js",
@@ -47,6 +55,7 @@ async function commandVersion(command: string, args: string[]) {
 
 export class DebuggerAdapterManager {
   private readonly root = path.join(app.getPath("userData"), DEBUGGER_ROOT);
+  private readonly nodeRuntime = new NodeRuntimeManager();
 
   async listStatuses(): Promise<DebuggerAdapterStatus[]> {
     return Promise.all([
@@ -58,11 +67,7 @@ export class DebuggerAdapterManager {
 
   async install(id: DebuggerAdapterId): Promise<DebuggerAdapterInstallResult> {
     if (id === "node") {
-      return {
-        ok: false,
-        message: "Node.js managed adapter downloads are not wired yet.",
-        status: adapterStatus("node", "unsupported", "Managed js-debug download is coming next."),
-      };
+      return this.installNodeAdapter();
     }
 
     const environment = await getDeveloperToolSpawnEnvironment();
@@ -109,10 +114,12 @@ export class DebuggerAdapterManager {
   }
 
   private async getNodeStatus() {
-    const runtime = await resolveRuntimeCommand(["node"]);
-    return runtime
-      ? adapterStatus("node", "available", "Node.js is available; managed js-debug is not installed.", await commandVersion(runtime.command, ["--version"]))
-      : adapterStatus("node", "missing", "Install Node.js to debug JavaScript and TypeScript.");
+    const runtime = await this.nodeRuntime.resolve();
+    const serverPath = path.join(this.root, "node", "js-debug", "src", "dapDebugServer.js");
+    const installed = await fs.access(serverPath).then(() => true).catch(() => false);
+    if (installed && runtime) return adapterStatus("node", "installed", `js-debug ${JS_DEBUG_VERSION} is installed in Axon’s managed tools directory.`, JS_DEBUG_VERSION);
+    if (!runtime) return adapterStatus("node", "missing", "Axon will install a private Node.js runtime before js-debug.");
+    return adapterStatus("node", "available", "Node.js is available; install the managed js-debug adapter.", await commandVersion(runtime, ["--version"]));
   }
 
   private async getGoStatus() {
@@ -141,4 +148,57 @@ export class DebuggerAdapterManager {
     const statuses = await this.listStatuses();
     return { ok: true, message, status: statuses.find((status) => status.id === id) ?? adapterStatus(id, "installed", message) };
   }
+
+  private async installNodeAdapter(): Promise<DebuggerAdapterInstallResult> {
+    const runtime = await this.nodeRuntime.resolve();
+    if (!runtime) await this.nodeRuntime.install();
+    const archivePath = path.join(this.root, "downloads", `js-debug-dap-${JS_DEBUG_VERSION}.tar.gz`);
+    const stagingRoot = path.join(this.root, "staging", `node-${JS_DEBUG_VERSION}`);
+    const finalRoot = path.join(this.root, "node");
+    await fs.mkdir(path.dirname(archivePath), { recursive: true });
+    await fs.mkdir(stagingRoot, { recursive: true });
+    // The archive is downloaded into Axon's private root, verified, and only
+    // then extracted so a failed or tampered release cannot replace the adapter.
+    const archive = await downloadArchive(JS_DEBUG_URL);
+    const digest = createHash("sha256").update(archive).digest("hex");
+    if (digest !== JS_DEBUG_SHA256) throw new Error("The downloaded js-debug archive failed SHA-256 verification.");
+    await fs.writeFile(archivePath, archive);
+    await execFileAsync("tar", ["-xzf", archivePath, "-C", stagingRoot]);
+    await fs.rm(finalRoot, { recursive: true, force: true });
+    await fs.rename(path.join(stagingRoot, "js-debug"), finalRoot);
+    return this.success("node", `js-debug ${JS_DEBUG_VERSION} installed in Axon’s managed tools directory.`);
+  }
+}
+
+function downloadArchive(url: string, redirectCount = 0): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    https.get(url, (response) => {
+      if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+        response.resume();
+        if (redirectCount >= MAX_REDIRECTS) {
+          reject(new Error("js-debug download exceeded the redirect limit."));
+          return;
+        }
+        void downloadArchive(response.headers.location, redirectCount + 1).then(resolve, reject);
+        return;
+      }
+      if (response.statusCode !== 200) {
+        response.resume();
+        reject(new Error(`js-debug download failed with HTTP ${response.statusCode ?? "unknown"}.`));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      response.on("data", (chunk: Buffer) => {
+        totalBytes += chunk.length;
+        if (totalBytes > MAX_DOWNLOAD_BYTES) {
+          response.destroy(new Error("js-debug download exceeded the size limit."));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.once("end", () => resolve(Buffer.concat(chunks)));
+      response.once("error", reject);
+    }).once("error", reject);
+  });
 }
