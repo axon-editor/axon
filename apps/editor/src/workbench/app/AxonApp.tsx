@@ -391,7 +391,9 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
   });
   const { goBack, goForward } = useNavigationHistory({
     activePath: activePane?.activeFile ?? null,
-    onNavigate: handleFileSelect,
+    activeLine: cursorInfo.line,
+    activeColumn: cursorInfo.col,
+    onNavigate: handleOpenNavigationTarget,
   });
   const navigateHistory = useCallback(
     (direction: -1 | 1) => {

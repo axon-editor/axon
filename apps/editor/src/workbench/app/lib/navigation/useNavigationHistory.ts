@@ -6,14 +6,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const MAX_NAVIGATION_ENTRIES = 100;
+const NAVIGATION_SETTLE_DELAY_MS = 450;
+const MIN_LINE_DISTANCE_FOR_SAME_FILE = 3;
 
 interface NavigationEntry {
   path: string;
+  line: number;
+  column: number;
 }
 
 interface Options {
   activePath: string | null;
-  onNavigate: (path: string) => void;
+  activeLine: number;
+  activeColumn: number;
+  onNavigate: (entry: NavigationEntry) => void;
 }
 
 /**
@@ -21,38 +27,69 @@ interface Options {
  * this history describes where the user actually moved, so back/forward can
  * return to a previous working context without rearranging the workbench.
  */
-export function useNavigationHistory({ activePath, onNavigate }: Options) {
+export function useNavigationHistory({
+  activePath,
+  activeLine,
+  activeColumn,
+  onNavigate,
+}: Options) {
   const entriesRef = useRef<NavigationEntry[]>([]);
   const indexRef = useRef(-1);
   const suppressRecordRef = useRef(false);
-  const lastPathRef = useRef<string | null>(null);
+  const lastLocationRef = useRef<NavigationEntry | null>(null);
   const [, refresh] = useState(0);
 
   useEffect(() => {
     if (!activePath) return;
 
+    const nextLocation = {
+      path: activePath,
+      line: activeLine,
+      column: activeColumn,
+    };
+
     if (suppressRecordRef.current) {
       suppressRecordRef.current = false;
-      lastPathRef.current = activePath;
+      lastLocationRef.current = nextLocation;
       refresh((value) => value + 1);
       return;
     }
 
-    if (activePath === lastPathRef.current) return;
+    const previousLocation = lastLocationRef.current;
+    if (
+      previousLocation?.path === nextLocation.path &&
+      Math.abs(previousLocation.line - nextLocation.line) <
+        MIN_LINE_DISTANCE_FOR_SAME_FILE
+    ) {
+      return;
+    }
 
-    const currentEntries = entriesRef.current;
-    const currentEntry = currentEntries[indexRef.current];
-    if (currentEntry?.path === activePath) return;
+    const recordTimer = window.setTimeout(() => {
+      const currentEntries = entriesRef.current;
+      const currentEntry = currentEntries[indexRef.current];
+      if (
+        currentEntry?.path === nextLocation.path &&
+        currentEntry.line === nextLocation.line
+      ) {
+        return;
+      }
 
-    const nextEntries = currentEntries
-      .slice(0, indexRef.current + 1)
-      .filter((entry) => entry.path !== activePath);
-    nextEntries.push({ path: activePath });
-    entriesRef.current = nextEntries.slice(-MAX_NAVIGATION_ENTRIES);
-    indexRef.current = entriesRef.current.length - 1;
-    lastPathRef.current = activePath;
-    refresh((value) => value + 1);
-  }, [activePath]);
+      const nextEntries = currentEntries
+        .slice(0, indexRef.current + 1)
+        .filter(
+          (entry) =>
+            entry.path !== nextLocation.path ||
+            entry.line !== nextLocation.line,
+        );
+      nextEntries.push(nextLocation);
+      entriesRef.current = nextEntries.slice(-MAX_NAVIGATION_ENTRIES);
+      indexRef.current = entriesRef.current.length - 1;
+      lastLocationRef.current = nextLocation;
+      refresh((value) => value + 1);
+    }, NAVIGATION_SETTLE_DELAY_MS);
+
+    return () => window.clearTimeout(recordTimer);
+  }, [activeColumn, activeLine, activePath]);
 
   const navigate = useCallback(
     (direction: -1 | 1) => {
@@ -61,10 +98,9 @@ export function useNavigationHistory({ activePath, onNavigate }: Options) {
       if (!nextEntry) return;
 
       indexRef.current = nextIndex;
-      lastPathRef.current = nextEntry.path;
       suppressRecordRef.current = true;
       refresh((value) => value + 1);
-      onNavigate(nextEntry.path);
+      onNavigate(nextEntry);
     },
     [onNavigate],
   );
