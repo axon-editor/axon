@@ -81,6 +81,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "enter":
 				return m.runSlashSelection()
 			}
+			if !m.composer.Open && strings.TrimSpace(m.composer.Value()) == "" {
+				switch msg.String() {
+				case "up":
+					m.composer.MoveHistory(-1)
+					return m, nil
+				case "down":
+					m.composer.MoveHistory(1)
+					return m, nil
+				}
+			}
 		}
 
 		switch msg.String() {
@@ -189,6 +199,7 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 		m.session.Title = store.Title(prompt)
 	}
 	m.composer.Reset()
+	m.composer.Record(prompt)
 	m.conversation.Streaming = true
 	m.conversation.Responding = false
 	m.status = "Working"
@@ -543,10 +554,27 @@ func (m Model) updateQuestion(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if len(prompt.Options) > 0 {
 			m.questionSelection = (m.questionSelection + 1) % len(prompt.Options)
 		}
+	case " ":
+		if prompt.Multiple && len(prompt.Options) > 0 {
+			if m.questionSelections == nil {
+				m.questionSelections = make(map[int]map[int]bool)
+			}
+			if m.questionSelections[m.questionIndex] == nil {
+				m.questionSelections[m.questionIndex] = make(map[int]bool)
+			}
+			selected := m.questionSelections[m.questionIndex]
+			selected[m.questionSelection] = !selected[m.questionSelection]
+		}
 	case "enter":
 		answers := []string{}
 		if strings.TrimSpace(m.questionInput) != "" {
 			answers = []string{strings.TrimSpace(m.questionInput)}
+		} else if prompt.Multiple {
+			for index, selected := range m.questionSelections[m.questionIndex] {
+				if selected && index < len(prompt.Options) {
+					answers = append(answers, prompt.Options[index].Label)
+				}
+			}
 		} else if len(prompt.Options) > 0 {
 			answers = append(answers, prompt.Options[m.questionSelection].Label)
 		}
@@ -603,6 +631,7 @@ func (m *Model) finishQuestion(rejected bool) {
 	m.questionIndex = 0
 	m.questionSelection = 0
 	m.questionInput = ""
+	m.questionSelections = nil
 	m.status = "Working..."
 	m.updateTranscript()
 }
@@ -644,6 +673,7 @@ func (m *Model) openQuestion(request *client.QuestionRequest) {
 	m.questionSelection = 0
 	m.questionAnswersStore = nil
 	m.questionInput = ""
+	m.questionSelections = nil
 	m.status = "Waiting for answer"
 }
 

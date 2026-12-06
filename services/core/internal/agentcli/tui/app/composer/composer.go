@@ -18,9 +18,11 @@ import (
 // screen model because it has to touch the session, transcript, and agent
 // runtime together, but everything that is only about typing lives here.
 type State struct {
-	Input textarea.Model
-	Menu  slashmenu.Menu
-	Open  bool
+	Input        textarea.Model
+	Menu         slashmenu.Menu
+	Open         bool
+	history      []string
+	historyIndex int
 }
 
 // New builds the composer once. The textarea owns multiline editing and the
@@ -57,7 +59,7 @@ func New() State {
 		key.WithHelp("shift+enter", "newline"),
 	)
 	_ = input.Focus()
-	return State{Input: input}
+	return State{Input: input, historyIndex: -1}
 }
 
 func (c State) Value() string {
@@ -69,6 +71,43 @@ func (c State) Value() string {
 func (c *State) Reset() {
 	c.Input.Reset()
 	c.CloseMenu()
+}
+
+// Record keeps submitted prompts in memory for the current CLI session. The
+// composer owns this because history navigation must never leak into the app's
+// transcript or provider conversation.
+func (c *State) Record(value string) {
+	value = strings.TrimSpace(value)
+	if value == "" || (len(c.history) > 0 && c.history[len(c.history)-1] == value) {
+		return
+	}
+	c.history = append(c.history, value)
+	if len(c.history) > 50 {
+		c.history = c.history[len(c.history)-50:]
+	}
+	c.historyIndex = -1
+}
+
+func (c *State) MoveHistory(delta int) {
+	if len(c.history) == 0 {
+		return
+	}
+	if c.historyIndex < 0 {
+		c.historyIndex = len(c.history)
+	}
+	c.historyIndex += delta
+	if c.historyIndex < 0 {
+		c.historyIndex = 0
+	}
+	if c.historyIndex > len(c.history) {
+		c.historyIndex = len(c.history)
+	}
+	value := ""
+	if c.historyIndex < len(c.history) {
+		value = c.history[c.historyIndex]
+	}
+	c.Input.SetValue(value)
+	c.Input.CursorEnd()
 }
 
 // SetValue exists for Tab completion, where the command replaces the current

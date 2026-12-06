@@ -52,3 +52,25 @@ func TestSlashMenuMovesBetweenCommands(t *testing.T) {
 		t.Fatalf("moving did not change the command: %#v", second)
 	}
 }
+
+func TestPromptHistoryNavigatesAndReturnsToBlank(t *testing.T) {
+	state := New()
+	state.Record("first prompt")
+	state.Record("second prompt")
+	state.MoveHistory(-1)
+	if state.Value() != "second prompt" {
+		t.Fatalf("latest history value = %q", state.Value())
+	}
+	state.MoveHistory(-1)
+	if state.Value() != "first prompt" {
+		t.Fatalf("older history value = %q", state.Value())
+	}
+	state.MoveHistory(1)
+	if state.Value() != "second prompt" {
+		t.Fatalf("forward history value = %q", state.Value())
+	}
+	state.MoveHistory(1)
+	if state.Value() != "" {
+		t.Fatalf("history did not return to blank input: %q", state.Value())
+	}
+}

@@ -63,6 +63,7 @@ type Model struct {
 	questionSelection    int
 	questionAnswersStore [][]string
 	questionInput        string
+	questionSelections   map[int]map[int]bool
 
 	commandAllowlist *sync.Map
 }

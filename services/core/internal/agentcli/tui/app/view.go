@@ -101,7 +101,7 @@ func (m Model) View() string {
 		parts = append(parts, m.approval.View(m.width, 9))
 	}
 	if m.questionOpen {
-		parts = append(parts, questionview.View(m.question, m.questionIndex, m.questionSelection, m.questionInput, m.width, 9))
+		parts = append(parts, questionview.View(m.question, m.questionIndex, m.questionSelection, m.questionSelections[m.questionIndex], m.questionInput, m.width, 9))
 	}
 	if m.composer.Open {
 		parts = append(parts, m.composer.Menu.View(m.width))
