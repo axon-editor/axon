@@ -215,7 +215,6 @@
 .axon-context-menu {
   transform-origin: top left;
   animation: axonContextMenuIn 150ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
-  will-change: opacity, transform;
 }
 
 .axon-context-menu__panel {
@@ -364,10 +363,17 @@ html.axon-native-glass .axon-modal-panel {
     --axon-modal-glass-background,
     var(--axon-editor-background)
   ) !important;
-  -webkit-backdrop-filter: blur(var(--axon-glass-surface-blur, 20px))
-    saturate(var(--axon-glass-surface-saturation, 100%));
-  backdrop-filter: blur(var(--axon-glass-surface-blur, 20px))
-    saturate(var(--axon-glass-surface-saturation, 100%));
+  /* macOS already blurs the native material behind this window. A second
+   * Chromium blur here samples an already blurred surface and creates the
+   * stacked-glass artifact after nearby layers repaint. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  /* Glass surfaces need their own repaint boundary. Without isolation, a
+   * partial update can retain the previous translucent frame underneath the
+   * new one, which is the stacked-glass artifact. The root now has a real
+   * alpha-backed surface, so this boundary can repaint against it reliably. */
+  isolation: isolate;
+  contain: layout style;
 }
 
 html.axon-native-glass .axon-popup-surface,
@@ -377,10 +383,10 @@ html.axon-native-glass .axon-context-menu {
     --axon-popup-background,
     var(--axon-panel-background)
   ) !important;
-  -webkit-backdrop-filter: blur(var(--axon-glass-surface-blur, 20px))
-    saturate(var(--axon-glass-surface-saturation, 100%));
-  backdrop-filter: blur(var(--axon-glass-surface-blur, 20px))
-    saturate(var(--axon-glass-surface-saturation, 100%));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  isolation: isolate;
+  contain: layout style;
 }
 
 /* The blame popover was the one overlay no glass rule covered, so it fell
@@ -390,10 +396,8 @@ html.axon-native-glass .axon-line-trace-popover {
     --axon-popup-background,
     var(--axon-panel-background)
   ) !important;
-  -webkit-backdrop-filter: blur(var(--axon-glass-surface-blur, 20px))
-    saturate(var(--axon-glass-surface-saturation, 100%));
-  backdrop-filter: blur(var(--axon-glass-surface-blur, 20px))
-    saturate(var(--axon-glass-surface-saturation, 100%));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 html.axon-native-glass .axon-select-control,
@@ -412,7 +416,6 @@ html.axon-native-glass .axon-tooltip {
 .axon-modal-panel {
   transform-origin: top center;
   animation: axonModalPanelIn 190ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
-  will-change: opacity, translate, scale;
 }
 
 .axon-modal-panel--leaving {
@@ -437,7 +440,6 @@ html.axon-native-glass .axon-tooltip {
 .axon-popover {
   transform-origin: top right;
   animation: axonPopoverIn 140ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
-  will-change: opacity, transform;
 }
 
 .axon-navigation-hit {
@@ -1241,6 +1243,13 @@ html.axon-native-glass .axon-tooltip {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   animation: axonZenCmdLine 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html.axon-native-glass .axon-zen-cmdline {
+  /* Keep the command readout in the same single native-glass composition path
+   * as the other overlays instead of blurring the material a second time. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .axon-zen-cmdline::before {
