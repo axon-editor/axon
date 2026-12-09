@@ -33,6 +33,17 @@ import {
   type AgentCommandController,
   type PreparedAgentCommand,
 } from "./agentCommandController";
+import {
+  type AgentPlanningAccess,
+} from "./planningAccess";
+import {
+  isPlanningToolName,
+  planningToolDefinitions,
+  planningToolSpec,
+  PLANNING_WRITE_TOOL_NAMES,
+  type PlanningToolName,
+} from "../../../shared/ai/planningTools";
+import { type SavePlanningDocumentInput } from "../../../shared/planning/planning";
 
 // Local models often need several search and read rounds before they can answer
 // a project question. Four rounds stopped the agent mid-investigation and made
@@ -157,6 +168,7 @@ export function runAgentLoop(input: {
   writeTextFile?: AgentTextWriter;
   createDirectory?: AgentDirectoryCreator;
   commandController?: AgentCommandController;
+  planning?: AgentPlanningAccess;
 }): { requestId: string } {
   const requestId = randomUUID();
   const controller = new AbortController();
@@ -174,6 +186,7 @@ export function runAgentLoop(input: {
     writeTextFile: input.writeTextFile,
     createDirectory: input.createDirectory,
     commandController: input.commandController,
+    planning: input.planning,
   }).finally(() => {
     runs.delete(requestId);
   });
@@ -190,6 +203,7 @@ async function runLoop(input: {
   writeTextFile?: AgentTextWriter;
   createDirectory?: AgentDirectoryCreator;
   commandController?: AgentCommandController;
+  planning?: AgentPlanningAccess;
 }) {
   const {
     requestId,
@@ -200,6 +214,7 @@ async function runLoop(input: {
     writeTextFile,
     createDirectory,
     commandController,
+    planning,
   } = input;
   try {
     const coreDefinitions = await getToolDefinitions(core, signal).catch(
@@ -213,6 +228,7 @@ async function runLoop(input: {
       ...coreDefinitions,
       ...AI_UI_TOOL_SPECS.map(aiUiToolDefinition),
       ...aiEditorToolDefinitions(),
+      ...(planning ? planningToolDefinitions() : []),
     ];
 
     let messages = request.messages ? [...request.messages] : [];
@@ -271,6 +287,7 @@ async function runLoop(input: {
             writeTextFile,
             createDirectory,
             commandController,
+            planning,
           }),
         });
       }
@@ -516,6 +533,98 @@ async function runCommandTool(input: {
   };
 }
 
+function planningResultText(name: PlanningToolName, result: AiUiToolResult) {
+  if (result.rejected) return `The user declined ${name}.`;
+  if (!result.ok) return `${name} failed: ${result.message ?? "unknown error"}`;
+  return result.result ?? result.message ?? `${name} completed.`;
+}
+
+function planningInput(args: Record<string, unknown>) {
+  return {
+    kind: typeof args.kind === "string" ? args.kind : "",
+    title: typeof args.title === "string" ? args.title : "",
+    content: typeof args.content === "string" ? args.content : "",
+    id: typeof args.id === "string" ? args.id : undefined,
+  };
+}
+
+async function runPlanningTool(input: {
+  name: PlanningToolName;
+  args: Record<string, unknown>;
+  callId: string;
+  tool: AiToolCall;
+  requestId: string;
+  send: (event: AiChatStreamEvent) => void;
+  signal: AbortSignal;
+  planning?: AgentPlanningAccess;
+}): Promise<AiUiToolResult> {
+  const { name, args, callId, tool, requestId, send, signal, planning } = input;
+  if (!planning) {
+    return { callId, ok: false, message: "Planning tools are disabled in settings." };
+  }
+
+  if (PLANNING_WRITE_TOOL_NAMES.has(name) && planning.confirmWrites) {
+    send({ requestId, type: "status", status: `Waiting for ${planningToolSpec(name)?.title ?? name} approval...` });
+    const approval = await proposeUiTool(requestId, tool, send);
+    if (!approval.ok || approval.rejected) return approval;
+  } else {
+    send({ requestId, type: "tool-proposed", tool });
+    send({ requestId, type: "tool-started", tool });
+  }
+
+  if (signal.aborted) return { callId, ok: false, message: "Request cancelled." };
+
+  try {
+    if (name === "planning_list") {
+      return { callId, ok: true, result: JSON.stringify(planning.list()) };
+    }
+
+    if (name === "planning_read") {
+      const id = typeof args.id === "string" ? args.id : "";
+      const document = planning.list().find((item) => item.id === id);
+      return document
+        ? { callId, ok: true, result: JSON.stringify(document) }
+        : { callId, ok: false, message: "Planning document not found." };
+    }
+
+    if (name === "planning_search") {
+      const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
+      if (!query) return { callId, ok: false, message: "A search query is required." };
+      const documents = planning.list().filter((document) =>
+        `${document.title}\n${document.content}`.toLowerCase().includes(query),
+      );
+      return { callId, ok: true, result: JSON.stringify(documents) };
+    }
+
+    if (name === "planning_delete") {
+      const id = typeof args.id === "string" ? args.id : "";
+      if (!id) return { callId, ok: false, message: "A planning document id is required." };
+      const deleted = planning.delete(id);
+      return deleted
+        ? { callId, ok: true, result: id, message: "Planning document deleted." }
+        : { callId, ok: false, message: "Planning document not found." };
+    }
+
+    const input = planningInput(args);
+    if (!input.kind || !input.title || typeof args.content !== "string") {
+      return { callId, ok: false, message: "Planning kind, title, and content are required." };
+    }
+    const document = planning.save({
+      id: name === "planning_update" ? input.id : undefined,
+      kind: input.kind as SavePlanningDocumentInput["kind"],
+      title: input.title,
+      content: input.content,
+    });
+    return { callId, ok: true, result: JSON.stringify(document) };
+  } catch (error) {
+    return {
+      callId,
+      ok: false,
+      message: error instanceof Error ? error.message : "unknown error",
+    };
+  }
+}
+
 async function executeToolCall(input: {
   call: AiModelToolCall;
   core: CoreEndpoint;
@@ -528,6 +637,7 @@ async function executeToolCall(input: {
   writeTextFile?: AgentTextWriter;
   createDirectory?: AgentDirectoryCreator;
   commandController?: AgentCommandController;
+  planning?: AgentPlanningAccess;
 }): Promise<string> {
   const {
     call,
@@ -541,11 +651,37 @@ async function executeToolCall(input: {
     writeTextFile,
     createDirectory,
     commandController,
+    planning,
   } = input;
   const name = call.function.name;
   const args = parseArguments(call.function.arguments);
   const id = randomUUID();
   const spec = aiUiToolSpec(name);
+
+  if (isPlanningToolName(name)) {
+    const toolSpec = planningToolSpec(name);
+    const tool: AiToolCall = {
+      id,
+      name,
+      kind: "ui",
+      title: toolSpec?.title ?? name,
+      arguments: args,
+    };
+    send({ requestId, type: "status", status: toolStartStatus(tool.title, PLANNING_WRITE_TOOL_NAMES.has(name) && Boolean(planning?.confirmWrites)) });
+    const result = await runPlanningTool({
+      name,
+      args,
+      callId: id,
+      tool,
+      requestId,
+      send,
+      signal,
+      planning,
+    });
+    send({ requestId, type: "tool-result", tool, toolResult: result });
+    send({ requestId, type: "status", status: toolFinishStatus(tool.title, result) });
+    return planningResultText(name, result);
+  }
 
   if (spec) {
     const tool: AiToolCall = {

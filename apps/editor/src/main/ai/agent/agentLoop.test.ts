@@ -15,6 +15,7 @@ import { getToolDefinitions, runTool, streamPlanTurn } from "./coreClient";
 import { startCoreAiStream } from "../streaming/coreStream";
 import { proposeUiTool } from "./uiToolBridge";
 import { type AgentCommandController } from "./agentCommandController";
+import { type AgentPlanningAccess } from "./planningAccess";
 
 vi.mock("./coreClient", () => ({
   getToolDefinitions: vi.fn(),
@@ -53,6 +54,7 @@ function collectRun(
     writeTextFile?: (filePath: string, content: string) => Promise<string>;
     createDirectory?: (directoryPath: string) => Promise<string>;
     commandController?: AgentCommandController;
+    planning?: AgentPlanningAccess;
   } = {},
 ) {
   const events: AiChatStreamEvent[] = [];
@@ -67,6 +69,7 @@ function collectRun(
     writeTextFile: input.writeTextFile,
     createDirectory: input.createDirectory,
     commandController: input.commandController,
+    planning: input.planning,
     send: (event) => {
       events.push(event);
       if (event.type === "done") finish();
@@ -143,6 +146,79 @@ describe("runAgentLoop", () => {
       done: true,
     });
     expect(startCoreAiStream).not.toHaveBeenCalled();
+  });
+
+  it("reads Planning documents without an approval prompt", async () => {
+    const document = {
+      id: "doc-1",
+      kind: "architecture" as const,
+      title: "Editor shell",
+      content: "Keep private notes outside the repository.",
+      pinned: false,
+      createdAt: "2026-12-09T00:00:00.000Z",
+      updatedAt: "2026-12-09T00:00:00.000Z",
+    };
+    const planning: AgentPlanningAccess = {
+      list: () => [document],
+      save: vi.fn(),
+      delete: vi.fn(),
+      confirmWrites: true,
+    };
+    queuePlanTurn({
+      content: "I will inspect the private plan.",
+      toolCalls: [{ function: { name: "planning_list", arguments: {} } }],
+    });
+    queuePlanTurn({ content: "The plan covers the editor shell." });
+
+    const { events, finished } = collectRun({ planning });
+    await finished;
+
+    expect(proposeUiTool).not.toHaveBeenCalled();
+    expect(events.find((event) => event.type === "tool-result")?.toolResult).toEqual({
+      callId: expect.any(String),
+      ok: true,
+      result: JSON.stringify([document]),
+    });
+  });
+
+  it("asks before changing a Planning document when confirmation is enabled", async () => {
+    vi.mocked(proposeUiTool).mockResolvedValue({ callId: "approval", ok: true });
+    const save = vi.fn(() => ({
+      id: "doc-2",
+      kind: "note" as const,
+      title: "Next step",
+      content: "Add search.",
+      pinned: false,
+      createdAt: "2026-12-09T00:00:00.000Z",
+      updatedAt: "2026-12-09T00:00:00.000Z",
+    }));
+    const planning: AgentPlanningAccess = {
+      list: () => [],
+      save,
+      delete: vi.fn(),
+      confirmWrites: true,
+    };
+    queuePlanTurn({
+      content: "I will save that note.",
+      toolCalls: [{
+        function: {
+          name: "planning_create",
+          arguments: { kind: "note", title: "Next step", content: "Add search." },
+        },
+      }],
+    });
+    queuePlanTurn({ content: "The note is saved." });
+
+    const { finished } = collectRun({ planning });
+    await finished;
+
+    expect(proposeUiTool).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith({
+      kind: "note",
+      title: "Next step",
+      content: "Add search.",
+      id: undefined,
+    });
   });
 
   it("streams the final planning reasoning before the answer", async () => {

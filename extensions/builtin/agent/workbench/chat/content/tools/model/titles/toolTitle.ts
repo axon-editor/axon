@@ -26,6 +26,12 @@ const TOOL_TITLES: Record<string, string> = {
   webfetch: "Fetch URL",
   task: "Run subagent",
   create_directory: "Create folder",
+  planning_list: "List planning documents",
+  planning_read: "Read planning document",
+  planning_search: "Search planning documents",
+  planning_create: "Create planning document",
+  planning_update: "Update planning document",
+  planning_delete: "Delete planning document",
 };
 
 export function toolTitle(tool: AgentToolCallState) {

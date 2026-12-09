@@ -17,6 +17,7 @@ import {
   type AiRuntimeStatus,
   type AiUiToolResult,
 } from "../../../shared/ai/ai";
+import { type SavePlanningDocumentInput } from "../../../shared/planning/planning";
 import {
   loadOpenCodeRuntime,
   mergeRuntimeStatus,
@@ -45,6 +46,7 @@ import { type WorkspaceCapabilityRegistry } from "../../security/workspaceCapabi
 import { createWorkspaceDirectory } from "../../security/createWorkspaceDirectory";
 import { writeWorkspaceTextFile } from "../../security/writeWorkspaceTextFile";
 import { createAgentCommandController } from "../agent/agentCommandController";
+import { PlanningDatabase } from "../../planning/store/planningDatabase";
 
 interface CoreResponse<T> {
   status: "success" | "error";
@@ -141,6 +143,7 @@ export function registerAiHandlers(deps: {
   axonCoreToken: string;
   workspaceCapabilities: WorkspaceCapabilityRegistry;
 }) {
+  const planningDatabase = new PlanningDatabase();
   const authorizeFolder = (rendererId: number, folderPath?: string | null) =>
     folderPath
       ? deps.workspaceCapabilities.assertRoot(rendererId, folderPath)
@@ -299,6 +302,17 @@ export function registerAiHandlers(deps: {
             mode: settings.ai.commandPermissionMode,
           })
         : undefined;
+      const planning =
+        authorizedRequest.folderPath && settings.planning.agentAccess
+          ? {
+              list: () => planningDatabase.list(authorizedRequest.folderPath!),
+              save: (input: SavePlanningDocumentInput) =>
+                planningDatabase.save(authorizedRequest.folderPath!, input),
+              delete: (id: string) =>
+                planningDatabase.delete(authorizedRequest.folderPath!, id),
+              confirmWrites: settings.planning.confirmAgentWrites,
+            }
+          : undefined;
       const { requestId } = runAgentLoop({
         axonCorePort: deps.axonCorePort,
         axonCoreToken: deps.axonCoreToken,
@@ -325,6 +339,7 @@ export function registerAiHandlers(deps: {
             directoryPath,
           ),
         commandController,
+        planning,
       });
 
       return { success: true, requestId };
