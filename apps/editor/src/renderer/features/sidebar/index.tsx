@@ -36,6 +36,7 @@ import {
 } from "../../../shared/workspace/git";
 import { type FolderPickerIntent } from "../../../shared/core/app";
 import SpotifyPanel from "@axon-builtin-spotify/panel/SpotifyPanel";
+import PlanningSidebar from "@axon-builtin-planning/sidebar/root/components/PlanningSidebar";
 import type { SpotifyActions, SpotifyState } from "@axon-builtin-spotify/lib/useSpotify";
 import { clearWorkspaceSession } from "../../shared/lib/workspace/workspaceSession";
 import { type WorkspaceRoot } from "../../shared/lib/workspace/workspaceRoots";
@@ -111,7 +112,8 @@ interface Props {
   onSplitFile: (filePath: string) => void;
   onOpenInTerminal?: (path: string) => void;
   onOpenHtmlPreview?: (filePath: string) => void;
-  view: "files" | "history" | "spotify";
+  view: "files" | "history" | "spotify" | "planning";
+  planningEnabled: boolean;
   rememberExpandedFolders: boolean;
   onOpenGitHistoryFile: (
     commit: GitHistoryCommit,
@@ -374,6 +376,7 @@ export default function Sidebar({
   onOpenInTerminal,
   onOpenHtmlPreview,
   view,
+  planningEnabled,
   rememberExpandedFolders,
   onOpenGitHistoryFile,
   onEntryDeleted,
@@ -496,11 +499,9 @@ export default function Sidebar({
     setRevokeTrustConfirmOpen(false);
     onWorkspaceTrustChanged?.();
   };
-
   const publishTreeOperation = (operation: FileTreeOperationInput) => {
     setTreeOperation({ ...operation, id: Date.now() });
   };
-
   const handleContextMenu = (e: React.MouseEvent, node: FileNode) => {
     e.preventDefault();
     e.stopPropagation();
@@ -511,7 +512,6 @@ export default function Sidebar({
       existingNames: getSiblingNames(tree, node),
     });
   };
-
   const handleRootContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     const acceptsNestedRootContext =
       e.currentTarget.dataset.rootContext === "true";
@@ -542,7 +542,6 @@ export default function Sidebar({
       existingNames: tree.children?.map((child) => child.name) ?? [],
     });
   };
-
   const handleRootDragOver = (e: ReactDragEvent) => {
     if (!tree) return;
     e.preventDefault();
@@ -551,13 +550,11 @@ export default function Sidebar({
       hasExternalFileDrag(e.dataTransfer) ? "copy" : "move";
     setRootDragOver(true);
   };
-
   const handleRootDrop = (e: ReactDragEvent) => {
     if (!tree) return;
     e.preventDefault();
     e.stopPropagation();
     setRootDragOver(false);
-
     const externalFiles = Array.from(e.dataTransfer.files);
     if (externalFiles.length > 0) {
       void handleImportExternalEntries(externalFiles, tree.path);
@@ -568,7 +565,6 @@ export default function Sidebar({
     if (!sourcePath || sourcePath === tree.path) return;
     void handleMove(sourcePath, tree.path);
   };
-
   const handleImportExternalEntries = async (
     files: File[],
     targetDir: string,
@@ -606,7 +602,6 @@ export default function Sidebar({
       return [];
     }
   };
-
   const handleResizeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     resizeStartRef.current = { x: e.clientX, width };
@@ -717,7 +712,12 @@ export default function Sidebar({
 
   if (collapsed) return null;
 
-  const effectiveView = view === "spotify" && !enableSpotify ? "files" : view;
+  const effectiveView =
+    view === "spotify" && !enableSpotify
+      ? "files"
+      : view === "planning" && !planningEnabled
+        ? "files"
+        : view;
 
   return (
     <>
@@ -806,7 +806,9 @@ export default function Sidebar({
 
           <div
             className={`flex-1 ${
-              effectiveView === "history" || effectiveView === "spotify"
+              effectiveView === "history" ||
+              effectiveView === "spotify" ||
+              effectiveView === "planning"
                 ? "overflow-hidden flex flex-col"
                 : "overflow-auto py-1"
             }`}
@@ -834,6 +836,13 @@ export default function Sidebar({
                 onTogglePlayer={onTogglePlayer}
                 spotifyState={spotifyState}
                 spotifyActions={spotifyActions}
+              />
+            )}
+
+            {effectiveView === "planning" && (
+              <PlanningSidebar
+                folderPath={folderPath}
+                enabled={planningEnabled}
               />
             )}
 

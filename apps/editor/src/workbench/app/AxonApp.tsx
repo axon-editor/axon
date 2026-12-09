@@ -68,7 +68,10 @@ import {
 import "../../renderer/App.css";
 import { useCliToolInstallPrompt } from "../../renderer/features/cli/useCliToolInstallPrompt";
 import { useLanguageToolInstallPrompt } from "../../renderer/features/languageTools/useLanguageToolInstallPrompt";
-import { type EditorActionRequest } from "./types/application";
+import {
+  type EditorActionRequest,
+  type SidebarView,
+} from "./types/application";
 import { useManagedLanguageToolInstallations } from "../../renderer/features/languageTools/useManagedLanguageToolInstallations";
 import { useSpotify } from "@axon-builtin-spotify/lib/useSpotify";
 import { useWindowFullScreen } from "./lib/ui/useWindowFullScreen";
@@ -169,9 +172,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
   const [zenMode, setZenMode] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(208);
-  const [sidebarView, setSidebarView] = useState<
-    "files" | "history" | "spotify"
-  >("files");
+  const [sidebarView, setSidebarView] = useState<SidebarView>("files");
   useEffect(() => {
     const openCommitDiff = (event: Event) => {
       const { tabPath } = (event as CustomEvent<OpenGitCommitDiffDetail>)
@@ -477,7 +478,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     }
     themeFallbackRepairAttemptedRef.current = true;
     if (settings.editor.themeId === activeThemeId) return;
-
     void handleSettingsSave(
       {
         ...settings,

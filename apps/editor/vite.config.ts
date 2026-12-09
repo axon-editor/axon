@@ -166,6 +166,15 @@ export default defineConfig({
         "testing",
         "workbench",
       ),
+      "@axon-builtin-planning": path.resolve(
+        __dirname,
+        "..",
+        "..",
+        "extensions",
+        "builtin",
+        "planning",
+        "workbench",
+      ),
       "@axon-builtin-debugger": path.resolve(
         __dirname,
         "..",

@@ -41,6 +41,7 @@ export type SettingsSectionId =
   | "fonts"
   | "languageServers"
   | "ai"
+  | "planning"
   | "finder";
 
 export type SettingsGroupId = "appearance" | "editor" | "terminal" | "intelligence";
@@ -154,6 +155,13 @@ export const SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     label: "AI",
     description: "Local models, inline completions, and workspace context",
     keywords: ["model", "provider", "inline completion", "agent", "chat", "workspace context"],
+  },
+  {
+    id: "planning",
+    group: "intelligence",
+    label: "Planning",
+    description: "Private architecture and workspace notes",
+    keywords: ["architecture", "decisions", "tasks", "notes", "private", "agent access", "sidebar"],
   },
   {
     id: "finder",

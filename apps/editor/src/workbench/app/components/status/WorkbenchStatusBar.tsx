@@ -83,6 +83,7 @@ export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
       onOpenSourceControl={() => runCommand(AXON_COMMANDS.OPEN_SOURCE_CONTROL)}
       onOpenGitGraph={() => handleFileSelect(AXON_GIT_GRAPH_TAB_PATH)}
       onOpenTests={() => runCommand(AXON_COMMANDS.OPEN_TEST_EXPLORER)}
+      planningEnabled={settings.planning.enabled && settings.planning.showInSidebar}
       view={sidebarView}
       onViewChange={(nextView) => {
         if (nextView === "history") {

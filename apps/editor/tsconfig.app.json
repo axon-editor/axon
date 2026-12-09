@@ -43,6 +43,9 @@
       "@axon-builtin-tasks/*": [
         "../../extensions/builtin/tasks/workbench/*"
       ],
+      "@axon-builtin-planning/*": [
+        "../../extensions/builtin/planning/workbench/*"
+      ],
       "@axon-builtin-spotify/*": [
         "../../extensions/builtin/spotify/workbench/*"
       ],

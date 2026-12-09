@@ -260,11 +260,21 @@ export interface AxonSettings {
   editor: EditorSettings;
   terminal: TerminalSettings;
   ai: AiSettings;
+  planning: PlanningSettings;
   lsp: LspSettings;
   customFonts: CustomFont[];
   spotify: {
     clientId: string;
   };
+}
+
+export interface PlanningSettings {
+  enabled: boolean;
+  showInSidebar: boolean;
+  sidebarSide: EditorSidebarSide;
+  agentAccess: boolean;
+  confirmAgentWrites: boolean;
+  rememberOpenDocument: boolean;
 }
 
 export interface TerminalSettings {
@@ -366,6 +376,14 @@ export const DEFAULT_SETTINGS: AxonSettings = {
     includeWorkspaceContext: true,
     inlineCompletionsEnabled: true,
     commandPermissionMode: "allowlist",
+  },
+  planning: {
+    enabled: true,
+    showInSidebar: true,
+    sidebarSide: "left",
+    agentAccess: true,
+    confirmAgentWrites: true,
+    rememberOpenDocument: true,
   },
   lsp: {
     enabled: true,
@@ -531,6 +549,7 @@ export function normalizeSettings(value: unknown): AxonSettings {
   const editor = isRecord(root.editor) ? root.editor : {};
   const terminal = isRecord(root.terminal) ? root.terminal : {};
   const ai = isRecord(root.ai) ? root.ai : {};
+  const planning = isRecord(root.planning) ? root.planning : {};
   const lsp = isRecord(root.lsp) ? root.lsp : {};
 
   const rawFontFamily =
@@ -808,6 +827,31 @@ export function normalizeSettings(value: unknown): AxonSettings {
       )
         ? ai.commandPermissionMode
         : DEFAULT_SETTINGS.ai.commandPermissionMode,
+    },
+    planning: {
+      enabled:
+        typeof planning.enabled === "boolean"
+          ? planning.enabled
+          : DEFAULT_SETTINGS.planning.enabled,
+      showInSidebar:
+        typeof planning.showInSidebar === "boolean"
+          ? planning.showInSidebar
+          : DEFAULT_SETTINGS.planning.showInSidebar,
+      sidebarSide: isEditorSidebarSide(planning.sidebarSide)
+        ? planning.sidebarSide
+        : DEFAULT_SETTINGS.planning.sidebarSide,
+      agentAccess:
+        typeof planning.agentAccess === "boolean"
+          ? planning.agentAccess
+          : DEFAULT_SETTINGS.planning.agentAccess,
+      confirmAgentWrites:
+        typeof planning.confirmAgentWrites === "boolean"
+          ? planning.confirmAgentWrites
+          : DEFAULT_SETTINGS.planning.confirmAgentWrites,
+      rememberOpenDocument:
+        typeof planning.rememberOpenDocument === "boolean"
+          ? planning.rememberOpenDocument
+          : DEFAULT_SETTINGS.planning.rememberOpenDocument,
     },
     lsp: {
       enabled:

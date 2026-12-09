@@ -122,6 +122,10 @@ export const BUILTIN_WORKBENCH_CONTRIBUTIONS = {
     views: [{ id: "axon.tasks", location: "modal" }],
     commands: ["axon.tasks.run"],
   },
+  planning: {
+    extensionId: "axon.planning",
+    views: [{ id: "axon.planning", location: "sidebar" }],
+  },
 } as const satisfies Record<string, RequiredWorkbenchContribution>;
 
 export interface ResolvedWorkbenchContribution {

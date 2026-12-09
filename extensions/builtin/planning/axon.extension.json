@@ -1,0 +1,19 @@
+{
+  "id": "axon.planning",
+  "name": "Planning",
+  "description": "Private workspace architecture, decisions, tasks, and notes.",
+  "version": "0.1.0",
+  "publisher": "Axon",
+  "kind": "builtin",
+  "category": "Planning",
+  "activationEvents": ["onView:axon.planning"],
+  "contributes": {
+    "views": [
+      {
+        "id": "axon.planning",
+        "name": "Plan",
+        "location": "sidebar"
+      }
+    ]
+  }
+}

@@ -16,6 +16,7 @@ import {
   GitGraph,
   ListChecks,
   Music4,
+  NotebookPen,
   PanelLeft,
   Search,
   Sparkles,
@@ -28,7 +29,7 @@ import { type BottomPanelTab } from "../../../../platform/panel/bottomPanel";
 import { type ResolvedThemeTokens } from "../../lib/theme/themeTokens";
 import AnimatedWorkspaceCount from "../animated/AnimatedWorkspaceCount";
 
-type view = "files" | "history" | "spotify";
+type view = "files" | "history" | "spotify" | "planning";
 
 function getLanguageStatusLabel(language: string) {
   const labels: Record<string, string> = {
@@ -83,6 +84,7 @@ interface Props {
   onOpenGitGraph: () => void;
   onOpenTests: () => void;
   onViewChange: (view: view) => void;
+  planningEnabled: boolean;
   view: view;
 }
 
@@ -120,6 +122,7 @@ export default function StatusBar({
   onOpenGitGraph,
   onOpenTests,
   onViewChange,
+  planningEnabled,
   view,
 }: Props) {
   const languageLabel = getLanguageStatusLabel(language);
@@ -194,6 +197,21 @@ export default function StatusBar({
             <Files size={13} />
           </button>
         </Tooltip>
+
+        <Reveal show={hasWorkspace && planningEnabled}>
+          <Tooltip label="Private workspace plan" side="top">
+            <button
+              type="button"
+              onClick={() => onViewChange("planning")}
+              aria-label="Show private workspace plan"
+              className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
+                view === "planning" ? activeControlClass : idleControlClass
+              }`}
+            >
+              <NotebookPen size={13} />
+            </button>
+          </Tooltip>
+        </Reveal>
 
         <Reveal show={!!gitBranch}>
           <Tooltip label="Git History (Status bar)" side="top">

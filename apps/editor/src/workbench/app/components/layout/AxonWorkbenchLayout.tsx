@@ -143,7 +143,11 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     welcomeThemeItems,
   } = props;
   const mainSidebarSide =
-    settings.editor.sidebarSide === "right" ? "right" : "left";
+    sidebarView === "planning"
+      ? settings.planning.sidebarSide
+      : settings.editor.sidebarSide === "right"
+        ? "right"
+        : "left";
   const { zenActive, chromeMounted } = useZenTransition(
     zenMode,
     ZEN_CHROME_TRANSITION_MS,
@@ -367,6 +371,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
             width={sidebarWidth}
             onWidthChange={setSidebarWidth}
             view={sidebarView}
+            planningEnabled={settings.planning.enabled && settings.planning.showInSidebar}
             rememberExpandedFolders={settings.editor.rememberExpandedFolders}
             onOpenGitHistoryFile={(commit, file, diff) => {
               openGitCommitDiff({ commit, file, diff });

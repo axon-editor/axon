@@ -37,4 +37,4 @@ export type AgentActionRequest = {
   nonce: number;
 };
 
-export type SidebarView = "files" | "history" | "spotify";
+export type SidebarView = "files" | "history" | "spotify" | "planning";

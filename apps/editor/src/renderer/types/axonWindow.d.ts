@@ -50,6 +50,10 @@ import type {
 import type { ExtensionWebviewActionResult } from "../../shared/extensions/extensionWebview";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
+  PlanningDocument,
+  SavePlanningDocumentInput,
+} from "../../shared/planning/planning";
+import type {
   LanguageServerCodeActionRequest,
   LanguageServerCodeActionResult,
   LanguageServerCompletionRequest,
@@ -298,6 +302,12 @@ declare global {
         updatedAt: string;
         diagnostics: EditorDiagnostic[];
       }) => Promise<{ ok: boolean }>;
+      listPlanningDocuments: (folderPath: string) => Promise<PlanningDocument[]>;
+      savePlanningDocument: (
+        folderPath: string,
+        input: SavePlanningDocumentInput,
+      ) => Promise<PlanningDocument>;
+      deletePlanningDocument: (folderPath: string, id: string) => Promise<boolean>;
       listAiModels: (folderPath?: string | null) => Promise<AiModelInfo[]>;
       getAiProjectContext: (folderPath: string) => Promise<AiProjectContext>;
       getAiRuntimeStatus: (

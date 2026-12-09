@@ -42,6 +42,7 @@ import FontsSettingsSection from "./sections/appearance/FontsSettingsSection";
 import LanguageServersSettingsSection from "./sections/language/LanguageServersSettingsSection";
 import AxonAgentSettingsSection from "./sections/agent/AxonAgentSettingsSection";
 import FinderSettingsSection from "./sections/integrations/FinderSettingsSection";
+import PlanningSettingsSection from "./sections/planning/PlanningSettingsSection";
 
 interface SettingsTabProps {
   folderPath: string | null;
@@ -464,6 +465,16 @@ export default function SettingsTab({
     }));
   };
 
+  const updatePlanning = <K extends keyof AxonSettings["planning"]>(
+    key: K,
+    value: AxonSettings["planning"][K],
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      planning: { ...prev.planning, [key]: value },
+    }));
+  };
+
   const applyFontPreset = (presetId: AxonSettings["editor"]["fontPreset"]) => {
     setDraft((prev) => ({
       ...prev,
@@ -708,6 +719,10 @@ export default function SettingsTab({
               }
               onUpdateAi={updateAi}
             />
+          )}
+
+          {activeSection === "planning" && (
+            <PlanningSettingsSection draft={draft} onUpdatePlanning={updatePlanning} />
           )}
 
           {activeSection === "finder" && (

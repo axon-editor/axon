@@ -8,6 +8,7 @@
 import {
   FolderOpen,
   Image,
+  NotebookPen,
   Palette,
   Sparkles,
   SquareTerminal,
@@ -24,6 +25,7 @@ export const SETTINGS_SECTION_ICONS: Record<SettingsSectionId, LucideIcon> = {
   background: Image,
   fonts: Type,
   ai: Sparkles,
+  planning: NotebookPen,
   languageServers: Wifi,
   finder: FolderOpen,
 };

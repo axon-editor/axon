@@ -46,6 +46,10 @@ import {
   type AgentConversationSnapshot,
 } from "../shared/ai/agentConversations";
 import { type EditorDiagnostic } from "../shared/editor/language/diagnostics/diagnostics";
+import {
+  type PlanningDocument,
+  type SavePlanningDocumentInput,
+} from "../shared/planning/planning";
 import { type FolderChangeEvent } from "../shared/workspace/fs";
 import {
   type GitActionResult,
@@ -387,6 +391,15 @@ contextBridge.exposeInMainWorld("axon", {
     diagnostics: EditorDiagnostic[];
   }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke("diagnostics:exportAgent", snapshot),
+  listPlanningDocuments: (folderPath: string): Promise<PlanningDocument[]> =>
+    ipcRenderer.invoke("planning:list", folderPath),
+  savePlanningDocument: (
+    folderPath: string,
+    input: SavePlanningDocumentInput,
+  ): Promise<PlanningDocument> =>
+    ipcRenderer.invoke("planning:save", folderPath, input),
+  deletePlanningDocument: (folderPath: string, id: string): Promise<boolean> =>
+    ipcRenderer.invoke("planning:delete", folderPath, id),
   listAiModels: (folderPath?: string | null): Promise<AiModelInfo[]> =>
     ipcRenderer.invoke("ai:listModels", folderPath),
   getAiProjectContext: (folderPath: string): Promise<AiProjectContext> =>
@@ -833,7 +846,6 @@ contextBridge.exposeInMainWorld("axon", {
     folderPath: string,
   ): Promise<WorkspaceIndexSummary | null> =>
     ipcRenderer.invoke("fs:getWorkspaceIndex", folderPath),
-
   onFileChanged: (
     callback: (data: { path: string; content: string }) => void,
   ) => {
@@ -842,7 +854,6 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.on("fs:fileChanged", handler);
     return () => ipcRenderer.removeListener("fs:fileChanged", handler);
   },
-
   // notifies renderer when any file is created, deleted, or renamed in the folder
   onFolderChanged: (callback: (data?: FolderChangeEvent) => void) => {
     const handler = (_: unknown, data?: FolderChangeEvent) => callback(data);
@@ -903,7 +914,6 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.on("tests:finished", handler);
     return () => ipcRenderer.removeListener("tests:finished", handler);
   },
-
   // Updater events can happen after the modal closes or before it opens. This
   // subscription gives App a single source of truth so any update surface can
   // render the current phase without polling or duplicating updater logic.
@@ -912,7 +922,6 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.on("app:updateState", handler);
     return () => ipcRenderer.removeListener("app:updateState", handler);
   },
-
   onHtmlPreviewChanged: (
     callback: (event: { path: string; serverId: string | null }) => void,
   ) => {
@@ -923,7 +932,6 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.on("htmlPreview:changed", handler);
     return () => ipcRenderer.removeListener("htmlPreview:changed", handler);
   },
-
   onHtmlPreviewConsole: (
     callback: (event: HtmlPreviewConsoleEvent) => void,
   ) => {
@@ -932,7 +940,6 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.on("htmlPreview:console", handler);
     return () => ipcRenderer.removeListener("htmlPreview:console", handler);
   },
-
   onMenuCommand: (callback: (command: AxonCommand) => void) => {
     const handler = (_: unknown, command: AxonCommand) => callback(command);
     ipcRenderer.on("menu:command", handler);
