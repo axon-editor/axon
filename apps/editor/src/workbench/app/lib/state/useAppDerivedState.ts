@@ -17,6 +17,7 @@ import type { FileSymbol } from "../../../../renderer/features/sidebar/files/lib
 import { getEnabledExtensionThemes } from "../../../../shared/extensions/extensions";
 import { createGlassThemeCssVariables } from "../glass/glassTheme";
 import { useNativeGlassSurface } from "../../../../renderer/shared/lib/glass/useNativeGlassSurface";
+import { useWorkspaceContext } from "../workspace/context/useWorkspaceContext";
 import { type EditorDiagnostic } from "../../../../shared/editor/language/diagnostics/diagnostics";
 import { type ExtensionState } from "../../../../shared/extensions/extensions";
 import { type GitStatusResult } from "../../../../shared/workspace/git";
@@ -165,6 +166,17 @@ export function useAppDerivedState({
     [diagnostics],
   );
 
+  const openFilePaths = useMemo(
+    () => Array.from(new Set(layout.panes.flatMap((pane) => pane.openTabs))),
+    [layout.panes],
+  );
+  const { context: workspaceContext, workspaceIndex } = useWorkspaceContext({
+    diagnosticsCount: diagnostics.length,
+    folderPath,
+    gitStatus,
+    openFilePaths,
+  });
+
   const activeFile = activePane?.activeFile ?? null;
   const [modelContentVersion, setModelContentVersion] = useState(0);
   useEffect(() => {
@@ -228,5 +240,7 @@ export function useAppDerivedState({
     themeSyntax,
     themeTokens,
     workspaceTrusted,
+    workspaceContext,
+    workspaceIndex,
   };
 }

@@ -73,7 +73,6 @@ import { useManagedLanguageToolInstallations } from "../../renderer/features/lan
 import { useSpotify } from "@axon-builtin-spotify/lib/useSpotify";
 import { useWindowFullScreen } from "./lib/ui/useWindowFullScreen";
 import { useNavigationHistory } from "./lib/navigation/useNavigationHistory";
-import { useWorkspaceContext } from "./lib/workspace/context/useWorkspaceContext";
 import {
   hasSeenAxonOnboarding,
   markAxonOnboardingSeen,
@@ -228,6 +227,8 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     themeSyntax,
     themeTokens,
     workspaceTrusted,
+    workspaceContext,
+    workspaceIndex,
   } = useAppDerivedState({
     extensionState,
     folderPath,
@@ -243,16 +244,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     activeFile: activePane?.activeFile ?? null,
     folderPath,
     workspaceTrusted,
-  });
-  const openFilePaths = useMemo(
-    () => Array.from(new Set(layout.panes.flatMap((pane) => pane.openTabs))),
-    [layout.panes],
-  );
-  const { context: workspaceContext, workspaceIndex } = useWorkspaceContext({
-    diagnosticsCount: diagnostics.length,
-    folderPath,
-    gitStatus,
-    openFilePaths,
   });
   const handleOpenNavigationTarget = useCallback(
     (target: Omit<EditorNavigationTarget, "id">) => {
@@ -485,7 +476,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
       return;
     }
     themeFallbackRepairAttemptedRef.current = true;
-
     if (settings.editor.themeId === activeThemeId) return;
 
     void handleSettingsSave(
@@ -652,7 +642,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     // its editor, however, so the cancelable event must be claimed explicitly;
     // otherwise preview tabs and remounted panes would make Save do nothing.
     if (dispatchEditorSave(activeFile)) return;
-
     void saveFileFromModel(activeFile).then((saved) => {
       if (!saved) {
         appendOutput("file", "Could not find editor buffer to save.", "error");
@@ -1003,9 +992,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     refreshGitStatus,
   };
 }
-
 export type AxonAppViewProps = ReturnType<typeof useAxonAppViewModel>;
-
 export default function App(props: AppProps) {
   const viewProps = useAxonAppViewModel(props);
   return <AxonAppView {...viewProps} />;

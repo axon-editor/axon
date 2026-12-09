@@ -137,7 +137,6 @@ export default function AxonAgentSidebar(props: Props) {
     selectedModel: modelRuntime.selectedModel,
     selectedModelInfo: modelRuntime.selectedModelInfo,
     uiState: props.uiState,
-    workspaceContext: props.workspaceContext,
     beginStream,
     pinToBottom,
     selectAction: session.selectAction,
