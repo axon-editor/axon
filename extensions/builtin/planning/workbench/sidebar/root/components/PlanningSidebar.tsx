@@ -4,67 +4,74 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Target } from "lucide-react";
 import type {
   PlanningDocument,
   PlanningDocumentKind,
 } from "@axon-editor/shared/planning/planning";
+import PlanningBoard from "./PlanningBoard";
+import PlanningConversationHome from "./PlanningConversationHome";
+import PlanningDeleteConfirmModal from "../modals/PlanningDeleteConfirmModal";
 
 interface Props {
   folderPath: string | null;
   enabled: boolean;
 }
 
-const documentKinds: PlanningDocumentKind[] = [
-  "architecture",
-  "decision",
-  "task",
-  "note",
-];
+type PlanningScreen = "conversations" | "board";
 
 export default function PlanningSidebar({ folderPath, enabled }: Props) {
   const [documents, setDocuments] = useState<PlanningDocument[]>([]);
+  const [screen, setScreen] = useState<PlanningScreen>("conversations");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [kind, setKind] = useState<PlanningDocumentKind>("note");
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
 
   useEffect(() => {
     if (!enabled || !folderPath) {
       setDocuments([]);
       setSelectedId(null);
+      setScreen("conversations");
       return;
     }
     let active = true;
     void window.axon.listPlanningDocuments(folderPath).then((next) => {
-      if (!active) return;
-      setDocuments(next);
-      const first = next[0];
-      if (first) selectDocument(first);
+      if (active) setDocuments(next);
     });
     return () => {
       active = false;
     };
   }, [enabled, folderPath]);
 
-  const selectDocument = (document: PlanningDocument) => {
+  const openDocument = (document: PlanningDocument) => {
     setSelectedId(document.id);
     setTitle(document.title);
     setContent(document.content);
     setKind(document.kind);
+    setEditing(false);
+    setSaveError(null);
+    setScreen("board");
   };
 
   const createDocument = () => {
     setSelectedId(null);
     setTitle("New planning note");
-    setContent("");
+    setContent("## Context\n\nDescribe the idea, constraint, or next step here.");
     setKind("note");
+    setEditing(true);
+    setSaveError(null);
+    setScreen("board");
   };
 
   const saveDocument = async () => {
     if (!folderPath || !title.trim()) return;
     setSaving(true);
+    setSaveError(null);
     try {
       const saved = await window.axon.savePlanningDocument(folderPath, {
         id: selectedId ?? undefined,
@@ -72,11 +79,14 @@ export default function PlanningSidebar({ folderPath, enabled }: Props) {
         title,
         content,
       });
-      setDocuments((current) => {
-        const withoutSaved = current.filter((item) => item.id !== saved.id);
-        return [saved, ...withoutSaved];
-      });
-      selectDocument(saved);
+      setDocuments((current) => [
+        saved,
+        ...current.filter((document) => document.id !== saved.id),
+      ]);
+      setSelectedId(saved.id);
+      setEditing(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Planning document could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -85,48 +95,64 @@ export default function PlanningSidebar({ folderPath, enabled }: Props) {
   const deleteDocument = async () => {
     if (!folderPath || !selectedId) return;
     await window.axon.deletePlanningDocument(folderPath, selectedId);
-    setDocuments((current) => current.filter((item) => item.id !== selectedId));
-    createDocument();
+    setDocuments((current) =>
+      current.filter((document) => document.id !== selectedId),
+    );
+    setSelectedId(null);
+    setTitle("");
+    setContent("");
+    setScreen("conversations");
+    setDeleteConfirmationOpen(false);
   };
 
   if (!enabled) return null;
   if (!folderPath) {
-    return <div className="p-4 text-[11px] opacity-55">Open a workspace to start planning.</div>;
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-[11px] opacity-60">
+        <Target size={22} strokeWidth={1.4} />
+        <span>Open a workspace to start planning.</span>
+      </div>
+    );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col text-[11px] text-[var(--axon-editor-foreground)]">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[var(--axon-sidebar-border)] px-3">
-        <span className="font-medium opacity-75">Private workspace plan</span>
-        <button type="button" onClick={createDocument} aria-label="New planning note" className="rounded p-1 opacity-55 hover:bg-[var(--axon-sidebar-hover-background)] hover:opacity-100">
-          <Plus size={13} />
-        </button>
-      </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="w-[132px] shrink-0 overflow-auto border-r border-[var(--axon-sidebar-border)] p-1">
-          {documents.map((document) => (
-            <button
-              key={document.id}
-              type="button"
-              onClick={() => selectDocument(document)}
-              className={`mb-0.5 w-full truncate rounded px-2 py-1.5 text-left ${selectedId === document.id ? "bg-[var(--axon-sidebar-hover-background)]" : "opacity-65 hover:bg-[var(--axon-sidebar-hover-background)]"}`}
-            >
-              {document.title}
-            </button>
-          ))}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
-          <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Title" className="border-b border-[var(--axon-panel-border)] bg-transparent py-1 text-[12px] outline-none" />
-          <select value={kind} onChange={(event) => setKind(event.target.value as PlanningDocumentKind)} className="w-fit rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] px-2 py-1 text-[10px] outline-none">
-            {documentKinds.map((documentKind) => <option key={documentKind} value={documentKind}>{documentKind}</option>)}
-          </select>
-          <textarea value={content} onChange={(event) => setContent(event.target.value)} placeholder="Plan the architecture, record decisions, or capture tasks..." className="min-h-0 flex-1 resize-none bg-transparent leading-5 outline-none" />
-          <div className="flex items-center justify-between">
-            <button type="button" onClick={() => void deleteDocument()} disabled={!selectedId} className="flex items-center gap-1 rounded px-2 py-1 text-[10px] opacity-55 hover:bg-[var(--axon-sidebar-hover-background)] hover:opacity-100 disabled:opacity-25"><Trash2 size={11} />Delete</button>
-            <button type="button" onClick={() => void saveDocument()} disabled={saving || !title.trim()} className="flex items-center gap-1 rounded bg-[var(--axon-panel-overlay-hover)] px-2 py-1 text-[10px] hover:text-[var(--axon-syntax-function)] disabled:opacity-35"><Save size={11} />{saving ? "Saving" : "Save"}</button>
-          </div>
-        </div>
-      </div>
+    <div className="flex h-full min-h-0 flex-col bg-[var(--axon-sidebar-background)] text-[var(--axon-editor-foreground)]">
+      {screen === "conversations" && (
+        <PlanningConversationHome
+          documents={documents}
+          onCreate={createDocument}
+          onOpen={openDocument}
+        />
+      )}
+      {screen === "board" && (
+        <PlanningBoard
+          documents={documents}
+          folderPath={folderPath}
+          selectedId={selectedId}
+          title={title}
+          content={content}
+          kind={kind}
+          editing={editing}
+          saving={saving}
+          onBack={() => setScreen("conversations")}
+          onCreate={createDocument}
+          onSelect={openDocument}
+          onTitleChange={setTitle}
+          onContentChange={setContent}
+          onKindChange={setKind}
+          onEditingChange={setEditing}
+          onSave={() => void saveDocument()}
+          onRequestDelete={() => setDeleteConfirmationOpen(true)}
+          saveError={saveError}
+        />
+      )}
+      {deleteConfirmationOpen && selectedId && (
+        <PlanningDeleteConfirmModal
+          documentTitle={title}
+          onCancel={() => setDeleteConfirmationOpen(false)}
+          onConfirm={() => void deleteDocument()}
+        />
+      )}
     </div>
   );
 }

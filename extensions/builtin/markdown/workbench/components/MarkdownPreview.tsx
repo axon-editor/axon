@@ -51,6 +51,7 @@ interface MarkdownPreviewProps {
   fontFamily?: string;
   onOpenFile?: (path: string) => void;
   onContentChange?: (content: string) => void;
+  showToolbar?: boolean;
 }
 
 export default function MarkdownPreview({
@@ -60,6 +61,7 @@ export default function MarkdownPreview({
   fontFamily = DEFAULT_PREVIEW_FONT_FAMILY,
   onOpenFile,
   onContentChange,
+  showToolbar = true,
 }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const articleRef = useRef<HTMLElement | null>(null);
@@ -379,7 +381,7 @@ export default function MarkdownPreview({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--axon-editor-background)]">
-      <MarkdownPreviewToolbar articleRef={articleRef} filePath={filePath} />
+      {showToolbar && <MarkdownPreviewToolbar articleRef={articleRef} filePath={filePath} />}
       <div
         ref={(el) => {
           containerRef.current = el;
