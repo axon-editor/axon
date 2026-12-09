@@ -269,6 +269,10 @@ func buildContext(request ChatRequest) string {
 		parts = append(parts, formatUIStateForPrompt(*request.UIState))
 	}
 
+	if request.WorkspaceContext != nil {
+		parts = append(parts, formatWorkspaceContextForPrompt(*request.WorkspaceContext))
+	}
+
 	if request.ProjectContext != nil {
 		parts = append(parts, formatProjectContextForPrompt(*request.ProjectContext))
 	}
@@ -361,6 +365,30 @@ func formatUIStateForPrompt(state UIState) string {
 				break
 			}
 			lines = append(lines, "- "+path)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func formatWorkspaceContextForPrompt(context WorkspaceContext) string {
+	lines := []string{
+		"Shared workspace context:",
+		"Root: " + context.Root,
+		fmt.Sprintf("Indexed files: %d", context.IndexedFileCount),
+		fmt.Sprintf("Folders: %d", context.FolderCount),
+		fmt.Sprintf("Index truncated: %t", context.IndexTruncated),
+		fmt.Sprintf("Git repository: %t", context.IsGitRepository),
+		"Git branch: " + pointerString(context.GitBranch, "none"),
+		fmt.Sprintf("Git changes: %d", context.GitChangeCount),
+		fmt.Sprintf("Diagnostics: %d", context.DiagnosticsCount),
+	}
+	if len(context.OpenFilePaths) > 0 {
+		lines = append(lines, "Open files from the shared workspace snapshot:")
+		for index, filePath := range context.OpenFilePaths {
+			if index >= 40 {
+				break
+			}
+			lines = append(lines, "- "+filePath)
 		}
 	}
 	return strings.Join(lines, "\n")

@@ -71,6 +71,18 @@ export interface AiUiState {
   openFilePaths: string[];
 }
 
+export interface AiWorkspaceContext {
+  root: string;
+  indexedFileCount: number;
+  folderCount: number;
+  indexTruncated: boolean;
+  isGitRepository: boolean;
+  gitBranch: string | null;
+  gitChangeCount: number;
+  diagnosticsCount: number;
+  openFilePaths: string[];
+}
+
 export interface AiModelToolCall {
   function: {
     name: string;
@@ -177,6 +189,7 @@ export interface AiChatRequest {
   tools?: AiToolDefinition[];
   // A snapshot of the workbench so UI actions are grounded in what is visible.
   uiState?: AiUiState;
+  workspaceContext?: AiWorkspaceContext;
 }
 
 export interface AiChatResult {

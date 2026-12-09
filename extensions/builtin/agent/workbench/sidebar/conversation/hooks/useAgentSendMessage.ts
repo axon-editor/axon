@@ -142,6 +142,7 @@ export function useAgentSendMessage({
           }
         : {}),
       uiState,
+      workspaceContext: context.workspaceContext ?? undefined,
     });
 
     if (!started.success) {

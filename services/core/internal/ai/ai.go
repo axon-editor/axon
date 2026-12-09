@@ -69,6 +69,18 @@ type UIState struct {
 	OpenFilePaths    []string `json:"openFilePaths"`
 }
 
+type WorkspaceContext struct {
+	Root             string   `json:"root"`
+	IndexedFileCount int      `json:"indexedFileCount"`
+	FolderCount      int      `json:"folderCount"`
+	IndexTruncated   bool     `json:"indexTruncated"`
+	IsGitRepository  bool     `json:"isGitRepository"`
+	GitBranch        *string  `json:"gitBranch"`
+	GitChangeCount   int      `json:"gitChangeCount"`
+	DiagnosticsCount int      `json:"diagnosticsCount"`
+	OpenFilePaths    []string `json:"openFilePaths"`
+}
+
 type ChatRequest struct {
 	Action         string                `json:"action"`
 	Prompt         string                `json:"prompt"`
@@ -83,7 +95,8 @@ type ChatRequest struct {
 	Model          string                `json:"model"`
 	// UIState lets the editor describe what is currently on screen so UI tool
 	// calls are grounded in the real workbench instead of the model guessing.
-	UIState *UIState `json:"uiState,omitempty"`
+	UIState          *UIState          `json:"uiState,omitempty"`
+	WorkspaceContext *WorkspaceContext `json:"workspaceContext,omitempty"`
 	// Messages lets the editor own the agent tool loop by sending the full
 	// conversation it has accumulated so far. When it is empty, axon-core builds
 	// the prompt itself so the CLI and simpler callers keep their behavior.

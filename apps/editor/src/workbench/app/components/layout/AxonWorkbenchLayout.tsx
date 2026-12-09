@@ -115,6 +115,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     updateInstallState,
     windowFullScreen,
     workspaceRoots,
+    workspaceContext,
     workspaceTrusted,
     zenMode,
     setAboutOpen,
@@ -279,6 +280,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         side="right"
         width={agentSidebarWidth}
         uiState={agentUiState}
+        workspaceContext={workspaceContext}
         onAgentDirectoryCreated={handleAgentDirectoryCreated}
         onAgentFileWritten={handleAgentFileWritten}
         onApplyEdit={handleApplyAgentEdit}

@@ -4,8 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import StatusBar from "../../../../renderer/shared/components/status/StatusBar";
-import type { WorkspaceIndexSummary } from "../../../../shared/workspace/workspaceIndex";
-import { useEffect, useState } from "react";
 import { AXON_COMMANDS } from "../../../../shared/commands/commands";
 import { isVirtualTabPath } from "../../../../renderer/features/editor/lib/layout/navigation/tabIdentity";
 import { AXON_GIT_GRAPH_TAB_PATH } from "@axon-builtin-git/git/lib/gitGraphTab";
@@ -35,37 +33,9 @@ export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
     sidebarView,
     terminalOpen,
     themeTokens,
+    workspaceIndex,
     visible = true,
   } = props;
-  const [workspaceIndex, setWorkspaceIndex] = useState<WorkspaceIndexSummary | null>(null);
-
-  useEffect(() => {
-    if (!folderPath || !settings.editor.showWorkspaceStats) {
-      setWorkspaceIndex(null);
-      return;
-    }
-    let active = true;
-    let refreshId = 0;
-    let refreshTimer: number | null = null;
-    const refreshWorkspaceIndex = () => {
-      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(() => {
-        const requestId = ++refreshId;
-        void window.axon.getWorkspaceIndex(folderPath).then((summary) => {
-          // Watchers can report a burst of changes while an earlier index is
-          // still scanning. Only the newest scan is allowed to move the count.
-          if (active && requestId === refreshId) setWorkspaceIndex(summary);
-        });
-      }, 100);
-    };
-    refreshWorkspaceIndex();
-    const dispose = window.axon.onFolderChanged(refreshWorkspaceIndex);
-    return () => {
-      active = false;
-      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-      dispose();
-    };
-  }, [folderPath, settings.editor.showWorkspaceStats]);
 
   if (!visible) return null;
 

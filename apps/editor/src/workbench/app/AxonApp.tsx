@@ -73,6 +73,7 @@ import { useManagedLanguageToolInstallations } from "../../renderer/features/lan
 import { useSpotify } from "@axon-builtin-spotify/lib/useSpotify";
 import { useWindowFullScreen } from "./lib/ui/useWindowFullScreen";
 import { useNavigationHistory } from "./lib/navigation/useNavigationHistory";
+import { useWorkspaceContext } from "./lib/workspace/context/useWorkspaceContext";
 import {
   hasSeenAxonOnboarding,
   markAxonOnboardingSeen,
@@ -242,6 +243,16 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     activeFile: activePane?.activeFile ?? null,
     folderPath,
     workspaceTrusted,
+  });
+  const openFilePaths = useMemo(
+    () => Array.from(new Set(layout.panes.flatMap((pane) => pane.openTabs))),
+    [layout.panes],
+  );
+  const { context: workspaceContext, workspaceIndex } = useWorkspaceContext({
+    diagnosticsCount: diagnostics.length,
+    folderPath,
+    gitStatus,
+    openFilePaths,
   });
   const handleOpenNavigationTarget = useCallback(
     (target: Omit<EditorNavigationTarget, "id">) => {
@@ -952,6 +963,8 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     workspaceRoots,
     workspaceSearchOpen,
     workspaceTrusted,
+    workspaceContext,
+    workspaceIndex,
     workspaceTrustPromptPath,
     zenMode,
     setAboutOpen,

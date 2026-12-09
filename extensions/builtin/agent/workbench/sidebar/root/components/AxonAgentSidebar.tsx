@@ -4,7 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type AiActionId, type AiUiState } from "@axon-editor/shared/ai/ai";
+import {
+  type AiActionId,
+  type AiUiState,
+  type AiWorkspaceContext,
+} from "@axon-editor/shared/ai/ai";
 import { type EditorDiagnostic } from "@axon-editor/shared/editor/language/diagnostics/diagnostics";
 import { type GitChange } from "@axon-editor/shared/workspace/git";
 import { defaultPromptForAction } from "../../../lib/actions/agentActions";
@@ -36,6 +40,7 @@ interface Props {
   side: "left" | "right";
   width: number;
   uiState: AiUiState;
+  workspaceContext: AiWorkspaceContext | null;
   onAgentDirectoryCreated: (path: string) => void;
   onAgentFileWritten: (path: string) => void;
   onApplyEdit: (path: string, content: string) => Promise<void>;
@@ -132,6 +137,7 @@ export default function AxonAgentSidebar(props: Props) {
     selectedModel: modelRuntime.selectedModel,
     selectedModelInfo: modelRuntime.selectedModelInfo,
     uiState: props.uiState,
+    workspaceContext: props.workspaceContext,
     beginStream,
     pinToBottom,
     selectAction: session.selectAction,

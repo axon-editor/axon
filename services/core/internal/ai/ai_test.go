@@ -53,6 +53,41 @@ func TestBuildMessagesRejectsWorkspaceClaimsWithoutProjectContext(t *testing.T) 
 	}
 }
 
+func TestBuildMessagesIncludesSharedWorkspaceContext(t *testing.T) {
+	branch := "main"
+	messages := BuildMessages(ChatRequest{
+		Action: "ask",
+		Prompt: "What is open?",
+		WorkspaceContext: &WorkspaceContext{
+			Root:             "/workspace/axon",
+			IndexedFileCount: 120,
+			FolderCount:      18,
+			IndexTruncated:   false,
+			IsGitRepository:  true,
+			GitBranch:        &branch,
+			GitChangeCount:   4,
+			DiagnosticsCount: 2,
+			OpenFilePaths:    []string{"src/main.ts"},
+		},
+	})
+
+	userPrompt := messages[len(messages)-1].Content
+	for _, expected := range []string{
+		"Shared workspace context:",
+		"Root: /workspace/axon",
+		"Indexed files: 120",
+		"Folders: 18",
+		"Git branch: main",
+		"Git changes: 4",
+		"Diagnostics: 2",
+		"- src/main.ts",
+	} {
+		if !strings.Contains(userPrompt, expected) {
+			t.Fatalf("shared workspace context missing %q:\n%s", expected, userPrompt)
+		}
+	}
+}
+
 func TestBuildMessagesSendsConversationAsModelTurns(t *testing.T) {
 	request := ChatRequest{
 		Action: "ask",

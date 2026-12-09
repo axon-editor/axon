@@ -8,6 +8,7 @@ import {
   type AiChatResult,
   type AiContextFile,
   type AiModelInfo,
+  type AiWorkspaceContext,
 } from "@axon-editor/shared/ai/ai";
 import { type GitChange } from "@axon-editor/shared/workspace/git";
 import { type EditorDiagnostic } from "@axon-editor/shared/editor/language/diagnostics/diagnostics";
@@ -18,6 +19,7 @@ export interface AgentWorkbenchContextInput {
   activeFilePath: string | null;
   diagnostics: EditorDiagnostic[];
   gitChanges: GitChange[];
+  workspaceContext: AiWorkspaceContext | null;
 }
 
 export function actionCanApplyEdits(action?: AiActionId) {
