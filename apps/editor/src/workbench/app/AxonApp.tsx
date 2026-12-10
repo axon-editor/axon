@@ -2,7 +2,6 @@
  *  Copyright (c) 2026 GordenArcher and Axon Editor Group. All rights reserved.
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
-
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { AxonAppView } from "./AxonAppView";
 import { writeFile, type FileNode } from "../../renderer/shared/lib/backend/api";
@@ -394,7 +393,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     terminalOpen,
     workspaceRoots,
   });
-  const { goBack, goForward } = useNavigationHistory({
+  const { canGoBack, canGoForward, goBack, goForward } = useNavigationHistory({
     activePath: activePane?.activeFile ?? null,
     activeLine: cursorInfo.line,
     activeColumn: cursorInfo.col,
@@ -990,6 +989,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     appendOutput,
     aboutOpen,
     refreshGitStatus,
+    canGoBack, canGoForward,
   };
 }
 export type AxonAppViewProps = ReturnType<typeof useAxonAppViewModel>;

@@ -68,6 +68,8 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     availableFonts,
     bottomPanelOpen,
     bottomPanelTab,
+    canGoBack,
+    canGoForward,
     deletedFiles,
     diagnostics,
     extensionState,
@@ -459,6 +461,8 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                   style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
                 >
                   <EditorToolbar
+                    onGoBack={() => runCommand(AXON_COMMANDS.GO_BACK)}
+                    onGoForward={() => runCommand(AXON_COMMANDS.GO_FORWARD)}
                     onNewFile={() => runCommand(AXON_COMMANDS.NEW_FILE)}
                     onOpenFile={() =>
                       runCommand(AXON_COMMANDS.OPEN_COMMAND_PALETTE)
@@ -481,6 +485,8 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                     canCompareActiveFile={
                       !!getFileBackedTabPath(activePane?.activeFile ?? null)
                     }
+                    canGoBack={canGoBack}
+                    canGoForward={canGoForward}
                   />
                 </div>
                 {platform === "win32" ? (

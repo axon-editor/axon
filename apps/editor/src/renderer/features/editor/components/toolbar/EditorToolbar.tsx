@@ -9,6 +9,8 @@
 // Maximize toggles zen mode.
 import { useState, useRef, useEffect } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   Plus,
   Columns2,
   Maximize2,
@@ -36,6 +38,8 @@ import {
 } from "@axon-editor/shared/core/updates";
 
 interface Props {
+  onGoBack: () => void;
+  onGoForward: () => void;
   onNewFile: () => void;
   onOpenFile: () => void;
   onDiff: () => void;
@@ -52,6 +56,8 @@ interface Props {
   hasWorkspace: boolean;
   hasActiveFile: boolean;
   canCompareActiveFile: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
 }
 
 type DropdownType = "new" | "split" | "app" | null;
@@ -68,6 +74,8 @@ const toolbarMenuItem =
   "flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-[12px] text-[var(--axon-editor-foreground)] opacity-68 transition-colors hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100";
 
 export default function EditorToolbar({
+  onGoBack,
+  onGoForward,
   onNewFile,
   onOpenFile,
   onDiff,
@@ -84,6 +92,8 @@ export default function EditorToolbar({
   hasWorkspace,
   hasActiveFile,
   canCompareActiveFile,
+  canGoBack,
+  canGoForward,
 }: Props) {
   const [dropdown, setDropdown] = useState<DropdownType>(null);
   const [isDev, setIsDev] = useState(false);
@@ -134,6 +144,29 @@ export default function EditorToolbar({
             : "Update";
   return (
     <div className="flex items-center gap-0.5 px-2">
+      <Tooltip label="Go back in navigation history" side="bottom">
+        <button
+          type="button"
+          onClick={onGoBack}
+          disabled={!canGoBack}
+          aria-label="Go back in navigation history"
+          className={`${toolbarButtonBase} ${toolbarButtonIdle} disabled:cursor-default disabled:opacity-20`}
+        >
+          <ArrowLeft size={14} />
+        </button>
+      </Tooltip>
+      <Tooltip label="Go forward in navigation history" side="bottom">
+        <button
+          type="button"
+          onClick={onGoForward}
+          disabled={!canGoForward}
+          aria-label="Go forward in navigation history"
+          className={`${toolbarButtonBase} ${toolbarButtonIdle} disabled:cursor-default disabled:opacity-20`}
+        >
+          <ArrowRight size={14} />
+        </button>
+      </Tooltip>
+      <div className="mx-1 h-4 w-px bg-[var(--axon-panel-border)]" />
       {updateInfo?.updateAvailable ? (
         <Tooltip
           label={
