@@ -3,11 +3,8 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Exposes a controlled API surface to the renderer via contextBridge.
-// The renderer never gets direct Node.js access, only what is explicitly
-// defined here. fs.onFileChanged uses ipcRenderer.on so the main process
-// can push file change events to the renderer without polling.
-
+// Exposes a controlled renderer API through contextBridge; file events are
+// pushed from the main process instead of being polled by the renderer.
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   type AppGlassMode,
@@ -400,6 +397,9 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.invoke("planning:save", folderPath, input),
   deletePlanningDocument: (folderPath: string, id: string): Promise<boolean> =>
     ipcRenderer.invoke("planning:delete", folderPath, id),
+  createLocalHistorySnapshot: (folderPath: string, filePath: string, content: string) => ipcRenderer.invoke("localHistory:create", folderPath, filePath, content),
+  listLocalHistory: (folderPath: string, filePath: string) => ipcRenderer.invoke("localHistory:list", folderPath, filePath),
+  getLocalHistorySnapshot: (folderPath: string, filePath: string, id: string) => ipcRenderer.invoke("localHistory:get", folderPath, filePath, id),
   listAiModels: (folderPath?: string | null): Promise<AiModelInfo[]> =>
     ipcRenderer.invoke("ai:listModels", folderPath),
   getAiProjectContext: (folderPath: string): Promise<AiProjectContext> =>

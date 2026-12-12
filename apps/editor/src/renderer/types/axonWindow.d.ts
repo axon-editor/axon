@@ -53,6 +53,7 @@ import type {
   PlanningDocument,
   SavePlanningDocumentInput,
 } from "../../shared/planning/planning";
+import type { LocalHistorySnapshot } from "../../shared/editor/history/localHistory";
 import type {
   LanguageServerCodeActionRequest,
   LanguageServerCodeActionResult,
@@ -308,6 +309,20 @@ declare global {
         input: SavePlanningDocumentInput,
       ) => Promise<PlanningDocument>;
       deletePlanningDocument: (folderPath: string, id: string) => Promise<boolean>;
+      createLocalHistorySnapshot: (
+        folderPath: string,
+        filePath: string,
+        content: string,
+      ) => Promise<LocalHistorySnapshot | null>;
+      listLocalHistory: (
+        folderPath: string,
+        filePath: string,
+      ) => Promise<LocalHistorySnapshot[]>;
+      getLocalHistorySnapshot: (
+        folderPath: string,
+        filePath: string,
+        id: string,
+      ) => Promise<LocalHistorySnapshot | null>;
       listAiModels: (folderPath?: string | null) => Promise<AiModelInfo[]>;
       getAiProjectContext: (folderPath: string) => Promise<AiProjectContext>;
       getAiRuntimeStatus: (

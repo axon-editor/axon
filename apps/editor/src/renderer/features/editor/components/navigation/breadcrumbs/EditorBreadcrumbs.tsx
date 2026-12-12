@@ -8,6 +8,9 @@ import { useEffect, useRef, useState } from "react";
 import { type FileSymbol } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileSymbols";
 import BufferSymbolsPopover from "./BufferSymbolsPopover";
 import FileTimelinePopover from "../timeline/FileTimelinePopover";
+import type { EditorSettings } from "@axon-editor/shared/core/settings";
+import type { ExtensionThemeSyntaxStyle } from "@axon-editor/shared/extensions/extensions";
+import type { ResolvedThemeTokens } from "@axon-editor/renderer/shared/lib/theme/themeTokens";
 
 interface Props {
   activeSymbol: FileSymbol | undefined;
@@ -19,6 +22,11 @@ interface Props {
   onSelectSymbol: (symbol: FileSymbol) => void;
   onToggleOpen: () => void;
   onClose: () => void;
+  onRestoreContent: (content: string) => void;
+  currentContent: string;
+  editorSettings: EditorSettings;
+  themeSyntax: Record<string, ExtensionThemeSyntaxStyle>;
+  themeTokens: ResolvedThemeTokens;
 }
 
 export default function EditorBreadcrumbs({
@@ -31,6 +39,11 @@ export default function EditorBreadcrumbs({
   onSelectSymbol,
   onToggleOpen,
   onClose,
+  onRestoreContent,
+  currentContent,
+  editorSettings,
+  themeSyntax,
+  themeTokens,
 }: Props) {
   const breadcrumbRootRef = useRef<HTMLDivElement | null>(null);
   const [timelineOpen, setTimelineOpen] = useState(false);
@@ -45,6 +58,12 @@ export default function EditorBreadcrumbs({
     // because keyboard focus may remain in Monaco instead of inside the popup.
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("[data-axon-history-modal='true']")
+      ) {
+        return;
+      }
       if (
         target instanceof Node &&
         breadcrumbRootRef.current?.contains(target)
@@ -142,7 +161,15 @@ export default function EditorBreadcrumbs({
         </button>
       )}
       {timelineOpen && folderPath && (
-        <FileTimelinePopover filePath={filePath} folderPath={folderPath} />
+        <FileTimelinePopover
+          filePath={filePath}
+          folderPath={folderPath}
+          onRestoreContent={onRestoreContent}
+          currentContent={currentContent}
+          editorSettings={editorSettings}
+          themeSyntax={themeSyntax}
+          themeTokens={themeTokens}
+        />
       )}
     </div>
   );

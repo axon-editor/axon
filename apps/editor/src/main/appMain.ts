@@ -70,7 +70,6 @@ import { ManagedLanguageToolManager } from "./languageTools/manager/manager";
 import { warmUpAiRuntime } from "./ai/streaming/runtimeWarmup";
 import { setClientId } from "./spotify/api";
 import {
-  registerWorkspaceCapabilityHandlers,
   WorkspaceCapabilityRegistry,
 } from "./security/workspaceCapabilities";
 import { commandSessionAllowlist } from "./security/commandSessionAllowlist";
@@ -108,6 +107,7 @@ import { DebuggerAdapterManager } from "./debugger/setup/manager";
 import { registerDapHandlers } from "./debugger/dap/handlers";
 import { DapSessionManager } from "./debugger/dap/manager";
 import { registerPlanningHandlers } from "./planning/handlers/registerPlanningHandlers";
+import { registerLocalHistoryHandlers } from "./localHistory/handlers/registerLocalHistoryHandlers";
 
 // Packaging is the source of truth, not NODE_ENV. A packaged build always runs
 // production paths even if the parent shell exports NODE_ENV, and an unpackaged
@@ -531,6 +531,7 @@ registerManagedLanguageToolHandlers(
 registerDebuggerHandlers(new DebuggerAdapterManager());
 registerDapHandlers(new DapSessionManager(sendToRenderer));
 registerPlanningHandlers(workspaceCapabilities);
+registerLocalHistoryHandlers(workspaceCapabilities);
 registerSettingsHandlers({
   authorizeWorkspaceRoot: (rendererId, rootPath, persist) =>
     workspaceCapabilities.authorize(rendererId, rootPath, persist),

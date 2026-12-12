@@ -39,6 +39,7 @@ import {
 import { isMarkdownFile } from "@axon-builtin-markdown/lib/markdownPreviewTabs";
 import { markEditorMounted } from "../../lib/buffer/performance/editorPerformance";
 import { type TokenInspectorReport } from "../../lib/inspection/tokenInspector";
+import type { LocalHistorySnapshot } from "@axon-editor/shared/editor/history/localHistory";
 import { useEditorActions } from "../../lib/hooks/actions/useEditorActions";
 import { useTrailingTask } from "../../lib/hooks/persistence/useTrailingTask";
 import { useActiveFileServices } from "../../lib/hooks/services/useActiveFileServices";
@@ -153,6 +154,7 @@ export default function SingleEditor({
   );
   const isMd = isMarkdownFile(filePath);
   const scheduleLiveContentUpdate = useTrailingTask();
+  const scheduleLocalHistorySnapshot = useTrailingTask();
   const editorBackgroundImagePath = editorSettings.backgroundImagePath.trim();
   const editorBackgroundImageUrl = useLocalAssetUrl(
     editorBackgroundImagePath || null,
@@ -402,6 +404,20 @@ export default function SingleEditor({
   }, [filePath]);
 
   useEffect(() => {
+    if (loading || largeDocument || !folderPath) return;
+    const model = editorRef.current?.getModel();
+    if (!model || model.isDisposed()) return;
+
+    // A baseline makes Local History useful immediately, even before the
+    // first edit. Later paused edits are deduplicated by the private store.
+    void window.axon
+      .createLocalHistorySnapshot(folderPath, filePath, model.getValue())
+      .catch((error: unknown) => {
+        console.error("failed to seed local history:", error);
+      });
+  }, [editorReadyNonce, editorRef, filePath, folderPath, largeDocument, loading]);
+
+  useEffect(() => {
     return () => {
       if (suggestTimerRef.current) {
         window.clearTimeout(suggestTimerRef.current);
@@ -476,6 +492,13 @@ export default function SingleEditor({
     },
     [filePath],
   );
+
+  const restoreLocalHistory = useCallback((snapshot: LocalHistorySnapshot) => {
+    const model = editorRef.current?.getModel();
+    if (!model || model.isDisposed()) return;
+    model.setValue(snapshot.content);
+    editorRef.current?.focus();
+  }, []);
 
   const visibleAppNotificationsRef = useRef<() => void>(() => {});
   visibleAppNotificationsRef.current = () => {
@@ -717,6 +740,17 @@ export default function SingleEditor({
       const dirty = isModelDirty(model);
       markModelDirty(filePath, dirty);
       onDirtyChange(filePath, dirty);
+      if (!isLargeDocument && folderPath) {
+        scheduleLocalHistorySnapshot(() => {
+          if (!model.isDisposed()) {
+            void window.axon
+              .createLocalHistorySnapshot(folderPath, filePath, model.getValue())
+              .catch((error: unknown) => {
+                console.error("failed to save local history:", error);
+              });
+          }
+        }, 1500);
+      }
       if (!isLargeDocument) {
         syncDocumentWithLanguageServer();
         refreshEditorTokensRef.current();
@@ -793,6 +827,17 @@ export default function SingleEditor({
       folderPath={folderPath}
       largeDocument={largeDocument}
       liveContent={liveContent}
+      onRestoreContent={(content) =>
+        restoreLocalHistory({
+          id: "restored",
+          filePath,
+          content,
+          createdAt: new Date().toISOString(),
+        })
+      }
+      editorSettings={editorSettings}
+      themeSyntax={themeSyntax}
+      themeTokens={themeTokens}
     />
   ) : null;
 

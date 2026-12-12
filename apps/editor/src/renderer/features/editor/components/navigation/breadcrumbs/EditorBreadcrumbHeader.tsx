@@ -8,6 +8,9 @@ import * as monaco from "monaco-editor";
 import { collectFileSymbols } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileSymbols";
 import { normalizePath } from "../../../lib/formatting/editorDocumentHelpers";
 import EditorBreadcrumbs from "./EditorBreadcrumbs";
+import type { EditorSettings } from "@axon-editor/shared/core/settings";
+import type { ExtensionThemeSyntaxStyle } from "@axon-editor/shared/extensions/extensions";
+import type { ResolvedThemeTokens } from "@axon-editor/renderer/shared/lib/theme/themeTokens";
 
 interface Props {
   cursorLine: number;
@@ -16,6 +19,10 @@ interface Props {
   folderPath: string | null;
   largeDocument: boolean;
   liveContent: string;
+  onRestoreContent: (content: string) => void;
+  editorSettings: EditorSettings;
+  themeSyntax: Record<string, ExtensionThemeSyntaxStyle>;
+  themeTokens: ResolvedThemeTokens;
 }
 
 export default function EditorBreadcrumbHeader({
@@ -25,6 +32,10 @@ export default function EditorBreadcrumbHeader({
   folderPath,
   largeDocument,
   liveContent,
+  onRestoreContent,
+  editorSettings,
+  themeSyntax,
+  themeTokens,
 }: Props) {
   const [open, setOpen] = useState(false);
   const breadcrumbSegments = useMemo(
@@ -66,6 +77,11 @@ export default function EditorBreadcrumbHeader({
       onSelectSymbol={jumpToSymbol}
       onToggleOpen={() => setOpen((current) => !current)}
       onClose={() => setOpen(false)}
+      onRestoreContent={onRestoreContent}
+      currentContent={liveContent}
+      editorSettings={editorSettings}
+      themeSyntax={themeSyntax}
+      themeTokens={themeTokens}
     />
   );
 }

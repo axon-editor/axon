@@ -161,6 +161,12 @@ export function createWindow(
     bootAppearance.appearance,
   );
 
+  // Electron otherwise leaves preload failures visible only as a missing
+  // window API in the renderer, which hides the real startup cause.
+  window.webContents.on("preload-error", (_event, preloadPath, error) => {
+    console.error(`Axon preload failed (${preloadPath}):`, error);
+  });
+
   window.setTitle("Axon");
 
   // macOS removes its traffic lights in native fullscreen, but hidden-inset
