@@ -7,6 +7,43 @@
 
 ## Next
 
+## v4.3.3
+
+- Added file-level editor navigation history with back and forward shortcuts,
+  command-palette actions, visible toolbar controls, and restored cursor
+  locations, and enriched the editor with breadcrumbs, inspection, an inline
+  Git history timeline, quick fixes, and peek definition.
+- Widened the editor code gutter so line numbers and folding controls stay
+  visible, and ranked open editors first for empty file searches.
+- Added native debugging with gutter breakpoints, a debugger modal, DAP session
+  controls, Go Delve, Python debugpy, Node.js js-debug, and C/C++ and Rust
+  launch configurations.
+- Added managed debugger runtimes and verified downloads with bounded retries,
+  request timeouts, redirect and size limits, and SHA-256 checksums.
+- Added animated workspace file and folder totals beside the Git graph with a
+  settings toggle, compact counts, direction-aware digit rolls, and debounced
+  refresh.
+- Unified files, folders, Git, diagnostics, and open files into a shared
+  workspace snapshot used by the status bar, Axon Agent, and the local model.
+- Added the private Planning workspace with per-workspace SQLite storage, a
+  configurable sidebar, a Markdown planning board, and agent tools for list,
+  read, search, create, update, and delete.
+- Surfaced OpenCode question events in the agent timeline and CLI with inline
+  prompts, multi-select and custom answers, prompt history, and preserved
+  approvals for commands, edits, and web fetches.
+- Added private Local History snapshots outside the repository, with Local and
+  Git timeline tabs, colored side-by-side previews, and explicit restore
+  controls.
+- Kept generated-directory filtering relative to the indexed workspace root so
+  temp-directory names cannot hide workspace contents.
+- Removed duplicate Chromium blur from native glass overlays so vibrancy
+  repaints cleanly without persistent compositor promotion.
+- Fixed the main-process build by restoring the workspace capability handler
+  import, and kept the Local History bridge inside the sandbox-safe preload
+  bundle.
+- See the [v4.3.3 Release Notes](docs/releases/v4.3.3.md) for the included
+  commits.
+
 ## v4.3.2
 
 - Kept Git status from disappearing after startup when a failed probe follows a

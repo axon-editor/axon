@@ -114,7 +114,7 @@ release is tested on its target platform before it is treated as stable.
 
 ### Releases
 
-The latest release is [v4.3.2](docs/releases/v4.3.2.md). See the
+The latest release is [v4.3.3](docs/releases/v4.3.3.md). See the
 [Changelog](CHANGELOG.md) for the full history.
 
 ## Development
