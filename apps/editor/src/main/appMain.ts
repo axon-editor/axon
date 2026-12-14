@@ -70,6 +70,7 @@ import { ManagedLanguageToolManager } from "./languageTools/manager/manager";
 import { warmUpAiRuntime } from "./ai/streaming/runtimeWarmup";
 import { setClientId } from "./spotify/api";
 import {
+  registerWorkspaceCapabilityHandlers,
   WorkspaceCapabilityRegistry,
 } from "./security/workspaceCapabilities";
 import { commandSessionAllowlist } from "./security/commandSessionAllowlist";
