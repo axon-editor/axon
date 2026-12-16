@@ -30,6 +30,7 @@ interface WindowDependencies {
   }) => boolean;
   sendMenuCommand: (command: AxonCommand) => void;
   createNewWindow: () => void;
+  openAboutWindow: () => void;
 }
 
 interface CreateWindowOptions {
@@ -99,13 +100,6 @@ export function createWindow(
     bootAppearance.appearance,
   );
   const restoreSession = options.restoreSession !== false;
-
-  app.setAboutPanelOptions({
-    applicationName: "Axon",
-    applicationVersion: app.getVersion(),
-    copyright: "Axon",
-    iconPath: axonIconPath,
-  });
 
   if (deps.isMac && deps.isDev && app.dock) {
     // Packaged macOS builds already expose the generated icon.icns through the
@@ -208,6 +202,7 @@ export function createWindow(
       deps.sendMenuCommand,
       deps.isMac,
       deps.createNewWindow,
+      deps.openAboutWindow,
     ),
     restoreSession,
   };

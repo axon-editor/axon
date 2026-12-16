@@ -45,6 +45,7 @@ import { registerExtensionWebviewHandlers } from "./extensions/host/webview/hand
 import { ExtensionWebviewServer } from "./extensions/host/webview/server";
 import { createWindow } from "./window/create/createWindow";
 import { createSettingsWindow } from "./window/create/createSettingsWindow";
+import { createAboutWindow } from "./window/about/createAboutWindow";
 import { OpenWorkspaceRegistry } from "./window/workspace/openWorkspaceRegistry";
 import { createTerminalWindowController } from "./terminal/windowController";
 import { readSettingsFromDisk } from "./settings/store/io";
@@ -239,6 +240,13 @@ const terminalWindowController = createTerminalWindowController({
   isWindows,
   getAxonIconPath: () => getAxonIconPath(isDev),
   workspaceCapabilities,
+});
+const aboutWindowController = createAboutWindow({
+  axonDevServerUrl,
+  isDev,
+  isMac,
+  isWindows,
+  getAxonIconPath: () => getAxonIconPath(isDev),
 });
 
 function allowedLocalProtocolOrigin(origin: string | null) {
@@ -637,6 +645,7 @@ function createManagedWindow(
       createNewWindow: () => {
         createManagedWindow({ restoreSession: false });
       },
+      openAboutWindow: aboutWindowController.openAboutWindow,
     },
     {
       ...options,

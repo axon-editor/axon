@@ -13,16 +13,18 @@ const workspaceRoot = path.resolve(__dirname, "..", "..");
 const editorNodeModules = path.resolve(__dirname, "node_modules");
 const workspaceNodeModules = path.resolve(workspaceRoot, "node_modules");
 
-// build:renderer runs this config up to three times. The editor build (default)
-// is the full app; the settings build (AXON_BUILD_ENTRY=settings) and the
-// terminal build (AXON_BUILD_ENTRY=terminal) each produce an isolated,
-// editor-free bundle by running an extra Vite pass on their html file and
-// folding the chunks into the same dist/renderer folder. Doing this as
-// independent passes (instead of one multi-page input) is what keeps Monaco,
-// Shiki, xterm, and react-markdown out of each isolated surface's module graph.
+// build:renderer runs this config several times. The editor build (default)
+// is the full app; the settings build (AXON_BUILD_ENTRY=settings), terminal
+// build (AXON_BUILD_ENTRY=terminal), and about build (AXON_BUILD_ENTRY=about)
+// each produce an isolated, editor-free bundle by running an extra Vite pass on
+// their html file and folding the chunks into the same dist/renderer folder.
+// Doing this as independent passes (instead of one multi-page input) is what
+// keeps Monaco, Shiki, xterm, and react-markdown out of each isolated surface's
+// module graph.
 const settingsBuild = process.env.AXON_BUILD_ENTRY === "settings";
 const terminalBuild = process.env.AXON_BUILD_ENTRY === "terminal";
-const isolatedSurfaceBuild = settingsBuild || terminalBuild;
+const aboutBuild = process.env.AXON_BUILD_ENTRY === "about";
+const isolatedSurfaceBuild = settingsBuild || terminalBuild || aboutBuild;
 
 function dependencyPath(...segments: string[]) {
   const editorPath = path.resolve(editorNodeModules, ...segments);
@@ -309,8 +311,8 @@ export default defineConfig({
   publicDir: path.resolve(__dirname, "public"),
   build: {
     outDir: path.resolve(__dirname, "dist/renderer"),
-    // The editor pass owns the folder; the settings and terminal passes fold
-    // their chunks next to the editor output instead of clearing it.
+    // The editor pass owns the folder; the settings, terminal, and about
+    // passes fold their chunks next to the editor output instead of clearing it.
     emptyOutDir: !isolatedSurfaceBuild,
     rolldownOptions: {
       input: settingsBuild
@@ -322,9 +324,13 @@ export default defineConfig({
           ? {
               terminal: path.resolve(__dirname, "src/renderer/terminal.html"),
             }
-          : {
-              main: path.resolve(__dirname, "src/renderer/index.html"),
-            },
+          : aboutBuild
+            ? {
+                about: path.resolve(__dirname, "src/renderer/about.html"),
+              }
+            : {
+                main: path.resolve(__dirname, "src/renderer/index.html"),
+              },
       output: {
         codeSplitting: {
           groups: [

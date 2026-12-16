@@ -1,0 +1,20 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) 2026 GordenArcher and Axon Editor Group. All rights reserved.
+ *  Licensed under the MIT License. See LICENSE in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.axon-about-window-surface {
+  background: var(--axon-panel-background);
+}
+
+/* Reuse the modal's glass backdrop token so the standalone About window keeps
+ * readable content over macOS vibrancy instead of inheriting the nearly
+ * transparent root surface used by the editor workbench cards. */
+html.axon-native-glass .axon-about-window-surface {
+  background: var(
+    --axon-modal-glass-background,
+    var(--axon-editor-background)
+  ) !important;
+  isolation: isolate;
+  contain: layout style;
+}

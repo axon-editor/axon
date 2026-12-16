@@ -74,13 +74,17 @@ export function buildApplicationMenu(
   sendMenuCommand: (command: AxonCommand) => void,
   isMac: boolean,
   createNewWindow: () => void,
+  openAboutWindow: () => void,
 ) {
   const axonAppMenu: MenuItemConstructorOptions = {
     label: "Axon",
     submenu: [
       {
         label: "About Axon",
-        click: () => sendMenuCommand(AXON_COMMANDS.ABOUT),
+        // Native app-menu About opens the standalone About window with the same
+        // runtime facts as the in-app modal. The renderer menu and command
+        // palette still route through AXON_COMMANDS.ABOUT for the modal view.
+        click: openAboutWindow,
       },
       { type: "separator" },
       { role: "hide" },
@@ -97,7 +101,7 @@ export function buildApplicationMenu(
       ? [
           {
             label: "About Axon",
-            click: () => sendMenuCommand(AXON_COMMANDS.ABOUT),
+            click: openAboutWindow,
           } satisfies MenuItemConstructorOptions,
         ]
       : [],

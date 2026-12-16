@@ -13,21 +13,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { normalizeSettings, type AxonSettings } from "@axon-editor/shared/core/settings";
-import { getEnabledExtensionThemes } from "@axon-editor/shared/extensions/extensions";
 import type { ExtensionState } from "@axon-editor/shared/extensions/extensions";
-import {
-  createThemeCssVariables,
-  resolveThemeTokens,
-} from "@axon-editor/renderer/shared/lib/theme/themeTokens";
-import { resolveActiveTheme } from "@axon-editor/renderer/shared/themes/syntax/tokenThemes";
 import Terminal from "@axon-builtin-terminal/Terminal";
 import { resolveTerminalWorkbenchContribution } from "@axon-builtin-terminal/lib/contribution";
 import {
   type TerminalSurfaceDockMode,
   type TerminalWindowHandoff,
 } from "@axon-editor/shared/terminal/terminalWindow";
-import { useNativeGlassSurface } from "@axon-editor/renderer/shared/lib/glass/useNativeGlassSurface";
-import { createGlassThemeCssVariables } from "../../workbench/app/lib/glass/glassTheme";
+import { useSurfaceThemeChrome } from "../../workbench/app/lib/glass/useSurfaceThemeChrome";
 import { useWindowFullScreen } from "../../workbench/app/lib/ui/useWindowFullScreen";
 
 export default function TerminalWindowApp() {
@@ -106,22 +99,9 @@ export default function TerminalWindowApp() {
     };
   }, [workspaceRoot]);
 
-  const extensionThemes = useMemo(
-    () => getEnabledExtensionThemes(extensionState),
-    [extensionState],
-  );
-
-  const activeTheme = useMemo(
-    () =>
-      settings
-        ? resolveActiveTheme(settings.editor.themeId, extensionThemes)
-        : null,
-    [extensionThemes, settings],
-  );
-  const themeTokens = useMemo(
-    () =>
-      settings ? resolveThemeTokens(settings, extensionThemes) : null,
-    [extensionThemes, settings],
+  const { activeTheme, themeTokens } = useSurfaceThemeChrome(
+    settings,
+    extensionState,
   );
   const terminalColors = useMemo(
     () =>
@@ -130,52 +110,6 @@ export default function TerminalWindowApp() {
         : {},
     [activeTheme],
   );
-
-  const appThemeCssVariables = useMemo(() => {
-    if (!settings || !activeTheme || !themeTokens) return null;
-    const themeCssVariables = createThemeCssVariables(
-      themeTokens,
-      activeTheme.appearance,
-    );
-    if (settings.editor.appGlassMode === "off") return themeCssVariables;
-
-    return createGlassThemeCssVariables(
-      themeCssVariables,
-      themeTokens,
-      activeTheme.appearance,
-      settings.editor.appBackgroundOpacity,
-      settings.editor.appBackgroundBlur,
-    );
-  }, [activeTheme, settings, themeTokens]);
-
-  useNativeGlassSurface(
-    settings?.editor.appGlassMode ?? null,
-    themeTokens?.background ?? "",
-    activeTheme?.appearance ?? "dark",
-  );
-
-  useEffect(() => {
-    if (!appThemeCssVariables) return;
-
-    const roots = [document.documentElement, document.body];
-    const variableEntries = Object.entries(appThemeCssVariables).filter(
-      (entry): entry is [string, string] =>
-        entry[0].startsWith("--axon-") && typeof entry[1] === "string",
-    );
-    roots.forEach((root) => {
-      variableEntries.forEach(([name, value]) => {
-        root.style.setProperty(name, value);
-      });
-    });
-
-    return () => {
-      roots.forEach((root) => {
-        variableEntries.forEach(([name]) => {
-          root.style.removeProperty(name);
-        });
-      });
-    };
-  }, [appThemeCssVariables]);
 
   const dockWindow = useCallback((dockMode: TerminalSurfaceDockMode) => {
     // The snapshot is sourced from the mounted Terminal surface so the session

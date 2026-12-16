@@ -11,19 +11,12 @@
 // editor windows through the main process, while save delegates the disk write
 // (and the settings:changed convergence broadcast) to main.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { normalizeSettings, type AxonSettings } from "@axon-editor/shared/core/settings";
-import { getEnabledExtensionThemes } from "@axon-editor/shared/extensions/extensions";
 import type { ExtensionState } from "@axon-editor/shared/extensions/extensions";
-import {
-  createThemeCssVariables,
-  resolveThemeTokens,
-} from "@axon-editor/renderer/shared/lib/theme/themeTokens";
-import { resolveActiveTheme } from "@axon-editor/renderer/shared/themes/syntax/tokenThemes";
 import SettingsTab from "@axon-builtin-settings/settings/SettingsTab";
-import { useNativeGlassSurface } from "@axon-editor/renderer/shared/lib/glass/useNativeGlassSurface";
-import { createGlassThemeCssVariables } from "../../workbench/app/lib/glass/glassTheme";
+import { useSurfaceThemeChrome } from "../../workbench/app/lib/glass/useSurfaceThemeChrome";
 
 export default function SettingsSurfaceRoot() {
   const [folderPath, setFolderPath] = useState<string | null>(null);
@@ -94,70 +87,7 @@ export default function SettingsSurfaceRoot() {
     };
   }, [folderPath, workspaceResolved]);
 
-  const extensionThemes = useMemo(
-    () => getEnabledExtensionThemes(extensionState),
-    [extensionState],
-  );
-
-  const appThemeCssVariables = useMemo(() => {
-    if (!settings) return null;
-    const activeTheme = resolveActiveTheme(settings.editor.themeId, extensionThemes);
-    const themeTokens = resolveThemeTokens(settings, extensionThemes);
-    const themeCssVariables = createThemeCssVariables(
-      themeTokens,
-      activeTheme.appearance,
-    );
-    if (settings.editor.appGlassMode === "off") return themeCssVariables;
-
-    return createGlassThemeCssVariables(
-      themeCssVariables,
-      themeTokens,
-      activeTheme.appearance,
-      settings.editor.appBackgroundOpacity,
-      settings.editor.appBackgroundBlur,
-    );
-  }, [extensionThemes, settings]);
-
-  const glassCssVariables = appThemeCssVariables as
-    | (CSSProperties & {
-        [customProperty: `--${string}`]: string | number | undefined;
-      })
-    | null;
-  const glassOpaqueBackground = (
-    glassCssVariables?.["--axon-background"] ?? ""
-  ) as string;
-  const glassAppearance =
-    (appThemeCssVariables?.colorScheme as "light" | "dark" | undefined) ??
-    "dark";
-
-  useNativeGlassSurface(
-    settings?.editor.appGlassMode ?? null,
-    glassOpaqueBackground,
-    glassAppearance,
-  );
-
-  useEffect(() => {
-    if (!appThemeCssVariables) return;
-
-    const roots = [document.documentElement, document.body];
-    const variableEntries = Object.entries(appThemeCssVariables).filter(
-      (entry): entry is [string, string] =>
-        entry[0].startsWith("--axon-") && typeof entry[1] === "string",
-    );
-    roots.forEach((root) => {
-      variableEntries.forEach(([name, value]) => {
-        root.style.setProperty(name, value);
-      });
-    });
-
-    return () => {
-      roots.forEach((root) => {
-        variableEntries.forEach(([name]) => {
-          root.style.removeProperty(name);
-        });
-      });
-    };
-  }, [appThemeCssVariables]);
+  useSurfaceThemeChrome(settings, extensionState);
 
   // These two identities must stay stable for SettingsTab's effects to behave:
   // the preview and auto-save debounce timers depend on them, and a new arrow

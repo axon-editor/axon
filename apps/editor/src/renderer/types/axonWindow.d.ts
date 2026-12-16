@@ -131,7 +131,7 @@ import type {
   UpdateInfo,
   UpdateInstallState,
 } from "../../shared/core/updates";
-import type { AppInfo } from "../shared/components/modals/AboutModal";
+import type { AppInfo } from "../shared/components/about/AboutContent";
 import type {
   TerminalSurfaceDockMode,
   TerminalWindowHandoff,
@@ -160,11 +160,10 @@ declare global {
     axonCompletionWorkspacePath?: string | null;
     axonEditorSettings?: AxonSettings;
     axon: {
-      // Present only in the dedicated Settings window (editor.openSettingsIn =
-      // "window") and the dedicated Terminal window; undefined in editor
-      // windows. Each surface boots its own slim mount instead of the full
-      // editor app shell.
-      surface?: "settings" | "terminal";
+      // Present only in the dedicated Settings, Terminal, and About windows;
+      // undefined in editor windows. Each surface boots its own slim mount
+      // instead of the full editor app shell.
+      surface?: "settings" | "terminal" | "about";
       platform: string;
       isWindowFullScreen: () => Promise<boolean>;
       setWindowButtonVisibility: (visible: boolean) => Promise<void>;
@@ -588,6 +587,9 @@ declare global {
       downloadUpdate: () => Promise<UpdateActionResult>;
       installUpdate: () => Promise<UpdateActionResult>;
       openUpdatePage: (releaseUrl?: string) => Promise<void>;
+      // Present only in the dedicated About window preload; routes the update
+      // button to an editor window that owns the install modal.
+      openUpdateNotes?: () => Promise<boolean>;
       openExternalLink: (href: string) => Promise<void>;
       getHtmlPreviewTarget: (
         filePath: string,
