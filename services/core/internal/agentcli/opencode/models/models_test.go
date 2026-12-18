@@ -10,9 +10,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/server"
+	"github.com/GordenArcher/axon-core/internal/ai"
 )
 
 func TestMapModelsFiltersAndNamesProviders(t *testing.T) {
@@ -120,5 +122,87 @@ func TestLoadCatalogKeepsModelsWhenProviderNamesFail(t *testing.T) {
 	}
 	if len(catalog) != 1 || catalog[0].ProviderLabel != "opencode" {
 		t.Fatalf("catalog = %#v", catalog)
+	}
+}
+
+func TestWatchCatalogRefreshesOnProviderUpdate(t *testing.T) {
+	httpServer := httptest.NewServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/event":
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = w.Write([]byte("data: {\"type\":\"provider.updated\",\"data\":{}}\n\n"))
+				if flusher, ok := w.(http.Flusher); ok {
+					flusher.Flush()
+				}
+				<-r.Context().Done()
+			case "/api/model":
+				_, _ = w.Write([]byte(`{"data":[{"id":"fresh","modelID":"fresh","providerID":"opencode","type":"chat","name":"Fresh"}]}`))
+			case "/api/provider":
+				_, _ = w.Write([]byte(`{"data":[{"id":"opencode","name":"OpenCode"}]}`))
+			default:
+				http.NotFound(w, r)
+			}
+		},
+	))
+	defer httpServer.Close()
+
+	api := client.New(&server.Handle{BaseURL: httpServer.URL, Password: "test"})
+	ctx, cancel := context.WithCancel(context.Background())
+	updates := make(chan []ai.ModelInfo, 1)
+	done := make(chan struct{})
+	go func() {
+		watchCatalog(ctx, api, func(models []ai.ModelInfo) {
+			select {
+			case updates <- models:
+			default:
+			}
+		})
+		close(done)
+	}()
+
+	select {
+	case catalog := <-updates:
+		if len(catalog) != 1 || catalog[0].ID != "opencode/fresh" {
+			t.Fatalf("refreshed catalog = %#v", catalog)
+		}
+	case <-time.After(2 * time.Second):
+		cancel()
+		t.Fatal("provider event did not refresh the catalog")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("watcher did not stop after cancellation")
+	}
+}
+
+func TestCatalogEventFilterMatchesEditorWatcher(t *testing.T) {
+	for _, eventType := range []string{
+		"provider.updated",
+		"credential.updated",
+		"credential.switched",
+		"model.updated",
+		"integration.updated",
+		"models-dev.refreshed",
+		"agent.updated",
+		"config.updated",
+		"installation.updated",
+		"installation.update-available",
+	} {
+		if !isCatalogEvent(eventType) {
+			t.Fatalf("%q should refresh the catalog", eventType)
+		}
+	}
+	for _, eventType := range []string{
+		"session.text.delta",
+		"filesystem.changed",
+		"pty.updated",
+		"websearch.updated",
+	} {
+		if isCatalogEvent(eventType) {
+			t.Fatalf("%q should not refresh the catalog", eventType)
+		}
 	}
 }

@@ -20,6 +20,7 @@ import (
 	openmodels "github.com/GordenArcher/axon-core/internal/agentcli/opencode/models"
 	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/server"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/app"
+	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
 	"github.com/GordenArcher/axon-core/internal/ai"
 	store "github.com/GordenArcher/axon-core/internal/sessions"
 	tea "github.com/charmbracelet/bubbletea"
@@ -74,6 +75,22 @@ func Run(workspace string, resume bool) int {
 		// Ctrl+Y temporarily disables mouse capture for native selection/copy.
 		tea.WithMouseCellMotion(),
 	)
+	// The local Axon catalog stays as loaded; only OpenCode entries are
+	// replaced when its provider or credential state changes at runtime.
+	localModels := make([]ai.ModelInfo, 0, len(modelList))
+	for _, model := range modelList {
+		if model.Backend != "opencode" {
+			localModels = append(localModels, model)
+		}
+	}
+	watchCtx, cancelWatch := context.WithCancel(context.Background())
+	defer cancelWatch()
+	go openmodels.Watch(watchCtx, workspace, func(refreshed []ai.ModelInfo) {
+		merged := make([]ai.ModelInfo, 0, len(localModels)+len(refreshed))
+		merged = append(merged, localModels...)
+		merged = append(merged, refreshed...)
+		program.Send(appcatalog.ModelsRefreshedMsg{Models: merged})
+	})
 	if _, err := program.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

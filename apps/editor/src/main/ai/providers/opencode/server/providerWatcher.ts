@@ -5,6 +5,7 @@
 
 import { createOpenCodeClient } from "../client/api";
 import { readOpenCodeEvents } from "../client/sse";
+import { isOpenCodeCatalogEvent } from "./catalogEvents";
 import { type OpenCodeServerHandle } from "./lifecycle";
 
 const watchers = new Map<string, AbortController>();
@@ -32,12 +33,7 @@ export function watchOpenCodeProviders(server: OpenCodeServerHandle) {
       const response = await client.events(controller.signal);
       for await (const event of readOpenCodeEvents(response)) {
         if (controller.signal.aborted) break;
-        if (
-          event.type === "provider.updated" ||
-          event.type === "credential.updated" ||
-          event.type === "model.updated" ||
-          event.type === "integration.updated"
-        ) {
+        if (isOpenCodeCatalogEvent(event.type)) {
           listener?.();
         }
       }

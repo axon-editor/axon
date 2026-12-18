@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/configstore"
+	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
 	apptranscript "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/transcript"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client/agent"
@@ -146,6 +147,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if msg.Button == tea.MouseButtonWheelDown {
 			m.viewport.ScrollDown(m.viewport.MouseWheelDelta)
+		}
+		return m, nil
+
+	case appcatalog.ModelsRefreshedMsg:
+		if len(msg.Models) == 0 {
+			return m, nil
+		}
+		m.models = msg.Models
+		// An open picker holds its own copy of the rows. Rebuilding it keeps
+		// the overlay from showing a model that just disappeared.
+		if m.pickerOpen {
+			m.picker = modelpicker.New(msg.Models, m.modelID)
 		}
 		return m, nil
 

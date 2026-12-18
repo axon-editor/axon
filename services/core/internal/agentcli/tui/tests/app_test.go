@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/app"
+	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 	"github.com/GordenArcher/axon-core/internal/ai"
 	store "github.com/GordenArcher/axon-core/internal/sessions"
@@ -173,6 +174,37 @@ func TestSlashModelReportsEmptyFilter(t *testing.T) {
 
 	if !strings.Contains(ansi.Strip(model.View()), `No models match "zzz".`) {
 		t.Fatalf("empty model filter did not explain itself:\n%s", model.View())
+	}
+}
+
+func TestModelsRefreshedMessageUpdatesCatalog(t *testing.T) {
+	catalog := []ai.ModelInfo{
+		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
+	}
+	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	model = updated.(app.Model)
+
+	updated, _ = model.Update(appcatalog.ModelsRefreshedMsg{
+		Models: []ai.ModelInfo{
+			{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
+			{
+				ID:            "opencode/fresh",
+				Label:         "Fresh",
+				ProviderLabel: "OpenCode",
+				Backend:       "opencode",
+				ProviderID:    "opencode",
+				ModelID:       "fresh",
+				Available:     true,
+			},
+		},
+	})
+	model = updated.(app.Model)
+
+	model = typeText(model, "/model opencode/fresh")
+	model, _ = press(model, tea.KeyEnter)
+	if !strings.Contains(ansi.Strip(model.View()), "Model: Fresh") {
+		t.Fatalf("refreshed model was not selectable:\n%s", model.View())
 	}
 }
 
