@@ -11,6 +11,7 @@ import (
 
 	opencodeclient "github.com/GordenArcher/axon-core/internal/agentcli/opencode/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/run/permission"
+	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/run/subagent"
 	tuiclient "github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 )
 
@@ -35,6 +36,7 @@ type handler struct {
 	questions  <-chan tuiclient.QuestionAnswer
 	toolNames  map[string]string
 	toolInputs map[string]map[string]any
+	subagents  *subagent.Registry
 	usage      tuiclient.UsageInfo
 	// usageUpdated marks that the provider sent session totals. Until it does,
 	// per-step usage is summed because older servers only emit step.ended.
@@ -63,18 +65,46 @@ func newHandler(
 		questions:  questions,
 		toolNames:  make(map[string]string),
 		toolInputs: make(map[string]map[string]any),
+		subagents:  subagent.New(),
 	}
 }
 
-// handle filters the shared provider event bus to this session. Subagent events
-// are deliberately dropped so their tool calls do not look like the main
-// agent's work in the transcript.
+// handle filters the shared provider event bus to this session. Subagent text
+// and tool calls are deliberately dropped so they do not look like the main
+// agent's work in the transcript. Approvals and questions are still routed:
+// a child blocked on one would otherwise hang the whole turn.
 func (h *handler) handle(event opencodeclient.Event) error {
 	data := event.Data
 	if data == nil {
 		data = map[string]any{}
 	}
+	// session.created is the only event carrying the parent link, so register
+	// it before the root-session filter drops the child's later events.
+	if event.Type == "session.created" {
+		h.subagents.Register(
+			stringValue(data, "sessionID"),
+			stringValue(data, "parentID"),
+		)
+		return nil
+	}
 	if sessionID := stringValue(data, "sessionID"); sessionID != "" && sessionID != h.sessionID {
+		if !h.subagents.IsDescendant(sessionID, h.sessionID) {
+			return nil
+		}
+		switch event.Type {
+		case "session.tool.input.started":
+			// Child tool names still label the approval prompt even though the
+			// child's running card stays out of the parent transcript.
+			if id := stringValue(data, "id"); id != "" {
+				if name := stringValue(data, "name"); name != "" {
+					h.toolNames[id] = name
+				}
+			}
+		case "permission.asked":
+			return h.permissionAsked(data)
+		case "question.asked", "question.v2.asked":
+			return h.questionAsked(data)
+		}
 		return nil
 	}
 
@@ -126,6 +156,17 @@ func (h *handler) handle(event opencodeclient.Event) error {
 			Kind: tuiclient.Status,
 			Text: "Context compaction failed: " + errorText(data),
 		})
+	case "session.step.failed":
+		// A failed step can still be retried by the provider, so this reports
+		// the reason without ending the stream. Its cost and tokens still
+		// belong in the footer for servers that only send step usage.
+		if err := h.emit(tuiclient.Event{
+			Kind: tuiclient.Status,
+			Text: "Step failed: " + errorText(data),
+		}); err != nil {
+			return err
+		}
+		return h.recordUsage(data, false)
 	case "session.usage.updated":
 		return h.recordUsage(data, true)
 	case "session.step.ended":
@@ -214,11 +255,23 @@ func (h *handler) emit(event tuiclient.Event) error {
 	return h.send(event)
 }
 
+// statusKind reads both the v2 status object and the legacy bare string so a
+// provider status shape change does not silently freeze the activity line.
+func statusKind(value any) string {
+	switch typed := value.(type) {
+	case string:
+		return strings.TrimSpace(typed)
+	case map[string]any:
+		return stringValue(typed, "type")
+	}
+	return ""
+}
+
 // statusValue keeps the TUI's activity line aligned with the provider state.
 // The provider also sends step events, so unknown statuses stay silent instead
 // of replacing a more specific message with a generic one.
 func (h *handler) statusValue(data map[string]any) error {
-	switch stringValue(data, "status") {
+	switch statusKind(data["status"]) {
 	case "busy":
 		return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: "Working..."})
 	case "retry":
@@ -418,7 +471,14 @@ func (h *handler) permissionAsked(data map[string]any) error {
 	if answered {
 		reply = permission.DecisionName(decision)
 	}
-	permission.Reply(h.api, h.sessionID, request.ID, reply)
+	// A subagent approval belongs to the child session path, not the root.
+	// Falling back to the root keeps older payloads without a session field
+	// working the same way they did before.
+	replySessionID := request.SessionID
+	if replySessionID == "" {
+		replySessionID = h.sessionID
+	}
+	permission.Reply(h.api, replySessionID, request.ID, reply)
 	return nil
 }
 
@@ -429,10 +489,9 @@ func stringValue(data map[string]any, key string) string {
 	return strings.TrimSpace(value)
 }
 
-// errorText prefers the provider's error field and falls back to its message.
-// The generic fallback only appears when the event carried neither, which is
-// rare but better than an empty error card.
-func errorText(data map[string]any) string {
+// providerError reads the two error shapes OpenCode sends. V2 wraps failures in
+// a structured object while older servers send a string or a top-level message.
+func providerError(data map[string]any) string {
 	if message := stringValue(data, "error"); message != "" {
 		return message
 	}
@@ -441,7 +500,14 @@ func errorText(data map[string]any) string {
 			return message
 		}
 	}
-	if message := stringValue(data, "message"); message != "" {
+	return stringValue(data, "message")
+}
+
+// errorText uses the provider's error field first. The generic fallback only
+// appears when the event carried neither, which is rare but better than an
+// empty error card.
+func errorText(data map[string]any) string {
+	if message := providerError(data); message != "" {
 		return message
 	}
 	return "OpenCode could not complete the request."
@@ -473,8 +539,5 @@ func toolResultText(data map[string]any) string {
 	if len(parts) > 0 {
 		return strings.Join(parts, "\n")
 	}
-	if message := stringValue(data, "error"); message != "" {
-		return message
-	}
-	return stringValue(data, "message")
+	return providerError(data)
 }

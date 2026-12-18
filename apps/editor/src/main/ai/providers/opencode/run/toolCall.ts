@@ -5,6 +5,7 @@
 
 import { type AiToolCall } from "../../../../../shared/ai/ai";
 import { type OpenCodePermissionRequest } from "../client/types";
+import { openCodeErrorMessage } from "./errors/errorMessage";
 
 const TOOL_TITLES: Record<string, string> = {
   shell: "Run command",
@@ -67,16 +68,14 @@ export function permissionArguments(
 export function toolResultText(data: Record<string, unknown>) {
   const content = data.content;
   if (Array.isArray(content)) {
-    return content
+    const parts = content
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const text = (item as { text?: unknown }).text;
         return typeof text === "string" ? text : "";
       })
-      .filter(Boolean)
-      .join("\n");
+      .filter(Boolean);
+    if (parts.length > 0) return parts.join("\n");
   }
-  if (typeof data.error === "string") return data.error;
-  if (typeof data.message === "string") return data.message;
-  return "";
+  return openCodeErrorMessage(data, "");
 }

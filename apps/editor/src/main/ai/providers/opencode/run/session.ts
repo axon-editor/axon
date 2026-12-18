@@ -25,6 +25,8 @@ import { handleOpenCodeEvent } from "./events";
 import { refreshOpenCodeContext } from "./usage/context/refreshContext";
 import { createOpenCodeUsageState } from "./usage/state/createUsageState";
 import { type OpenCodeUsageState } from "./usage/state/types";
+import { createSubagentTracker } from "./subagent/createSubagentTracker";
+import { type SubagentSessionTracker } from "./subagent/types";
 
 const RECONNECT_ATTEMPTS = 3;
 const RECONNECT_DELAY_MS = 500;
@@ -45,7 +47,10 @@ interface OpenCodeRun {
 }
 
 const runs = new Map<string, OpenCodeRun>();
-const pendingPermissions = new Map<string, { run: OpenCodeRun; requestID: string }>();
+const pendingPermissions = new Map<
+  string,
+  { run: OpenCodeRun; requestID: string; sessionID: string }
+>();
 const pendingQuestions = new Map<string, { run: OpenCodeRun; requestID: string }>();
 const conversationSessions = new Map<string, string>();
 
@@ -182,7 +187,11 @@ function finishRun(run: OpenCodeRun, sendDone: boolean) {
   }
 }
 
-async function consumeEvents(run: OpenCodeRun, onReady: () => void) {
+async function consumeEvents(
+  run: OpenCodeRun,
+  onReady: () => void,
+  subagentSessions: SubagentSessionTracker,
+) {
   let ready = onReady;
   let attempts = 0;
 
@@ -207,6 +216,7 @@ async function consumeEvents(run: OpenCodeRun, onReady: () => void) {
           send: run.send,
           toolInputs: run.toolInputs,
           toolNames: run.toolNames,
+          subagentSessions,
           usage: run.usage,
           refreshContext: () => {
             refreshOpenCodeContext({
@@ -226,6 +236,10 @@ async function consumeEvents(run: OpenCodeRun, onReady: () => void) {
             pendingPermissions.set(toolID, {
               run,
               requestID: permission.id,
+              // A subagent approval must be replied to on the child session
+              // path. Falling back to the root keeps older payloads working
+              // where the session field was absent.
+              sessionID: permission.sessionID || run.sessionID,
             });
             run.permissionsByTool.set(toolID, permission.id);
           },
@@ -307,12 +321,13 @@ export async function startOpenCodeRun(input: {
     const { sessionID, isNew } = await resolveSession(run, request, model);
     if (run.done) return;
     run.sessionID = sessionID;
+    const subagentSessions = createSubagentTracker(sessionID);
 
     let markReady: () => void = () => {};
     const ready = new Promise<void>((resolve) => {
       markReady = resolve;
     });
-    void consumeEvents(run, markReady);
+    void consumeEvents(run, markReady, subagentSessions);
     // Do not let a slow event stream hold the prompt forever. The event bus is
     // local, so one second is generous; if it is not ready by then, the prompt
     // still needs to reach OpenCode and the reconnect loop can catch up.
@@ -381,7 +396,7 @@ export function resolveOpenCodePermission(result: AiUiToolResult): boolean {
   if (client) {
     void client
       .replyPermission(
-        permission.run.sessionID,
+        permission.sessionID,
         permission.requestID,
         decision,
         result.message,

@@ -5,10 +5,13 @@ package run
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	opencodeclient "github.com/GordenArcher/axon-core/internal/agentcli/opencode/client"
+	opencodeServer "github.com/GordenArcher/axon-core/internal/agentcli/opencode/server"
 	tuiclient "github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 )
 
@@ -290,5 +293,215 @@ func TestQuestionFromDataSupportsRequestIDAndCustomAnswers(t *testing.T) {
 	}
 	if request.Questions[0].Options[0].Label != "Go" {
 		t.Fatalf("question option = %#v", request.Questions[0].Options)
+	}
+}
+
+func TestHandlerReadsStatusObjectAndLegacyString(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	for _, status := range []any{
+		map[string]any{"type": "busy"},
+		"busy",
+	} {
+		if err := handler.handle(opencodeclient.Event{
+			Type: "session.status",
+			Data: map[string]any{"sessionID": "session-1", "status": status},
+		}); err != nil {
+			t.Fatalf("handle returned %v", err)
+		}
+	}
+	if len(*collected) != 2 || (*collected)[0].Text != "Working..." || (*collected)[1].Text != "Working..." {
+		t.Fatalf("busy statuses = %#v", *collected)
+	}
+
+	if err := handler.handle(opencodeclient.Event{
+		Type: "session.status",
+		Data: map[string]any{
+			"sessionID": "session-1",
+			"status":    map[string]any{"type": "retry", "attempt": 1},
+		},
+	}); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if (*collected)[len(*collected)-1].Text != "Retrying..." {
+		t.Fatalf("retry status = %#v", (*collected)[len(*collected)-1])
+	}
+}
+
+func TestHandlerReportsStructuredExecutionError(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	err := handler.handle(opencodeclient.Event{
+		Type: "session.execution.failed",
+		Data: map[string]any{
+			"sessionID": "session-1",
+			"error":     map[string]any{"type": "provider", "message": "provider unavailable"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if len(*collected) != 1 || (*collected)[0].Kind != tuiclient.Error {
+		t.Fatalf("error event = %#v", *collected)
+	}
+	if (*collected)[0].Text != "provider unavailable" {
+		t.Fatalf("error text = %q", (*collected)[0].Text)
+	}
+	if !handler.done {
+		t.Fatal("handler did not finish on execution failure")
+	}
+}
+
+func TestHandlerKeepsRetryableStepFailureAlive(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	err := handler.handle(opencodeclient.Event{
+		Type: "session.step.failed",
+		Data: map[string]any{
+			"sessionID": "session-1",
+			"error":     map[string]any{"type": "unknown", "message": "overloaded"},
+			"cost":      0.01,
+			"tokens":    map[string]any{"input": 100, "output": 20},
+		},
+	})
+	if err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if len(*collected) != 2 || (*collected)[0].Kind != tuiclient.Status {
+		t.Fatalf("step failure events = %#v", *collected)
+	}
+	if (*collected)[0].Text != "Step failed: overloaded" {
+		t.Fatalf("step failure text = %q", (*collected)[0].Text)
+	}
+	if (*collected)[1].Kind != tuiclient.Usage || (*collected)[1].Usage == nil {
+		t.Fatalf("step failure usage = %#v", (*collected)[1])
+	}
+	if handler.usage.InputTokens != 100 || handler.usage.OutputTokens != 20 || handler.usage.CostUSD != 0.01 {
+		t.Fatalf("step failure counters = %#v", handler.usage)
+	}
+	if handler.done {
+		t.Fatal("retryable step failure ended the run")
+	}
+}
+
+func TestHandlerReadsStructuredToolFailure(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	for _, event := range []opencodeclient.Event{
+		{Type: "session.tool.input.started", Data: map[string]any{"sessionID": "session-1", "id": "tool-1", "name": "bash"}},
+		{Type: "session.tool.called", Data: map[string]any{"sessionID": "session-1", "id": "tool-1", "input": map[string]any{"command": "pwd"}}},
+		{Type: "session.tool.failed", Data: map[string]any{
+			"sessionID": "session-1",
+			"id":        "tool-1",
+			"error":     map[string]any{"type": "permission", "message": "permission denied"},
+		}},
+	} {
+		if err := handler.handle(event); err != nil {
+			t.Fatalf("handle returned %v", err)
+		}
+	}
+
+	result := (*collected)[len(*collected)-1]
+	if result.Kind != tuiclient.ToolResult || result.OK || result.Result != "permission denied" {
+		t.Fatalf("tool failure = %#v", result)
+	}
+}
+
+func TestHandlerRoutesSubagentPermissionToChildSession(t *testing.T) {
+	paths := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths <- r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	api := opencodeclient.New(&opencodeServer.Handle{BaseURL: server.URL, Password: "secret"})
+	decisions := make(chan tuiclient.Decision, 1)
+	decisions <- tuiclient.Decision{ID: "child-tool", Approved: true}
+	collected := make([]tuiclient.Event, 0, 4)
+	handler := newHandler(
+		context.Background(),
+		api,
+		"session-1",
+		func(event tuiclient.Event) error {
+			collected = append(collected, event)
+			return nil
+		},
+		decisions,
+		nil,
+	)
+
+	for _, event := range []opencodeclient.Event{
+		{Type: "session.created", Data: map[string]any{"sessionID": "child-1", "parentID": "session-1"}},
+		{Type: "session.tool.input.started", Data: map[string]any{"sessionID": "child-1", "id": "child-tool", "name": "bash"}},
+		{Type: "permission.asked", Data: map[string]any{
+			"id":        "perm-1",
+			"sessionID": "child-1",
+			"action":    "shell",
+			"resources": []any{"ls -la"},
+			"source":    map[string]any{"type": "tool", "id": "child-tool", "messageID": "msg-1"},
+		}},
+	} {
+		if err := handler.handle(event); err != nil {
+			t.Fatalf("handle returned %v", err)
+		}
+	}
+
+	if len(collected) != 1 || collected[0].Kind != tuiclient.ApprovalRequest {
+		t.Fatalf("approval event = %#v", collected)
+	}
+	if collected[0].ToolCallID != "child-tool" || collected[0].ToolName != "bash" {
+		t.Fatalf("approval tool = %#v", collected[0])
+	}
+	if path := <-paths; path != "/api/session/child-1/permission/perm-1/reply" {
+		t.Fatalf("permission reply path = %q", path)
+	}
+}
+
+func TestHandlerRoutesSubagentQuestion(t *testing.T) {
+	paths := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths <- r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	api := opencodeclient.New(&opencodeServer.Handle{BaseURL: server.URL, Password: "secret"})
+	questions := make(chan tuiclient.QuestionAnswer, 1)
+	questions <- tuiclient.QuestionAnswer{ID: "question-1", Answers: [][]string{{"Go"}}}
+	collected := make([]tuiclient.Event, 0, 4)
+	handler := newHandler(
+		context.Background(),
+		api,
+		"session-1",
+		func(event tuiclient.Event) error {
+			collected = append(collected, event)
+			return nil
+		},
+		nil,
+		questions,
+	)
+
+	for _, event := range []opencodeclient.Event{
+		{Type: "session.created", Data: map[string]any{"sessionID": "child-1", "parentID": "session-1"}},
+		{Type: "question.asked", Data: map[string]any{
+			"requestID": "question-1",
+			"sessionID": "child-1",
+			"questions": []any{map[string]any{"question": "Which runtime?"}},
+		}},
+	} {
+		if err := handler.handle(event); err != nil {
+			t.Fatalf("handle returned %v", err)
+		}
+	}
+
+	if len(collected) != 1 || collected[0].Kind != tuiclient.QuestionAsked || collected[0].Question == nil {
+		t.Fatalf("question event = %#v", collected)
+	}
+	if collected[0].Question.ID != "question-1" || collected[0].Question.SessionID != "child-1" {
+		t.Fatalf("question identity = %#v", collected[0].Question)
+	}
+	if path := <-paths; path != "/api/question/question-1/reply" {
+		t.Fatalf("question reply path = %q", path)
 	}
 }

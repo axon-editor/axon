@@ -14,6 +14,8 @@ import {
   permissionArguments,
   toolResultText,
 } from "./toolCall";
+import { openCodeErrorMessage } from "./errors/errorMessage";
+import { type SubagentSessionTracker } from "./subagent/types";
 import { applyOpenCodeUsageEvent } from "./usage/state/applyUsageEvent";
 import { type OpenCodeUsageState } from "./usage/state/types";
 
@@ -23,6 +25,7 @@ export interface OpenCodeEventContext {
   send: (event: AiChatStreamEvent) => void;
   toolInputs: Map<string, Record<string, unknown>>;
   toolNames: Map<string, string>;
+  subagentSessions: SubagentSessionTracker;
   usage: OpenCodeUsageState;
   refreshContext: () => void;
   onDone: () => void;
@@ -33,10 +36,78 @@ export interface OpenCodeEventContext {
   onQuestion: (question: OpenCodeQuestionRequest) => void;
 }
 
+// V2 sends session.status as an object with a type field, while older servers
+// sent the same value as a bare string. Reading both keeps the activity line
+// from silently ignoring busy and retry transitions.
+const statusKind = (status: unknown): string | undefined => {
+  if (typeof status === "string") return status;
+  if (status && typeof status === "object" && "type" in status) {
+    const type = (status as { type?: unknown }).type;
+    if (typeof type === "string") return type;
+  }
+  return undefined;
+};
+
+const emitPermission = (
+  data: Record<string, unknown>,
+  context: OpenCodeEventContext,
+) => {
+  const permission = data as unknown as OpenCodePermissionRequest;
+  if (
+    typeof permission.id !== "string" ||
+    typeof permission.action !== "string" ||
+    !Array.isArray(permission.resources)
+  ) {
+    return;
+  }
+
+  const toolID = permission.source?.id ?? permission.id;
+  const name = context.toolNames.get(toolID) ?? permission.action;
+  context.onPermission(permission, toolID);
+  context.send({
+    requestId: context.requestId,
+    type: "tool-proposed",
+    tool: createToolCall(
+      toolID,
+      name,
+      permissionArguments(permission),
+      true,
+    ),
+  });
+};
+
+const emitQuestion = (
+  data: Record<string, unknown>,
+  context: OpenCodeEventContext,
+) => {
+  const question = data as unknown as OpenCodeQuestionRequest;
+  const requestID =
+    typeof question.requestID === "string"
+      ? question.requestID
+      : typeof question.id === "string"
+        ? question.id
+        : null;
+  if (!requestID || !question.sessionID || !Array.isArray(question.questions)) {
+    return;
+  }
+  context.onQuestion({ ...question, requestID });
+  context.send({
+    requestId: context.requestId,
+    type: "question-asked",
+    question: {
+      requestId: requestID,
+      sessionId: question.sessionID,
+      questions: question.questions,
+    },
+  });
+};
+
 // OpenCode streams the whole server's event bus. Filtering here by the root
-// session keeps a subagent's tool calls from appearing as if the main agent
-// ran them. Text and reasoning use deltas only; the matching part.updated and
-// *.ended events would duplicate the transcript.
+// session keeps a subagent's text and tool calls from appearing as if the main
+// agent ran them. Approvals and questions are the exception: a child run waits
+// on them just like the root, so dropping those would hang the turn. Text and
+// reasoning use deltas only; the matching part.updated and *.ended events
+// would duplicate the transcript.
 export function handleOpenCodeEvent(
   event: OpenCodeEvent,
   context: OpenCodeEventContext,
@@ -44,7 +115,37 @@ export function handleOpenCodeEvent(
   const data = event.data ?? {};
   const eventSessionID =
     typeof data.sessionID === "string" ? data.sessionID : undefined;
-  if (eventSessionID && eventSessionID !== context.sessionID) return;
+
+  // Session creation is the only place OpenCode reports the parent link that
+  // identifies a subagent. Register it before the root-session filter drops
+  // the child's own events.
+  if (event.type === "session.created") {
+    if (eventSessionID && typeof data.parentID === "string") {
+      context.subagentSessions.register(eventSessionID, data.parentID);
+    }
+    return;
+  }
+
+  if (eventSessionID && eventSessionID !== context.sessionID) {
+    if (!context.subagentSessions.isDescendant(eventSessionID)) return;
+    // Child tool names are still needed to label the approval prompt. Nothing
+    // else from the child is forwarded, so the transcript keeps one task card
+    // instead of interleaving the subagent's own rows.
+    if (event.type === "session.tool.input.started") {
+      if (typeof data.id === "string" && typeof data.name === "string") {
+        context.toolNames.set(data.id, data.name);
+      }
+      return;
+    }
+    if (event.type === "permission.asked") {
+      emitPermission(data, context);
+      return;
+    }
+    if (event.type === "question.asked" || event.type === "question.v2.asked") {
+      emitQuestion(data, context);
+    }
+    return;
+  }
 
   if (event.type === "session.reasoning.delta") {
     const thought = data.delta;
@@ -92,52 +193,12 @@ export function handleOpenCodeEvent(
   }
 
   if (event.type === "permission.asked") {
-    const permission = data as unknown as OpenCodePermissionRequest;
-    if (
-      typeof permission.id !== "string" ||
-      typeof permission.action !== "string" ||
-      !Array.isArray(permission.resources)
-    ) {
-      return;
-    }
-
-    const toolID = permission.source?.id ?? permission.id;
-    const name = context.toolNames.get(toolID) ?? permission.action;
-    context.onPermission(permission, toolID);
-    context.send({
-      requestId: context.requestId,
-      type: "tool-proposed",
-      tool: createToolCall(
-        toolID,
-        name,
-        permissionArguments(permission),
-        true,
-      ),
-    });
+    emitPermission(data, context);
     return;
   }
 
   if (event.type === "question.asked" || event.type === "question.v2.asked") {
-    const question = data as unknown as OpenCodeQuestionRequest;
-    const requestID =
-      typeof question.requestID === "string"
-        ? question.requestID
-        : typeof question.id === "string"
-          ? question.id
-          : null;
-    if (!requestID || !question.sessionID || !Array.isArray(question.questions)) {
-      return;
-    }
-    context.onQuestion({ ...question, requestID });
-    context.send({
-      requestId: context.requestId,
-      type: "question-asked",
-      question: {
-        requestId: requestID,
-        sessionId: question.sessionID,
-        questions: question.questions,
-      },
-    });
+    emitQuestion(data, context);
     return;
   }
 
@@ -167,7 +228,7 @@ export function handleOpenCodeEvent(
   }
 
   if (event.type === "session.status") {
-    const status = data.status;
+    const status = statusKind(data.status);
     if (status === "busy") {
       context.send({
         requestId: context.requestId,
@@ -232,25 +293,36 @@ export function handleOpenCodeEvent(
   }
 
   if (event.type === "session.compaction.failed") {
-    // Older servers send a string error while v2 wraps it in a structured
-    // object. Reading both avoids showing a generic failure with no clue why.
-    const error = data.error;
-    const message =
-      typeof error === "string"
-        ? error
-        : error &&
-            typeof error === "object" &&
-            "message" in error &&
-            typeof error.message === "string"
-          ? error.message
-          : typeof data.message === "string"
-            ? data.message
-            : "OpenCode compaction failed.";
     context.send({
       requestId: context.requestId,
       type: "status",
-      status: `Context compaction failed: ${message}`,
+      status: `Context compaction failed: ${openCodeErrorMessage(
+        data,
+        "OpenCode compaction failed.",
+      )}`,
     });
+    return;
+  }
+
+  // A failed step is not always terminal because the provider may schedule a
+  // retry next. Recording its usage and showing the reason keeps a retry turn
+  // visible without ending the stream before recovery has a chance to run.
+  if (event.type === "session.step.failed") {
+    applyOpenCodeUsageEvent(context.usage, data, false);
+    context.send({
+      requestId: context.requestId,
+      type: "status",
+      status: `Step failed: ${openCodeErrorMessage(
+        data,
+        "OpenCode step failed.",
+      )}`,
+    });
+    context.send({
+      requestId: context.requestId,
+      type: "usage",
+      usage: { ...context.usage.usage },
+    });
+    context.refreshContext();
     return;
   }
 
@@ -291,16 +363,10 @@ export function handleOpenCodeEvent(
     event.type === "session.execution.failed" ||
     event.type === "session.error"
   ) {
-    const message =
-      typeof data.error === "string"
-        ? data.error
-        : typeof data.message === "string"
-          ? data.message
-          : "OpenCode run failed.";
     context.send({
       requestId: context.requestId,
       type: "error",
-      error: message,
+      error: openCodeErrorMessage(data, "OpenCode run failed."),
     });
     context.onDone();
   }
