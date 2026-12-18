@@ -5,6 +5,8 @@
 
 import { type OpenCodeServerHandle } from "../server/lifecycle";
 import {
+  type OpenCodeBackgroundJob,
+  type OpenCodeBackgroundJobResponse,
   type OpenCodeContextUsage,
   type OpenCodeContextUsageResponse,
   type OpenCodeModelResponse,
@@ -22,6 +24,10 @@ interface CreateSessionInput {
 }
 
 export interface OpenCodeClient {
+  backgroundJobs: (
+    sessionID: string,
+    signal?: AbortSignal,
+  ) => Promise<OpenCodeBackgroundJob[]>;
   contextUsage: (
     sessionID: string,
     signal?: AbortSignal,
@@ -74,6 +80,18 @@ export function createOpenCodeClient(
   };
 
   return {
+    backgroundJobs: async (sessionID, signal) => {
+      const query = new URLSearchParams({
+        sessionID,
+        descendants: "true",
+      });
+      const response = await request<OpenCodeBackgroundJobResponse>(
+        `/api/experimental/job?${query.toString()}`,
+        { signal },
+      );
+      return response.data;
+    },
+
     contextUsage: async (sessionID, signal) => {
       const response = await request<OpenCodeContextUsageResponse>(
         `/api/experimental/session/${encodeURIComponent(sessionID)}/context/usage`,

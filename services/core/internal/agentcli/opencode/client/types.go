@@ -89,6 +89,18 @@ type Event struct {
 	Data map[string]any `json:"data"`
 }
 
+// BackgroundJob is the subset of Job.Info needed to know whether a turn can
+// finish or must stay subscribed for a background wake-up.
+type BackgroundJob struct {
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Status string `json:"status"`
+}
+
+type BackgroundJobResponse struct {
+	Data []BackgroundJob `json:"data"`
+}
+
 // ContextUsageResponse wraps the experimental context-usage endpoint. Only the
 // fields the CLI shows are mirrored here; the provider sends per-bucket detail
 // that would be stale by the time the footer paints it.

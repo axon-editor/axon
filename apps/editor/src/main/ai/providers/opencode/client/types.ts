@@ -122,6 +122,16 @@ export interface OpenCodeContextUsage {
   };
 }
 
+export interface OpenCodeBackgroundJob {
+  id: string;
+  kind?: string;
+  status?: string;
+}
+
+export interface OpenCodeBackgroundJobResponse {
+  data: OpenCodeBackgroundJob[];
+}
+
 export interface OpenCodeEvent {
   id?: string;
   created?: number;

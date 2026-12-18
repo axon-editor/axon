@@ -18,6 +18,8 @@ const eventContext = () => ({
   usage: createOpenCodeUsageState(),
   refreshContext: vi.fn(),
   onDone: vi.fn(),
+  onExecutionStarted: vi.fn(),
+  onExecutionSucceeded: vi.fn(),
   onPermission: vi.fn(),
   onQuestion: vi.fn(),
 });
@@ -52,6 +54,8 @@ describe("handleOpenCodeEvent questions", () => {
         usage: createOpenCodeUsageState(),
         refreshContext: vi.fn(),
         onDone: vi.fn(),
+        onExecutionStarted: vi.fn(),
+        onExecutionSucceeded: vi.fn(),
         onPermission: vi.fn(),
         onQuestion,
       },
@@ -83,6 +87,8 @@ describe("handleOpenCodeEvent compaction", () => {
     usage: createOpenCodeUsageState(),
     refreshContext: vi.fn(),
     onDone: vi.fn(),
+    onExecutionStarted: vi.fn(),
+    onExecutionSucceeded: vi.fn(),
     onPermission: vi.fn(),
     onQuestion: vi.fn(),
   });
@@ -141,6 +147,8 @@ describe("handleOpenCodeEvent usage", () => {
     usage: createOpenCodeUsageState(),
     refreshContext: vi.fn(),
     onDone: vi.fn(),
+    onExecutionStarted: vi.fn(),
+    onExecutionSucceeded: vi.fn(),
     onPermission: vi.fn(),
     onQuestion: vi.fn(),
   });
@@ -485,5 +493,70 @@ describe("handleOpenCodeEvent subagent requests", () => {
     expect(current.onPermission).not.toHaveBeenCalled();
     expect(current.onQuestion).not.toHaveBeenCalled();
     expect(current.onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleOpenCodeEvent background wakeups", () => {
+  it("routes execution boundaries through lifecycle callbacks", () => {
+    const current = eventContext();
+
+    handleOpenCodeEvent(
+      {
+        type: "session.execution.started",
+        data: { sessionID: "session_1" },
+      },
+      current,
+    );
+    handleOpenCodeEvent(
+      {
+        type: "session.execution.succeeded",
+        data: { sessionID: "session_1" },
+      },
+      current,
+    );
+
+    expect(current.onExecutionStarted).toHaveBeenCalledTimes(1);
+    expect(current.onExecutionSucceeded).toHaveBeenCalledTimes(1);
+    expect(current.onDone).not.toHaveBeenCalled();
+    expect(current.send).toHaveBeenCalledWith({
+      requestId: "request_1",
+      type: "status",
+      status: "Thinking...",
+    });
+  });
+
+  it("announces a background subagent result without copying provider XML", () => {
+    const current = eventContext();
+
+    handleOpenCodeEvent(
+      {
+        type: "session.synthetic",
+        data: {
+          sessionID: "session_1",
+          text: '<background-result kind="subagent" sessionID="child_1">\ndone\n</background-result>',
+        },
+      },
+      current,
+    );
+
+    expect(current.send).toHaveBeenCalledTimes(1);
+    expect(current.send).toHaveBeenCalledWith({
+      requestId: "request_1",
+      type: "status",
+      status: "Background subagent finished.",
+    });
+  });
+
+  it("keeps other synthetic notifications out of the transcript", () => {
+    const current = eventContext();
+    handleOpenCodeEvent(
+      {
+        type: "session.synthetic",
+        data: { sessionID: "session_1", text: "Scheduled reminder" },
+      },
+      current,
+    );
+
+    expect(current.send).not.toHaveBeenCalled();
   });
 });

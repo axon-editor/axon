@@ -249,6 +249,28 @@ func (c *Client) ContextUsage(
 	return response.Data, err
 }
 
+// BackgroundJobs lists running and unconsumed background work for a session
+// and its nested subagent sessions. The endpoint is experimental, so callers
+// treat an error as "no background support" and finish normally.
+func (c *Client) BackgroundJobs(
+	ctx context.Context,
+	sessionID string,
+) ([]BackgroundJob, error) {
+	query := url.Values{
+		"sessionID":   {sessionID},
+		"descendants": {"true"},
+	}
+	var response BackgroundJobResponse
+	err := c.request(
+		ctx,
+		http.MethodGet,
+		"/api/experimental/job?"+query.Encode(),
+		nil,
+		&response,
+	)
+	return response.Data, err
+}
+
 // Events opens the long-lived SSE stream. The caller owns the response body.
 func (c *Client) Events(ctx context.Context) (io.ReadCloser, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/event", nil)

@@ -29,6 +29,8 @@ export interface OpenCodeEventContext {
   usage: OpenCodeUsageState;
   refreshContext: () => void;
   onDone: () => void;
+  onExecutionStarted: () => void;
+  onExecutionSucceeded: () => void;
   onPermission: (
     permission: OpenCodePermissionRequest,
     toolID: string,
@@ -344,8 +346,40 @@ export function handleOpenCodeEvent(
     return;
   }
 
+  if (event.type === "session.execution.started") {
+    context.onExecutionStarted();
+    context.send({
+      requestId: context.requestId,
+      type: "status",
+      status: "Thinking...",
+    });
+    return;
+  }
+
+  // Background subagents and commands complete in another session and wake
+  // this one with an internal synthetic user message. Show that the parent is
+  // resuming instead of pasting the provider's background-result wrapper into
+  // the transcript; the parent's next text is the user-facing answer.
+  if (event.type === "session.synthetic") {
+    const text = data.text;
+    if (typeof text === "string") {
+      const match = /^<background-result\b[^>]*\skind="([^"]+)"/.exec(text);
+      if (match) {
+        context.send({
+          requestId: context.requestId,
+          type: "status",
+          status:
+            match[1] === "subagent"
+              ? "Background subagent finished."
+              : "Background job finished.",
+        });
+      }
+    }
+    return;
+  }
+
   if (event.type === "session.execution.succeeded") {
-    context.onDone();
+    context.onExecutionSucceeded();
     return;
   }
 

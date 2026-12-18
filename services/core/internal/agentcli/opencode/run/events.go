@@ -22,6 +22,7 @@ const (
 	// paying that cost on every step.
 	contextUsageTimeout    = 2 * time.Second
 	contextRefreshInterval = 3 * time.Second
+	backgroundJobTimeout   = 2 * time.Second
 )
 
 // handler keeps the per-turn maps the event stream needs. OpenCode sends tool
@@ -133,6 +134,10 @@ func (h *handler) handle(event opencodeclient.Event) error {
 		return h.questionAsked(data)
 	case "session.status":
 		return h.statusValue(data)
+	case "session.execution.started":
+		return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: "Thinking..."})
+	case "session.synthetic":
+		return h.backgroundNotice(data)
 	case "session.step.started":
 		return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: "Thinking..."})
 	case "session.retry.scheduled":
@@ -172,6 +177,15 @@ func (h *handler) handle(event opencodeclient.Event) error {
 	case "session.step.ended":
 		return h.recordUsage(data, false)
 	case "session.execution.succeeded":
+		// Subagents and background commands run in their own sessions and wake
+		// this one with a synthetic message when they finish. Ending the stream
+		// on the first execution would drop that follow-up.
+		if h.hasBackgroundWork() {
+			return h.emit(tuiclient.Event{
+				Kind: tuiclient.Status,
+				Text: "Waiting for background work...",
+			})
+		}
 		h.done = true
 		return h.emit(tuiclient.Event{Kind: tuiclient.Done})
 	case "session.execution.interrupted":
@@ -278,6 +292,56 @@ func (h *handler) statusValue(data map[string]any) error {
 		return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: "Retrying..."})
 	}
 	return nil
+}
+
+// backgroundNotice turns an internal background-result synthetic message into
+// a short status. The wrapper XML is for the model, not the transcript; the
+// parent's next response is what the user should read.
+func (h *handler) backgroundNotice(data map[string]any) error {
+	text := stringValue(data, "text")
+	if !strings.HasPrefix(text, `<background-result `) {
+		return nil
+	}
+	kind := backgroundResultKind(text)
+	status := "Background job finished."
+	if kind == "subagent" {
+		status = "Background subagent finished."
+	}
+	return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: status})
+}
+
+func backgroundResultKind(text string) string {
+	if !strings.HasPrefix(text, "<background-result") {
+		return ""
+	}
+	tagEnd := strings.IndexByte(text, '>')
+	if tagEnd < 0 {
+		return ""
+	}
+	const kindPrefix = `kind="`
+	index := strings.Index(text[:tagEnd], kindPrefix)
+	if index < 0 {
+		return ""
+	}
+	rest := text[index+len(kindPrefix) : tagEnd]
+	end := strings.IndexByte(rest, '"')
+	if end < 0 {
+		return ""
+	}
+	return rest[:end]
+}
+
+// hasBackgroundWork asks OpenCode whether this session or a nested subagent
+// still has running or unconsumed work. Older servers without the experimental
+// job endpoint return an error, which keeps the previous finish behavior.
+func (h *handler) hasBackgroundWork() bool {
+	if h.api == nil || h.sessionID == "" {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(h.ctx, backgroundJobTimeout)
+	defer cancel()
+	jobs, err := h.api.BackgroundJobs(ctx, h.sessionID)
+	return err == nil && len(jobs) > 0
 }
 
 // recordUsage turns OpenCode's token events into one display update. Session

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	opencodeclient "github.com/GordenArcher/axon-core/internal/agentcli/opencode/client"
@@ -503,5 +504,112 @@ func TestHandlerRoutesSubagentQuestion(t *testing.T) {
 	}
 	if path := <-paths; path != "/api/question/question-1/reply" {
 		t.Fatalf("question reply path = %q", path)
+	}
+}
+
+func TestHandlerWaitsForBackgroundSubagentWakeUp(t *testing.T) {
+	var jobCalls atomic.Int32
+	queries := make(chan string, 2)
+	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/experimental/job" {
+			http.NotFound(w, r)
+			return
+		}
+		queries <- r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		if jobCalls.Add(1) == 1 {
+			_, _ = w.Write([]byte(`{"data":[{"id":"job-1","kind":"subagent","status":"running"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[]}`))
+	}))
+	defer httpServer.Close()
+
+	api := opencodeclient.New(&opencodeServer.Handle{BaseURL: httpServer.URL, Password: "secret"})
+	collected := make([]tuiclient.Event, 0, 8)
+	handler := newHandler(
+		context.Background(),
+		api,
+		"session-1",
+		func(event tuiclient.Event) error {
+			collected = append(collected, event)
+			return nil
+		},
+		nil,
+		nil,
+	)
+
+	if err := handler.handle(opencodeclient.Event{
+		Type: "session.execution.succeeded",
+		Data: map[string]any{"sessionID": "session-1"},
+	}); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if handler.done {
+		t.Fatal("background job ended the run before waking the parent")
+	}
+	if len(collected) != 1 || collected[0].Kind != tuiclient.Status || collected[0].Text != "Waiting for background work..." {
+		t.Fatalf("waiting status = %#v", collected)
+	}
+	query := <-queries
+	if !strings.Contains(query, "sessionID=session-1") || !strings.Contains(query, "descendants=true") {
+		t.Fatalf("job list query = %q", query)
+	}
+
+	for _, event := range []opencodeclient.Event{
+		{
+			Type: "session.synthetic",
+			Data: map[string]any{
+				"sessionID": "session-1",
+				"text":      `<background-result kind="subagent" sessionID="child-1">done</background-result>`,
+			},
+		},
+		{Type: "session.execution.started", Data: map[string]any{"sessionID": "session-1"}},
+		{Type: "session.execution.succeeded", Data: map[string]any{"sessionID": "session-1"}},
+	} {
+		if err := handler.handle(event); err != nil {
+			t.Fatalf("handle returned %v", err)
+		}
+	}
+	if len(collected) != 4 {
+		t.Fatalf("wake event count = %d, events = %#v", len(collected), collected)
+	}
+	if collected[1].Kind != tuiclient.Status || collected[1].Text != "Background subagent finished." {
+		t.Fatalf("wake notice = %#v", collected[1])
+	}
+	if collected[2].Kind != tuiclient.Status || collected[2].Text != "Thinking..." {
+		t.Fatalf("wake status = %#v", collected[2])
+	}
+	if collected[3].Kind != tuiclient.Done || !handler.done {
+		t.Fatalf("terminal event = %#v, done = %v", collected[3], handler.done)
+	}
+	<-queries
+}
+
+func TestHandlerFinishesWhenBackgroundEndpointUnavailable(t *testing.T) {
+	httpServer := httptest.NewServer(http.NotFoundHandler())
+	defer httpServer.Close()
+
+	api := opencodeclient.New(&opencodeServer.Handle{BaseURL: httpServer.URL, Password: "secret"})
+	collected := make([]tuiclient.Event, 0, 2)
+	handler := newHandler(
+		context.Background(),
+		api,
+		"session-1",
+		func(event tuiclient.Event) error {
+			collected = append(collected, event)
+			return nil
+		},
+		nil,
+		nil,
+	)
+	if err := handler.handle(opencodeclient.Event{
+		Type: "session.execution.succeeded",
+		Data: map[string]any{"sessionID": "session-1"},
+	}); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if !handler.done || len(collected) != 1 || collected[0].Kind != tuiclient.Done {
+		t.Fatalf("legacy finish = %#v, done = %v", collected, handler.done)
 	}
 }

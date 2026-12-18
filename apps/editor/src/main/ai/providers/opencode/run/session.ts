@@ -21,6 +21,7 @@ import {
   type OpenCodeSessionModel,
 } from "../client/types";
 import { ensureOpenCodeServer } from "../server/lifecycle";
+import { hasOpenCodeBackgroundWork } from "./background/hasBackgroundWork";
 import { handleOpenCodeEvent } from "./events";
 import { refreshOpenCodeContext } from "./usage/context/refreshContext";
 import { createOpenCodeUsageState } from "./usage/state/createUsageState";
@@ -194,6 +195,42 @@ async function consumeEvents(
 ) {
   let ready = onReady;
   let attempts = 0;
+  // A turn can finish its current execution while a background subagent is
+  // still running. The version increments on new execution events so a job
+  // check started for the previous execution cannot finish the whole request
+  // after the parent has already been woken.
+  let activeExecution = false;
+  let executionVersion = 0;
+
+  const finishAfterBackgroundCheck = () => {
+    activeExecution = false;
+    const version = ++executionVersion;
+    const client = run.client;
+    if (!client) {
+      finishRun(run, true);
+      return;
+    }
+    void hasOpenCodeBackgroundWork(
+      client,
+      run.sessionID,
+      run.controller.signal,
+    ).then((hasBackgroundWork) => {
+      if (run.done || executionVersion !== version || activeExecution) {
+        return;
+      }
+      if (hasBackgroundWork) {
+        run.send({
+          requestId: run.requestId,
+          type: "status",
+          status: "Waiting for background work...",
+        });
+        return;
+      }
+      // A null result means an older server without the experimental job
+      // endpoint. Finishing preserves its previous behavior.
+      finishRun(run, true);
+    });
+  };
 
   while (!run.done && attempts < RECONNECT_ATTEMPTS) {
     try {
@@ -229,6 +266,11 @@ async function consumeEvents(
             });
           },
           onDone: () => finishRun(run, true),
+          onExecutionStarted: () => {
+            activeExecution = true;
+            executionVersion += 1;
+          },
+          onExecutionSucceeded: finishAfterBackgroundCheck,
           onPermission: (
             permission: OpenCodePermissionRequest,
             toolID: string,
