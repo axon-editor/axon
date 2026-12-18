@@ -230,6 +230,7 @@ export type AiChatStreamEventType =
   | "thought"
   | "status"
   | "session"
+  | "usage"
   | "done"
   | "error"
   | "cancelled"
@@ -237,6 +238,21 @@ export type AiChatStreamEventType =
   | "tool-started"
   | "tool-result"
   | "question-asked";
+
+// Mirrors the provider's session counters. Context fields stay zero when the
+// server does not expose them, which keeps token counts visible without a fake
+// percentage.
+export interface AiUsageInfo {
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number;
+  contextMeasured: number;
+  contextLimit: number;
+  contextEstimated: boolean;
+}
 
 export interface AiChatStreamEvent {
   requestId: string;
@@ -247,6 +263,7 @@ export interface AiChatStreamEvent {
   error?: string;
   done?: boolean;
   sessionId?: string;
+  usage?: AiUsageInfo;
   tool?: AiToolCall;
   toolResult?: AiUiToolResult;
   question?: AiQuestionRequest;

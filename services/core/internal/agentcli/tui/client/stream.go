@@ -23,7 +23,23 @@ const (
 	Cancelled
 	Error
 	QuestionAsked
+	Usage
 )
+
+// UsageInfo is the provider's token and context accounting for the active
+// session. Context fields stay zero when OpenCode does not expose them, which
+// lets the footer keep showing token counts without inventing a percentage.
+type UsageInfo struct {
+	InputTokens      int64
+	OutputTokens     int64
+	ReasoningTokens  int64
+	CacheReadTokens  int64
+	CacheWriteTokens int64
+	CostUSD          float64
+	ContextMeasured  int64
+	ContextLimit     int64
+	ContextEstimated bool
+}
 
 type Event struct {
 	Kind EventKind
@@ -48,6 +64,7 @@ type Event struct {
 	Approval     string
 	AllowSession bool
 	Question     *QuestionRequest
+	Usage        *UsageInfo
 }
 
 type QuestionOption struct {

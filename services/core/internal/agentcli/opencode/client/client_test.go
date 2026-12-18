@@ -64,3 +64,35 @@ func TestEventsDoesNotInheritRESTRequestTimeout(t *testing.T) {
 		t.Fatalf("event stream body = %q", raw)
 	}
 }
+
+func TestContextUsageDecodesWindowAndPromptSource(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		writer http.ResponseWriter,
+		request *http.Request,
+	) {
+		if request.URL.Path != "/api/experimental/session/session-1/context/usage" {
+			http.NotFound(writer, request)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(writer, `{"data":{
+			"sessionID":"session-1",
+			"estimatedTotal":8000,
+			"window":{"measured":33000,"limit":100000,"compactionTrigger":85000},
+			"prompt":{"source":"estimated"}
+		}}`)
+	}))
+	defer server.Close()
+
+	instance := &Client{baseURL: server.URL, http: server.Client()}
+	usage, err := instance.ContextUsage(context.Background(), "session-1")
+	if err != nil {
+		t.Fatalf("context usage: %v", err)
+	}
+	if usage.Window.Measured != 33000 || usage.Window.Limit != 100000 {
+		t.Fatalf("window = %#v", usage.Window)
+	}
+	if usage.Prompt.Source != "estimated" || usage.EstimatedTotal != 8000 {
+		t.Fatalf("prompt = %#v total %d", usage.Prompt, usage.EstimatedTotal)
+	}
+}

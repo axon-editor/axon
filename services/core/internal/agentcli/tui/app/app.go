@@ -47,6 +47,10 @@ type Model struct {
 
 	selectMode bool
 	status     string
+	// usage mirrors the provider's last token report. It is deliberately not
+	// persisted: OpenCode owns the session counters and a resumed conversation
+	// gets a fresh report before the footer needs to show anything.
+	usage *client.UsageInfo
 
 	events    chan client.Event
 	cancel    context.CancelFunc

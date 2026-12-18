@@ -4,12 +4,21 @@
 package app
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 
 	questionview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/question"
 	transcriptview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/transcript"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/charmbracelet/lipgloss"
+)
+
+const (
+	tokensPerThousand    = 1_000
+	tokensPerMillion     = 1_000_000
+	percentScale         = 100
+	subCentCostThreshold = 0.01
 )
 
 // layout recalculates the transcript height after a resize, a composer growth,
@@ -152,26 +161,109 @@ func (m Model) renderStatusLine() string {
 			"· Selection mode · drag to copy · Ctrl+Y to return",
 		)
 	}
+
+	left := ""
+	switch {
 	// Once answer text is streaming, the answer itself is the activity. Keeping
 	// a second "Working" line below it makes the screen noisy, so drop it.
-	if m.conversation.Streaming &&
-		(m.conversation.Responding || m.conversation.HasContextualActivity()) {
-		return ""
-	}
-	if m.conversation.Streaming {
-		return m.spinner.View() + " " + theme.StatusActive.Render("Working...")
+	case m.conversation.Streaming &&
+		(m.conversation.Responding || m.conversation.HasContextualActivity()):
+	case m.conversation.Streaming:
+		left = m.spinner.View() + " " + theme.StatusActive.Render("Working...")
+	default:
+		status := m.status
+		if status == "" {
+			status = "Ready"
+		}
+		status = truncateLabel(status, max(8, m.width-2))
+		style := theme.Status
+		if status == "Error" {
+			style = theme.Error
+		}
+		left = style.Render("·") + " " + style.Render(status)
 	}
 
-	status := m.status
-	if status == "" {
-		status = "Ready"
+	return m.alignStatus(left, m.usageLabel())
+}
+
+// alignStatus pins usage to the right edge so token counts do not move when the
+// status text changes length. When the terminal is too narrow the usage chip is
+// dropped instead of truncating the status the user is waiting on.
+func (m Model) alignStatus(left, usage string) string {
+	if usage == "" {
+		return left
 	}
-	status = truncateLabel(status, max(8, m.width-2))
-	style := theme.Status
-	if status == "Error" {
-		style = theme.Error
+	right := theme.Subtle.Render(usage)
+	leftWidth := lipgloss.Width(left)
+	rightWidth := lipgloss.Width(right)
+	// Drop the chip before letting it squeeze the status text. A truncated
+	// "Compacting context..." hides the very state the user needs to see.
+	if leftWidth+rightWidth+1 > m.width {
+		if left != "" {
+			return left
+		}
+		return theme.Subtle.Render(truncateLabel(usage, max(8, m.width)))
 	}
-	return style.Render("·") + " " + style.Render(status)
+	padding := m.width - leftWidth - rightWidth
+	return left + strings.Repeat(" ", max(0, padding)) + right
+}
+
+// usageLabel condenses the provider's counters into the one line the footer has
+// room for. Input and output are shown separately so cache and reasoning fields
+// do not crowd out the numbers most turns are judged by.
+func (m Model) usageLabel() string {
+	usage := m.usage
+	if usage == nil {
+		return ""
+	}
+
+	parts := make([]string, 0, 3)
+	if usage.InputTokens > 0 || usage.OutputTokens > 0 {
+		parts = append(
+			parts,
+			formatTokens(usage.InputTokens)+"↑ "+formatTokens(usage.OutputTokens)+"↓",
+		)
+	}
+	if usage.ContextLimit > 0 && usage.ContextMeasured > 0 {
+		percent := usage.ContextMeasured * percentScale / usage.ContextLimit
+		label := fmt.Sprintf("ctx %d%%", percent)
+		// The tilde marks values OpenCode estimated from text instead of
+		// measuring from prompt parts, so users know how far to trust it.
+		if usage.ContextEstimated {
+			label = fmt.Sprintf("ctx ~%d%%", percent)
+		}
+		parts = append(parts, label)
+	}
+	if usage.CostUSD > 0 {
+		parts = append(parts, formatCost(usage.CostUSD))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// formatTokens keeps the footer stable as counts grow: three significant shapes
+// instead of a number that changes width on every step.
+func formatTokens(count int64) string {
+	switch {
+	case count >= tokensPerMillion:
+		return trimTrailingZero(float64(count)/tokensPerMillion) + "M"
+	case count >= tokensPerThousand:
+		return trimTrailingZero(float64(count)/tokensPerThousand) + "k"
+	default:
+		return strconv.FormatInt(count, 10)
+	}
+}
+
+func trimTrailingZero(value float64) string {
+	return strings.TrimSuffix(strconv.FormatFloat(value, 'f', 1, 64), ".0")
+}
+
+// formatCost keeps sub-cent costs visible. Rounding everything to cents made a
+// cheap turn look free even though the provider charged for it.
+func formatCost(cost float64) string {
+	if cost < subCentCostThreshold {
+		return fmt.Sprintf("$%.4f", cost)
+	}
+	return fmt.Sprintf("$%.2f", cost)
 }
 
 func (m Model) renderComposer() string {

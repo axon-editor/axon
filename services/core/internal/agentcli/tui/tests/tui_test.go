@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/app"
+	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/components"
 	modelpicker "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/pickers/model"
 	sessionpicker "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/pickers/session"
@@ -443,6 +444,29 @@ func TestStoreRoundTrip(t *testing.T) {
 	toolRow := loaded.Messages[3]
 	if toolRow.Kind != "tool" || !strings.Contains(toolRow.Data, "read_file") {
 		t.Fatalf("tool row did not round-trip: %#v", toolRow)
+	}
+}
+
+func TestModelViewRendersUsage(t *testing.T) {
+	model := app.NewModel("/tmp/axon", "axon-code", nil, false, nil, "")
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	updated, _ = updated.(app.Model).HandleStreamEvent(client.Event{
+		Kind: client.Usage,
+		Usage: &client.UsageInfo{
+			InputTokens:      12_400,
+			OutputTokens:     300,
+			CostUSD:          0.0042,
+			ContextMeasured:  34_000,
+			ContextLimit:     100_000,
+			ContextEstimated: true,
+		},
+	})
+	view := ansi.Strip(updated.(app.Model).View())
+
+	for _, expected := range []string{"12.4k↑ 300↓", "ctx ~34%", "$0.0042"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("view is missing %q:\n%s", expected, view)
+		}
 	}
 }
 

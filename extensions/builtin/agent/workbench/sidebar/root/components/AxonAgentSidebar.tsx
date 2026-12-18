@@ -22,6 +22,7 @@ import ClearConversationConfirmModal from "../../../modals/ClearConversationConf
 import AgentSidebarComposer from "../../composer/components/AgentSidebarComposer";
 import AgentSidebarMessages from "../../conversation/components/AgentSidebarMessages";
 import { useAgentConversationSession } from "../../conversation/hooks/useAgentConversationSession";
+import AgentUsageBar from "../../usage/components/AgentUsageBar";
 import { useAgentSendMessage } from "../../conversation/hooks/useAgentSendMessage";
 import AgentSidebarHeader from "../../header/components/AgentSidebarHeader";
 import { useAgentToolActions } from "../../tools/hooks/useAgentToolActions";
@@ -75,6 +76,7 @@ export default function AxonAgentSidebar(props: Props) {
     cancelActiveStream,
     clearStream,
     setBusy,
+    usage,
   } = useAgentChatStream({
     setMessages,
     onBackendSessionId: handleBackendSessionId,
@@ -218,6 +220,8 @@ export default function AxonAgentSidebar(props: Props) {
         onRejectQuestion={toolActions.rejectQuestion}
         reconnectDisabled={busy}
       />
+
+      <AgentUsageBar usage={usage} />
 
       {session.clearConversationId && (
         <ClearConversationConfirmModal

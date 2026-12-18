@@ -11,6 +11,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { type AiUsageInfo } from "@axon-editor/shared/ai/ai";
 import { type AgentMessage } from "../conversation";
 import {
   appendAgentStatus,
@@ -45,6 +46,7 @@ export function useAgentChatStream({
 }: UseAgentChatStreamOptions) {
   const [activeStreamId, setActiveStreamId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [usage, setUsage] = useState<AiUsageInfo | null>(null);
   const streamRef = useRef<{ requestId: string; messageId: number } | null>(
     null,
   );
@@ -74,6 +76,13 @@ export function useAgentChatStream({
 
       if (event.type === "session" && event.sessionId) {
         onBackendSessionIdRef.current?.(event.sessionId);
+        return;
+      }
+
+      if (event.type === "usage" && event.usage) {
+        // The provider sends a complete snapshot, so replacing instead of
+        // merging keeps a cleared context estimate from lingering.
+        setUsage(event.usage);
         return;
       }
 
@@ -299,6 +308,10 @@ export function useAgentChatStream({
     streamRef.current = null;
     setActiveStreamId(null);
     setBusy(false);
+    // Usage belongs to the backend session, so switching or clearing a
+    // conversation drops the old counters instead of showing them on a new
+    // thread until the first turn reports fresh totals.
+    setUsage(null);
   }, []);
 
   const cancelActiveStream = useCallback(async () => {
@@ -314,5 +327,6 @@ export function useAgentChatStream({
     cancelActiveStream,
     clearStream,
     setBusy,
+    usage,
   };
 }

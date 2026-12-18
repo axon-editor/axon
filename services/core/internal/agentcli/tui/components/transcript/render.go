@@ -316,16 +316,18 @@ func toolSummary(name, rawArguments, workspace string) string {
 	}
 
 	var args struct {
-		Path    string `json:"path"`
-		Pattern string `json:"pattern"`
-		Query   string `json:"query"`
-		Command string `json:"command"`
-		Workdir string `json:"workdir"`
-		From    string `json:"from"`
-		To      string `json:"to"`
-		Offset  int    `json:"offset"`
-		Limit   int    `json:"limit"`
-		Depth   int    `json:"depth"`
+		Path        string `json:"path"`
+		Pattern     string `json:"pattern"`
+		Query       string `json:"query"`
+		URL         string `json:"url"`
+		Description string `json:"description"`
+		Command     string `json:"command"`
+		Workdir     string `json:"workdir"`
+		From        string `json:"from"`
+		To          string `json:"to"`
+		Offset      int    `json:"offset"`
+		Limit       int    `json:"limit"`
+		Depth       int    `json:"depth"`
 	}
 	if err := json.Unmarshal([]byte(rawArguments), &args); err != nil {
 		return truncateValue(surface.Sanitize(rawArguments), 80)
@@ -353,6 +355,12 @@ func toolSummary(name, rawArguments, workspace string) string {
 		return surface.Sanitize(displayPath(workspace, firstNonEmpty(args.Pattern, args.Path)))
 	case "grep", "search_project":
 		return surface.Sanitize(firstNonEmpty(args.Query, args.Pattern))
+	case "websearch":
+		return surface.Sanitize(args.Query)
+	case "webfetch":
+		return surface.Sanitize(args.URL)
+	case "task":
+		return surface.Sanitize(firstNonEmpty(args.Description, args.Query))
 	case "shell", "run_command":
 		summary := args.Command
 		if workdir := displayPath(workspace, args.Workdir); workdir != "" && workdir != "." {

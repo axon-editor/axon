@@ -5,6 +5,7 @@ package run
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	opencodeclient "github.com/GordenArcher/axon-core/internal/agentcli/opencode/client"
@@ -109,6 +110,157 @@ func TestHandlerFinishesOnExecutionSucceeded(t *testing.T) {
 	}
 	if len(*collected) != 1 || (*collected)[0].Kind != tuiclient.Done {
 		t.Fatalf("done event = %#v", *collected)
+	}
+}
+
+func TestHandlerEmitsSessionUsageTotals(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	err := handler.handle(opencodeclient.Event{
+		Type: "session.usage.updated",
+		Data: map[string]any{
+			"sessionID": "session-1",
+			"cost":      0.0125,
+			"tokens": map[string]any{
+				"input":     1200,
+				"output":    300,
+				"reasoning": 40,
+				"cache":     map[string]any{"read": 800, "write": 100},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if len(*collected) != 1 || (*collected)[0].Kind != tuiclient.Usage {
+		t.Fatalf("usage event = %#v", *collected)
+	}
+	usage := (*collected)[0].Usage
+	if usage == nil {
+		t.Fatal("usage payload was nil")
+	}
+	if usage.InputTokens != 1200 || usage.OutputTokens != 300 || usage.ReasoningTokens != 40 {
+		t.Fatalf("token totals = %#v", usage)
+	}
+	if usage.CacheReadTokens != 800 || usage.CacheWriteTokens != 100 {
+		t.Fatalf("cache totals = %#v", usage)
+	}
+	if usage.CostUSD != 0.0125 {
+		t.Fatalf("cost = %v", usage.CostUSD)
+	}
+}
+
+func TestHandlerPreservesContextWhenSessionUsageArrives(t *testing.T) {
+	handler, collected := newTestHandler()
+	handler.usage.ContextMeasured = 34000
+	handler.usage.ContextLimit = 100000
+	handler.usage.ContextEstimated = true
+
+	if err := handler.handle(opencodeclient.Event{
+		Type: "session.usage.updated",
+		Data: map[string]any{
+			"sessionID": "session-1",
+			"cost":      0.01,
+			"tokens":    map[string]any{"input": 100, "output": 20},
+		},
+	}); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	usage := (*collected)[len(*collected)-1].Usage
+	if usage.ContextMeasured != 34000 || usage.ContextLimit != 100000 || !usage.ContextEstimated {
+		t.Fatalf("session totals dropped context = %#v", usage)
+	}
+}
+
+func TestHandlerSumsStepUsageUntilSessionTotalsArrive(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	step := func(input, output float64) opencodeclient.Event {
+		return opencodeclient.Event{
+			Type: "session.step.ended",
+			Data: map[string]any{
+				"sessionID": "session-1",
+				"cost":      0.001,
+				"tokens": map[string]any{
+					"input":     input,
+					"output":    output,
+					"reasoning": 0,
+					"cache":     map[string]any{"read": 0, "write": 0},
+				},
+			},
+		}
+	}
+
+	for _, event := range []opencodeclient.Event{step(100, 20), step(150, 30)} {
+		if err := handler.handle(event); err != nil {
+			t.Fatalf("handle returned %v", err)
+		}
+	}
+
+	usage := (*collected)[len(*collected)-1].Usage
+	if usage.InputTokens != 250 || usage.OutputTokens != 50 {
+		t.Fatalf("summed usage = %#v", usage)
+	}
+
+	// Session totals already include the steps. A later step must not be added
+	// again or the footer would double count the same model call.
+	if err := handler.handle(opencodeclient.Event{
+		Type: "session.usage.updated",
+		Data: map[string]any{
+			"sessionID": "session-1",
+			"cost":      0.5,
+			"tokens": map[string]any{
+				"input":     900,
+				"output":    90,
+				"reasoning": 0,
+				"cache":     map[string]any{"read": 0, "write": 0},
+			},
+		},
+	}); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if err := handler.handle(step(1000, 100)); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+
+	usage = (*collected)[len(*collected)-1].Usage
+	if usage.InputTokens != 900 || usage.OutputTokens != 90 || usage.CostUSD != 0.5 {
+		t.Fatalf("session totals were overwritten = %#v", usage)
+	}
+}
+
+func TestHandlerReportsCompactionResult(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	if err := handler.handle(opencodeclient.Event{
+		Type: "session.compaction.ended",
+		Data: map[string]any{"sessionID": "session-1", "reason": "auto", "text": "summary"},
+	}); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if len(*collected) != 2 || (*collected)[0].Kind != tuiclient.Status {
+		t.Fatalf("compaction status = %#v", *collected)
+	}
+	if !strings.Contains((*collected)[0].Text, "compacted") {
+		t.Fatalf("compaction text = %q", (*collected)[0].Text)
+	}
+	if (*collected)[1].Kind != tuiclient.Usage {
+		t.Fatalf("compaction usage refresh = %#v", (*collected)[1])
+	}
+
+	*collected = (*collected)[:0]
+	if err := handler.handle(opencodeclient.Event{
+		Type: "session.compaction.failed",
+		Data: map[string]any{
+			"sessionID": "session-1",
+			"reason":    "auto",
+			"error":     map[string]any{"type": "unknown", "message": "model unavailable"},
+		},
+	}); err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if len(*collected) != 1 || !strings.Contains((*collected)[0].Text, "model unavailable") {
+		t.Fatalf("compaction failure = %#v", *collected)
 	}
 }
 

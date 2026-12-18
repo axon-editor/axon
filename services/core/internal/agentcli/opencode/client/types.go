@@ -88,3 +88,24 @@ type Event struct {
 	Type string         `json:"type"`
 	Data map[string]any `json:"data"`
 }
+
+// ContextUsageResponse wraps the experimental context-usage endpoint. Only the
+// fields the CLI shows are mirrored here; the provider sends per-bucket detail
+// that would be stale by the time the footer paints it.
+type ContextUsageResponse struct {
+	Data ContextUsage `json:"data"`
+}
+
+type ContextUsage struct {
+	EstimatedTotal  int64 `json:"estimatedTotal"`
+	Compacted       bool  `json:"compacted"`
+	CompactionCount int64 `json:"compactionCount"`
+	Window          struct {
+		Measured          int64 `json:"measured"`
+		Limit             int64 `json:"limit"`
+		CompactionTrigger int64 `json:"compactionTrigger"`
+	} `json:"window"`
+	Prompt struct {
+		Source string `json:"source"`
+	} `json:"prompt"`
+}

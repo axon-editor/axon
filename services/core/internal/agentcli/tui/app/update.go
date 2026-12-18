@@ -188,6 +188,7 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 		// issued by another.
 		m.session.BackendSessionID = ""
 		m.session.Backend = backend
+		m.usage = nil
 	}
 	m.session.Model = m.modelID
 	m.conversation.Messages = append(m.conversation.Messages, components.Message{
@@ -271,6 +272,7 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 		m.conversation.ThoughtOpen = false
 		m.decisions = nil
 		m.status = "Ready"
+		m.usage = nil
 	case "model", "choose":
 		if len(m.models) == 0 {
 			m.conversation.Messages = append(m.conversation.Messages, components.Message{
@@ -412,6 +414,7 @@ func (m *Model) assignModel(id string) {
 	if backend != m.session.Backend {
 		m.session.BackendSessionID = ""
 		m.session.Backend = backend
+		m.usage = nil
 	}
 	m.modelID = id
 	m.session.Model = id
@@ -783,6 +786,20 @@ func (m Model) HandleStreamEvent(event client.Event) (tea.Model, tea.Cmd) {
 		// Persist each completed tool card immediately. A long tool loop can
 		// span many seconds, and a crash should not erase the work already done.
 		m.saveSession()
+	case client.Usage:
+		if event.Usage == nil {
+			break
+		}
+		merged := *event.Usage
+		// Context usage is fetched separately and can fail on older servers.
+		// Keeping the previous percentage avoids a footer that blinks between
+		// token counts and a missing context bar on every step.
+		if m.usage != nil && merged.ContextLimit == 0 {
+			merged.ContextMeasured = m.usage.ContextMeasured
+			merged.ContextLimit = m.usage.ContextLimit
+			merged.ContextEstimated = m.usage.ContextEstimated
+		}
+		m.usage = &merged
 	case client.Session:
 		// Persist the provider session as soon as it exists. A crash during the
 		// first answer would otherwise leave a resumable transcript that cannot
@@ -843,6 +860,7 @@ func (m *Model) loadSession(id string) {
 		m.modelID = m.session.Model
 	}
 	m.status = "Ready"
+	m.usage = nil
 	m.updateTranscript()
 }
 

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -17,8 +18,9 @@ import (
 )
 
 const (
-	requestTimeout = 60 * time.Second
-	errorBodyLimit = 4096
+	requestTimeout      = 60 * time.Second
+	contextUsageTimeout = 2 * time.Second
+	errorBodyLimit      = 4096
 )
 
 // Client is the narrow HTTP surface the CLI needs. Keeping it separate from the
@@ -224,6 +226,27 @@ func (c *Client) RejectQuestion(ctx context.Context, requestID string) error {
 		map[string]any{},
 		nil,
 	)
+}
+
+// ContextUsage returns OpenCode's best available context-window estimate. The
+// endpoint is experimental, so a missing route on an older managed server is a
+// display gap rather than a failed turn; callers keep the last known values.
+func (c *Client) ContextUsage(
+	ctx context.Context,
+	sessionID string,
+) (ContextUsage, error) {
+	requestContext, cancel := context.WithTimeout(ctx, contextUsageTimeout)
+	defer cancel()
+
+	var response ContextUsageResponse
+	err := c.request(
+		requestContext,
+		http.MethodGet,
+		"/api/experimental/session/"+url.PathEscape(sessionID)+"/context/usage",
+		nil,
+		&response,
+	)
+	return response.Data, err
 }
 
 // Events opens the long-lived SSE stream. The caller owns the response body.

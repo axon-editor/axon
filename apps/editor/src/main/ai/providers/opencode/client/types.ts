@@ -101,6 +101,27 @@ export interface OpenCodeToolContent {
   text?: string;
 }
 
+// Only the fields the sidebar shows are mirrored from the experimental
+// context endpoint. The server sends per-bucket detail that would already be
+// stale by the time the footer paints it.
+export interface OpenCodeContextUsageResponse {
+  data: OpenCodeContextUsage;
+}
+
+export interface OpenCodeContextUsage {
+  estimatedTotal?: number;
+  compacted?: boolean;
+  compactionCount?: number;
+  window?: {
+    measured?: number;
+    limit?: number;
+    compactionTrigger?: number;
+  };
+  prompt?: {
+    source?: string;
+  };
+}
+
 export interface OpenCodeEvent {
   id?: string;
   created?: number;

@@ -14,6 +14,8 @@ import {
   permissionArguments,
   toolResultText,
 } from "./toolCall";
+import { applyOpenCodeUsageEvent } from "./usage/state/applyUsageEvent";
+import { type OpenCodeUsageState } from "./usage/state/types";
 
 export interface OpenCodeEventContext {
   requestId: string;
@@ -21,6 +23,8 @@ export interface OpenCodeEventContext {
   send: (event: AiChatStreamEvent) => void;
   toolInputs: Map<string, Record<string, unknown>>;
   toolNames: Map<string, string>;
+  usage: OpenCodeUsageState;
+  refreshContext: () => void;
   onDone: () => void;
   onPermission: (
     permission: OpenCodePermissionRequest,
@@ -204,6 +208,67 @@ export function handleOpenCodeEvent(
       type: "status",
       status: "Compacting context...",
     });
+    return;
+  }
+
+  if (event.type === "session.compaction.ended") {
+    const reason =
+      typeof data.reason === "string" && data.reason ? data.reason : "auto";
+    context.send({
+      requestId: context.requestId,
+      type: "status",
+      status: `Context compacted (${reason}).`,
+    });
+    // Compaction shrinks what the next prompt carries. Pushing the current
+    // usage now and refreshing the estimate keeps the footer from sitting on
+    // the pre-compaction percentage until the next model step reports usage.
+    context.send({
+      requestId: context.requestId,
+      type: "usage",
+      usage: { ...context.usage.usage },
+    });
+    context.refreshContext();
+    return;
+  }
+
+  if (event.type === "session.compaction.failed") {
+    // Older servers send a string error while v2 wraps it in a structured
+    // object. Reading both avoids showing a generic failure with no clue why.
+    const error = data.error;
+    const message =
+      typeof error === "string"
+        ? error
+        : error &&
+            typeof error === "object" &&
+            "message" in error &&
+            typeof error.message === "string"
+          ? error.message
+          : typeof data.message === "string"
+            ? data.message
+            : "OpenCode compaction failed.";
+    context.send({
+      requestId: context.requestId,
+      type: "status",
+      status: `Context compaction failed: ${message}`,
+    });
+    return;
+  }
+
+  if (
+    event.type === "session.usage.updated" ||
+    event.type === "session.step.ended"
+  ) {
+    applyOpenCodeUsageEvent(
+      context.usage,
+      data,
+      event.type === "session.usage.updated",
+    );
+    context.send({
+      requestId: context.requestId,
+      type: "usage",
+      usage: { ...context.usage.usage },
+    });
+    context.refreshContext();
     return;
   }
 

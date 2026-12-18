@@ -14,6 +14,15 @@ import (
 	tuiclient "github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 )
 
+const (
+	// The context endpoint can take a moment on a large session, but the event
+	// scanner waits on this call. Two seconds caps a stalled server without
+	// dropping the turn, and the refresh interval keeps a long tool loop from
+	// paying that cost on every step.
+	contextUsageTimeout    = 2 * time.Second
+	contextRefreshInterval = 3 * time.Second
+)
+
 // handler keeps the per-turn maps the event stream needs. OpenCode sends tool
 // names, inputs, and results as separate events, so the handler stitches them
 // back into the single card the transcript renders.
@@ -26,7 +35,12 @@ type handler struct {
 	questions  <-chan tuiclient.QuestionAnswer
 	toolNames  map[string]string
 	toolInputs map[string]map[string]any
-	done       bool
+	usage      tuiclient.UsageInfo
+	// usageUpdated marks that the provider sent session totals. Until it does,
+	// per-step usage is summed because older servers only emit step.ended.
+	usageUpdated    bool
+	lastContextRead time.Time
+	done            bool
 }
 
 // newHandler is built per turn because tool maps are scoped to one provider
@@ -95,6 +109,27 @@ func (h *handler) handle(event opencodeclient.Event) error {
 		return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: "Retrying..."})
 	case "session.compaction.started":
 		return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: "Compacting context..."})
+	case "session.compaction.ended":
+		h.refreshContext()
+		if err := h.emit(tuiclient.Event{
+			Kind: tuiclient.Status,
+			Text: "Context compacted (" + compactionReason(data) + ").",
+		}); err != nil {
+			return err
+		}
+		// Compaction shrinks what the next prompt carries. Pushing the refreshed
+		// context percentage now avoids leaving the pre-compaction number in
+		// the footer until the next model step reports usage.
+		return h.emitUsage()
+	case "session.compaction.failed":
+		return h.emit(tuiclient.Event{
+			Kind: tuiclient.Status,
+			Text: "Context compaction failed: " + errorText(data),
+		})
+	case "session.usage.updated":
+		return h.recordUsage(data, true)
+	case "session.step.ended":
+		return h.recordUsage(data, false)
 	case "session.execution.succeeded":
 		h.done = true
 		return h.emit(tuiclient.Event{Kind: tuiclient.Done})
@@ -190,6 +225,114 @@ func (h *handler) statusValue(data map[string]any) error {
 		return h.emit(tuiclient.Event{Kind: tuiclient.Status, Text: "Retrying..."})
 	}
 	return nil
+}
+
+// recordUsage turns OpenCode's token events into one display update. Session
+// totals win because step events only describe the last model call; summing
+// them is the fallback for servers that do not emit session.usage.updated.
+func (h *handler) recordUsage(data map[string]any, sessionTotals bool) error {
+	if sessionTotals {
+		next := usageFromData(data)
+		// Usage events carry token and cost totals only. Keeping the fetched
+		// context fields stops the percentage from flickering off every time
+		// a new total arrives inside the refresh interval.
+		next.ContextMeasured = h.usage.ContextMeasured
+		next.ContextLimit = h.usage.ContextLimit
+		next.ContextEstimated = h.usage.ContextEstimated
+		h.usage = next
+		h.usageUpdated = true
+	} else if !h.usageUpdated {
+		// Per-step events describe only one model call. Summing them keeps a
+		// usable total on older servers until a session total replaces it.
+		step := usageFromData(data)
+		h.usage.InputTokens += step.InputTokens
+		h.usage.OutputTokens += step.OutputTokens
+		h.usage.ReasoningTokens += step.ReasoningTokens
+		h.usage.CacheReadTokens += step.CacheReadTokens
+		h.usage.CacheWriteTokens += step.CacheWriteTokens
+		h.usage.CostUSD += step.CostUSD
+	}
+
+	h.refreshContext()
+	return h.emitUsage()
+}
+
+func (h *handler) emitUsage() error {
+	usage := h.usage
+	return h.emit(tuiclient.Event{Kind: tuiclient.Usage, Usage: &usage})
+}
+
+// refreshContext keeps the footer percentage close to what the provider is
+// actually about to send. The endpoint is experimental and can be absent, so a
+// failure leaves the previous numbers in place instead of clearing the footer.
+func (h *handler) refreshContext() {
+	if h.api == nil || time.Since(h.lastContextRead) < contextRefreshInterval {
+		return
+	}
+	// Mark the attempt before the call, not after it. A timed-out fetch must
+	// still hold off the next one or a slow server would stall every step.
+	h.lastContextRead = time.Now()
+
+	ctx, cancel := context.WithTimeout(h.ctx, contextUsageTimeout)
+	defer cancel()
+	usage, err := h.api.ContextUsage(ctx, h.sessionID)
+	if err != nil {
+		return
+	}
+	h.usage.ContextMeasured = usage.Window.Measured
+	h.usage.ContextLimit = usage.Window.Limit
+	// Only the live source comes from measured prompt parts. Labelling an
+	// estimate as exact would make the percentage look more trustworthy.
+	h.usage.ContextEstimated = usage.Prompt.Source == "estimated"
+}
+
+func usageFromData(data map[string]any) tuiclient.UsageInfo {
+	// Missing cache or tokens objects are valid on error and older payloads.
+	// Reading through nil maps yields zero values instead of a panic.
+	tokens, _ := data["tokens"].(map[string]any)
+	cache, _ := tokens["cache"].(map[string]any)
+	return tuiclient.UsageInfo{
+		InputTokens:      numberValue(tokens, "input"),
+		OutputTokens:     numberValue(tokens, "output"),
+		ReasoningTokens:  numberValue(tokens, "reasoning"),
+		CacheReadTokens:  numberValue(cache, "read"),
+		CacheWriteTokens: numberValue(cache, "write"),
+		CostUSD:          floatValue(data["cost"]),
+	}
+}
+
+func compactionReason(data map[string]any) string {
+	if reason := stringValue(data, "reason"); reason != "" {
+		return reason
+	}
+	return "auto"
+}
+
+// numberValue accepts the float64 JSON decoder output plus integer shapes used
+// by tests and future callers that build event data by hand.
+func numberValue(data map[string]any, key string) int64 {
+	return int64(floatValue(data[key]))
+}
+
+func floatValue(value any) float64 {
+	switch typed := value.(type) {
+	case float64:
+		return typed
+	case float32:
+		return float64(typed)
+	case int:
+		return float64(typed)
+	case int64:
+		return float64(typed)
+	case json.Number:
+		parsed, err := typed.Float64()
+		if err != nil {
+			return 0
+		}
+		return parsed
+	default:
+		return 0
+	}
 }
 
 // toolCalled opens the running card. The permission bridge may already have
@@ -292,6 +435,11 @@ func stringValue(data map[string]any, key string) string {
 func errorText(data map[string]any) string {
 	if message := stringValue(data, "error"); message != "" {
 		return message
+	}
+	if structured, ok := data["error"].(map[string]any); ok {
+		if message := stringValue(structured, "message"); message != "" {
+			return message
+		}
 	}
 	if message := stringValue(data, "message"); message != "" {
 		return message

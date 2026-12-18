@@ -22,6 +22,9 @@ import {
 } from "../client/types";
 import { ensureOpenCodeServer } from "../server/lifecycle";
 import { handleOpenCodeEvent } from "./events";
+import { refreshOpenCodeContext } from "./usage/context/refreshContext";
+import { createOpenCodeUsageState } from "./usage/state/createUsageState";
+import { type OpenCodeUsageState } from "./usage/state/types";
 
 const RECONNECT_ATTEMPTS = 3;
 const RECONNECT_DELAY_MS = 500;
@@ -36,6 +39,7 @@ interface OpenCodeRun {
   send: (event: AiChatStreamEvent) => void;
   toolInputs: Map<string, Record<string, unknown>>;
   toolNames: Map<string, string>;
+  usage: OpenCodeUsageState;
   permissionsByTool: Map<string, string>;
   questionsByRequest: Map<string, string>;
 }
@@ -203,6 +207,17 @@ async function consumeEvents(run: OpenCodeRun, onReady: () => void) {
           send: run.send,
           toolInputs: run.toolInputs,
           toolNames: run.toolNames,
+          usage: run.usage,
+          refreshContext: () => {
+            refreshOpenCodeContext({
+              client: run.client,
+              sessionID: run.sessionID,
+              state: run.usage,
+              requestId: run.requestId,
+              send: run.send,
+              isDone: () => run.done,
+            });
+          },
           onDone: () => finishRun(run, true),
           onPermission: (
             permission: OpenCodePermissionRequest,
@@ -272,6 +287,7 @@ export async function startOpenCodeRun(input: {
     send,
     toolInputs: new Map(),
     toolNames: new Map(),
+    usage: createOpenCodeUsageState(),
     permissionsByTool: new Map(),
     questionsByRequest: new Map(),
   };

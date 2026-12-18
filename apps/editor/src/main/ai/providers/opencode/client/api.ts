@@ -5,6 +5,8 @@
 
 import { type OpenCodeServerHandle } from "../server/lifecycle";
 import {
+  type OpenCodeContextUsage,
+  type OpenCodeContextUsageResponse,
   type OpenCodeModelResponse,
   type OpenCodePermissionDecision,
   type OpenCodeProviderResponse,
@@ -20,6 +22,10 @@ interface CreateSessionInput {
 }
 
 export interface OpenCodeClient {
+  contextUsage: (
+    sessionID: string,
+    signal?: AbortSignal,
+  ) => Promise<OpenCodeContextUsage>;
   createSession: (input: CreateSessionInput) => Promise<OpenCodeSession>;
   events: (signal: AbortSignal) => Promise<Response>;
   interrupt: (sessionID: string) => Promise<void>;
@@ -68,6 +74,14 @@ export function createOpenCodeClient(
   };
 
   return {
+    contextUsage: async (sessionID, signal) => {
+      const response = await request<OpenCodeContextUsageResponse>(
+        `/api/experimental/session/${encodeURIComponent(sessionID)}/context/usage`,
+        { signal },
+      );
+      return response.data;
+    },
+
     createSession: async (input) => {
       const response = await request<OpenCodeSessionResponse>("/api/session", {
         method: "POST",
