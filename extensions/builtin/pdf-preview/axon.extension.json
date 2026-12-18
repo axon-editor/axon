@@ -1,0 +1,19 @@
+{
+  "id": "axon.pdfPreview",
+  "name": "PDF Preview",
+  "description": "In-editor PDF previews with page navigation, zoom, fit width, and rotation.",
+  "version": "0.1.0",
+  "publisher": "Axon",
+  "kind": "builtin",
+  "category": "Preview",
+  "activationEvents": ["onFileSystem:pdf"],
+  "contributes": {
+    "views": [
+      {
+        "id": "axon.pdfPreview",
+        "name": "PDF Preview",
+        "location": "editor"
+      }
+    ]
+  }
+}

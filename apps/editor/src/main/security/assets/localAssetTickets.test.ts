@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
   ipcMain: { handle: vi.fn() },
+  shell: { openPath: vi.fn(() => Promise.resolve("")) },
 }));
 
 import { LocalAssetTicketRegistry } from "./localAssetTickets";

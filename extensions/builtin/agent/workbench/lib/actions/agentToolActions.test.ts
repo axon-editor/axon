@@ -63,6 +63,38 @@ describe("runAgentUiTool", () => {
     });
   });
 
+  it("opens a PDF through the built-in viewer", async () => {
+    const tools = deps();
+
+    const result = await runAgentUiTool(tools, "open_pdf", {
+      path: "docs/spec.pdf",
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      message: "/workspace/docs/spec.pdf",
+    });
+    expect(tools.openFile).toHaveBeenCalledExactlyOnceWith(
+      "/workspace/docs/spec.pdf",
+    );
+  });
+
+  it("rejects open_pdf for non-PDF files and missing paths", async () => {
+    const tools = deps();
+
+    const nonPdf = await runAgentUiTool(tools, "open_pdf", {
+      path: "docs/spec.txt",
+    });
+    expect(nonPdf.ok).toBe(false);
+    expect(tools.openFile).not.toHaveBeenCalled();
+
+    const missingPath = await runAgentUiTool(tools, "open_pdf", {});
+    expect(missingPath).toEqual({
+      ok: false,
+      message: "No PDF path was provided.",
+    });
+  });
+
   it("rejects create_directory without a path", async () => {
     const tools = deps();
 

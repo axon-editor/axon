@@ -5,6 +5,7 @@
 
 import { type AxonCommand } from "@axon-editor/shared/commands/commands";
 import { aiUiToolSpec } from "@axon-editor/shared/ai/uiTools";
+import { isPdfFile } from "@axon-builtin-pdf-preview/lib/pdfFiles";
 
 export interface AgentToolRunResult {
   ok: boolean;
@@ -53,6 +54,22 @@ export async function runAgentUiTool(
       return { ok: false, message: "No file path was provided." };
     }
     const resolvedPath = resolvePath(rawPath, deps.folderPath);
+    deps.openFile(resolvedPath);
+    return { ok: true, message: resolvedPath };
+  }
+
+  if (spec.name === "open_pdf") {
+    const rawPath = typeof args.path === "string" ? args.path.trim() : "";
+    if (!rawPath) {
+      return { ok: false, message: "No PDF path was provided." };
+    }
+    const resolvedPath = resolvePath(rawPath, deps.folderPath);
+    if (!isPdfFile(resolvedPath)) {
+      return {
+        ok: false,
+        message: `${resolvedPath} is not a PDF file.`,
+      };
+    }
     deps.openFile(resolvedPath);
     return { ok: true, message: resolvedPath };
   }

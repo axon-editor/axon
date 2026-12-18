@@ -5,7 +5,10 @@
 
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { findCliOpenFolderArgument } from "./cliOpenFolder";
+import {
+  findCliOpenFileArgument,
+  findCliOpenFolderArgument,
+} from "./cliOpenFolder";
 
 describe("CLI open-folder argument parsing", () => {
   it("reads the explicit folder flag", () => {
@@ -31,5 +34,32 @@ describe("CLI open-folder argument parsing", () => {
     expect(
       findCliOpenFolderArgument(["Axon", "--inspect=9229", "axon://callback"]),
     ).toBeNull();
+  });
+
+  it("reads an explicit PDF file flag without confusing it for a folder", () => {
+    const file = path.resolve("/workspace/docs/spec.pdf");
+    expect(
+      findCliOpenFileArgument(["Axon", "--axon-open-file", file]),
+    ).toBe(file);
+    expect(
+      findCliOpenFileArgument(["Axon", `--axon-open-file=${file}`]),
+    ).toBe(file);
+    expect(
+      findCliOpenFolderArgument(["Axon", "--axon-open-file", file]),
+    ).toBeNull();
+  });
+
+  it("keeps the explicit folder when both file and folder flags arrive", () => {
+    const folder = path.resolve("/workspace");
+    const file = path.resolve("/workspace/docs/spec.pdf");
+    const argv = [
+      "Axon",
+      "--axon-open-folder",
+      folder,
+      "--axon-open-file",
+      file,
+    ];
+    expect(findCliOpenFolderArgument(argv)).toBe(folder);
+    expect(findCliOpenFileArgument(argv)).toBe(file);
   });
 });

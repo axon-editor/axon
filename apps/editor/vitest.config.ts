@@ -89,6 +89,15 @@ export default defineConfig({
         "media-preview",
         "workbench",
       ),
+      "@axon-builtin-pdf-preview": path.resolve(
+        __dirname,
+        "..",
+        "..",
+        "extensions",
+        "builtin",
+        "pdf-preview",
+        "workbench",
+      ),
       "@axon-builtin-terminal": path.resolve(
         __dirname,
         "..",
@@ -150,6 +159,7 @@ export default defineConfig({
       "src/**/*.test.{ts,tsx}",
       "../../extensions/builtin/agent/workbench/**/*.test.{ts,tsx}",
       "../../extensions/builtin/markdown/workbench/**/*.test.{ts,tsx}",
+      "../../extensions/builtin/pdf-preview/workbench/**/*.test.{ts,tsx}",
     ],
     restoreMocks: true,
   },

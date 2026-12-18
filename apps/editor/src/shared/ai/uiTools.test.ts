@@ -24,6 +24,15 @@ describe("aiUiToolSpec", () => {
     expect(spec?.parameters?.path.type).toBe("string");
   });
 
+  it("defines open_pdf with a required path and no command", () => {
+    const spec = aiUiToolSpec("open_pdf");
+
+    expect(spec).toBeDefined();
+    expect(spec?.command).toBeUndefined();
+    expect(spec?.required).toEqual(["path"]);
+    expect(spec?.parameters?.path.type).toBe("string");
+  });
+
   it("defines write_file with path and content", () => {
     const spec = aiUiToolSpec("write_file");
 

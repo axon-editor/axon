@@ -142,7 +142,7 @@ func workbenchInstruction(request ChatRequest) string {
 	if !hasTool(request.Tools, "open_file") {
 		return ""
 	}
-	return "Workbench tools are available for editor actions: open_file, close_file, open_problems, open_output, open_file_outline, open_workspace_search, open_source_control, open_git_history, open_diff_view, open_command_palette, and open_workspace_overview. When the user asks to open, close, or toggle a file, tab, panel, or view, call the matching workbench tool instead of explaining how to do it by hand. Reading a file with read_file does not open it. Only say a file, tab, or panel is open after the corresponding tool returns success."
+	return "Workbench tools are available for editor actions: open_file, open_pdf, close_file, open_problems, open_output, open_file_outline, open_workspace_search, open_source_control, open_git_history, open_diff_view, open_command_palette, and open_workspace_overview. When the user asks to open, close, or toggle a file, tab, panel, or view, call the matching workbench tool instead of explaining how to do it by hand. Reading a file with read_file does not open it. Use open_pdf when the user asks to view a PDF so it opens in Axon's built-in PDF viewer. Only say a file, tab, or panel is open after the corresponding tool returns success."
 }
 
 func hasTool(tools []ProjectToolDefinition, name string) bool {

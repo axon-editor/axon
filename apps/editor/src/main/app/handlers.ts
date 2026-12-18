@@ -33,6 +33,7 @@ interface AppHandlerDependencies {
   windowSessionRestore: Map<number, boolean>;
   isExternalHandlerUrl: (href: string) => boolean;
   consumePendingCliOpenFolder: (rendererId: number) => string | null;
+  consumePendingCliOpenFile: (rendererId: number) => string | null;
   isDev: boolean;
 }
 
@@ -179,6 +180,7 @@ export function registerAppHandlers({
   windowSessionRestore,
   isExternalHandlerUrl,
   consumePendingCliOpenFolder,
+  consumePendingCliOpenFile,
   isDev,
 }: AppHandlerDependencies) {
   ipcMain.handle("app:getInfo", async () => {
@@ -198,6 +200,10 @@ export function registerAppHandlers({
 
   ipcMain.handle("app:consumeCliOpenFolder", (event) =>
     consumePendingCliOpenFolder(event.sender.id),
+  );
+
+  ipcMain.handle("app:consumeCliOpenFile", (event) =>
+    consumePendingCliOpenFile(event.sender.id),
   );
 
   ipcMain.handle("app:openDevTools", (event) => {

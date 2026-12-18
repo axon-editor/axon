@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol } from "electron";
+import { statSync } from "node:fs";
 import path from "path";
 import { execFile } from "child_process";
 import { randomBytes, randomInt } from "crypto";
@@ -22,7 +23,7 @@ import {
 } from "./lsp/session/session";
 import { registerAppHandlers } from "./app/handlers";
 import { registerFinderSyncHandlers } from "./app/integration/finderSync";
-import { findCliOpenFolderArgument } from "./app/integration/cliOpenFolder";
+import { findCliOpenFileArgument, findCliOpenFolderArgument, hasCliOpenArgument } from "./app/integration/cliOpenFolder";
 import { consumePendingAgentResumeRequest } from "./app/resumeRequest";
 import { getAxonStateDirectory } from "./app/stateDirectory";
 import { registerDiagnosticsHandlers } from "./diagnostics/handlers";
@@ -162,8 +163,10 @@ let shutdownComplete = false;
 let shutdownPromise: Promise<void> | null = null;
 const windowSessionRestore = new Map<number, boolean>();
 const pendingCliOpenFolders = new Map<number, string>();
+const pendingCliOpenFiles = new Map<number, string>();
 const cliReadyRenderers = new Set<number>();
 let startupCliOpenFolderPath: string | null = null;
+let startupCliOpenFilePath: string | null = null;
 // Packaged launches use a process-private high port. A native crash can leave
 // axon-core orphaned after its Electron parent disappears; reusing fixed port
 // 7777 then connects the next app launch to a Core holding yesterday's secret,
@@ -293,29 +296,74 @@ function consumePendingCliOpenFolder(rendererId: number) {
   return folderPath;
 }
 
-// Queue a CLI folder open and decide which window should own it. A cold start
-// cannot create a window from `open-file` because Electron may emit that event
-// before `app.whenReady()`. In that case the normal startup window pulls the
-// queued path after React mounts. Once Axon is already running, though, `axon .`
-// should behave like a new IDE session instead of stealing the current editor,
-// so I create a fresh managed window and let its `did-finish-load` handler
-// deliver the queued folder.
-function queueCliOpenFolder(filePath: string) {
-  const folderPath = path.resolve(filePath);
+function deliverPendingCliOpenFile(rendererId: number) {
+  if (!cliReadyRenderers.has(rendererId)) return;
+  const filePath = pendingCliOpenFiles.get(rendererId);
+  if (!filePath) return;
+
+  const targetWindow = BrowserWindow.getAllWindows().find(
+    (window) => !window.isDestroyed() && window.webContents.id === rendererId,
+  );
+  if (!targetWindow || targetWindow.webContents.isDestroyed()) return;
+
+  sendToRenderer("cli:open-file", filePath, targetWindow);
+}
+
+function consumePendingCliOpenFile(rendererId: number) {
+  const filePath = pendingCliOpenFiles.get(rendererId) ?? null;
+  pendingCliOpenFiles.delete(rendererId);
+  return filePath;
+}
+
+function queueCliOpenTarget(
+  folderPath: string | null,
+  filePath: string | null,
+) {
+  const resolvedFile = filePath ? path.resolve(filePath) : null;
+  const resolvedFolder = folderPath
+    ? path.resolve(folderPath)
+    : resolvedFile
+      ? path.dirname(resolvedFile)
+      : null;
+  if (!resolvedFolder) return;
 
   // Before appMain creates its first editor window, the only BrowserWindow is
-  // the reusable boot splash. Keep the folder for that window instead of
+  // the reusable boot splash. Keep the request for that window instead of
   // creating a second editor beside it. Every later request receives its own
   // managed window and renderer-specific queue entry.
   if (!mainWindow) {
-    startupCliOpenFolderPath = folderPath;
+    startupCliOpenFolderPath = resolvedFolder;
+    startupCliOpenFilePath = resolvedFile;
     return;
   }
 
   createManagedWindow({
     restoreSession: false,
-    cliOpenFolderPath: folderPath,
+    cliOpenFolderPath: resolvedFolder,
+    cliOpenFilePath: resolvedFile,
   });
+}
+
+function queueCliOpenFolder(filePath: string) {
+  queueCliOpenTarget(path.resolve(filePath), null);
+}
+
+// Native open-file events and the CLI can point at either a workspace folder
+// or a specific file. A file request opens its parent folder as the workspace
+// and then asks the renderer to load that file as a tab.
+function queueCliOpenPath(filePath: string) {
+  const resolvedPath = path.resolve(filePath);
+  let isFile = false;
+  try {
+    isFile = statSync(resolvedPath).isFile();
+  } catch {
+    isFile = false;
+  }
+  if (isFile) {
+    queueCliOpenTarget(path.dirname(resolvedPath), resolvedPath);
+    return;
+  }
+  queueCliOpenFolder(resolvedPath);
 }
 async function confirmServiceRestart({
   service,
@@ -468,6 +516,7 @@ registerAppHandlers({
   windowSessionRestore,
   isExternalHandlerUrl,
   consumePendingCliOpenFolder,
+  consumePendingCliOpenFile,
   isDev,
 });
 if (process.platform === "darwin") {
@@ -626,6 +675,7 @@ function createManagedWindow(
   options: {
     restoreSession?: boolean;
     cliOpenFolderPath?: string | null;
+    cliOpenFilePath?: string | null;
   } = {},
 ) {
   const bootWindow = (
@@ -663,6 +713,9 @@ function createManagedWindow(
   if (options.cliOpenFolderPath) {
     pendingCliOpenFolders.set(createdWebContentsId, options.cliOpenFolderPath);
   }
+  if (options.cliOpenFilePath) {
+    pendingCliOpenFiles.set(createdWebContentsId, options.cliOpenFilePath);
+  }
 
   if (!bootWindow) {
     const closeBootSplash = () => {
@@ -683,6 +736,7 @@ function createManagedWindow(
   createdWindow.window.webContents.once("did-finish-load", () => {
     cliReadyRenderers.add(createdWebContentsId);
     deliverPendingCliOpenFolder(createdWebContentsId);
+    deliverPendingCliOpenFile(createdWebContentsId);
   });
 
   createdWindow.window.on("closed", () => {
@@ -693,6 +747,7 @@ function createManagedWindow(
     // shutdown into a scary main-process crash dialog.
     windowSessionRestore.delete(createdWebContentsId);
     pendingCliOpenFolders.delete(createdWebContentsId);
+    pendingCliOpenFiles.delete(createdWebContentsId);
     cliReadyRenderers.delete(createdWebContentsId);
     workspaceCapabilities.releaseRenderer(createdWebContentsId);
     commandSessionAllowlist.releaseRenderer(createdWebContentsId);
@@ -759,9 +814,10 @@ app.on("second-instance", async (_event, argv) => {
     sendToRenderer: broadcastToRenderers,
   });
 
+  const cliOpenFilePath = findCliOpenFileArgument(argv);
   const cliOpenFolderPath = findCliOpenFolderArgument(argv);
-  if (cliOpenFolderPath) {
-    queueCliOpenFolder(cliOpenFolderPath);
+  if (cliOpenFilePath || cliOpenFolderPath) {
+    queueCliOpenTarget(cliOpenFolderPath, cliOpenFilePath);
     void deliverPendingAgentResumeRequest();
     return;
   }
@@ -786,13 +842,20 @@ type AxonBootGlobals = typeof globalThis & {
   takePendingAxonNativeOpenPaths?: () => string[];
 };
 const bootGlobals = globalThis as AxonBootGlobals;
-bootGlobals.queueAxonNativeOpenPath = queueCliOpenFolder;
+bootGlobals.queueAxonNativeOpenPath = queueCliOpenPath;
 for (const filePath of bootGlobals.takePendingAxonNativeOpenPaths?.() ?? []) {
-  queueCliOpenFolder(filePath);
+  queueCliOpenPath(filePath);
 }
 
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return;
+
+  if (hasCliOpenArgument(process.argv)) {
+    queueCliOpenTarget(
+      findCliOpenFolderArgument(process.argv),
+      findCliOpenFileArgument(process.argv),
+    );
+  }
 
   protocol.handle("axon", async (request) => {
     const requestUrl = new URL(request.url);
@@ -845,10 +908,13 @@ app.whenReady().then(async () => {
   // consumes the CLI folder. Starting this window without restore makes the CLI
   // path the only workspace owner for that launch.
   const cliOpenFolderPath = startupCliOpenFolderPath;
+  const cliOpenFilePath = startupCliOpenFilePath;
   startupCliOpenFolderPath = null;
+  startupCliOpenFilePath = null;
   createManagedWindow({
     restoreSession: cliOpenFolderPath ? false : true,
     cliOpenFolderPath,
+    cliOpenFilePath,
   });
   void bundledServicesReady.then(() => {
     bundledCore.startWatchdog();

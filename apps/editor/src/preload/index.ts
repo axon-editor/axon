@@ -6,11 +6,7 @@
 // Exposes a controlled renderer API through contextBridge; file events are
 // pushed from the main process instead of being polled by the renderer.
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import {
-  type AppGlassMode,
-  type AxonSettings,
-  type CustomFont,
-} from "../shared/core/settings";
+import { type AppGlassMode, type AxonSettings, type CustomFont } from "../shared/core/settings";
 import { type AxonCommand } from "../shared/commands/commands";
 import {
   type TerminalSurfaceDockMode,
@@ -156,6 +152,12 @@ import type {
   SpotifyTracksResult,
 } from "../shared/extensions/spotify";
 
+const subscribeCliOpenPath = (channel: "cli:open-folder" | "cli:open-file", callback: (path: string) => void) => {
+  const listener = (_: unknown, path: string) => callback(path);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
 const EXTENSION_IPC_CHANNELS = {
   list: "extensions:list",
   activate: "extensions:activate",
@@ -210,6 +212,8 @@ contextBridge.exposeInMainWorld("axon", {
   },
   getLocalAssetUrl: (filePath: string): Promise<string> =>
     ipcRenderer.invoke("assets:getLocalUrl", filePath),
+  openLocalAsset: (filePath: string): Promise<void> =>
+    ipcRenderer.invoke("assets:openLocalFile", filePath),
   openFolder: () => ipcRenderer.invoke("dialog:openFolder"),
   authorizeWorkspaceRoot: (rootPath: string): Promise<string> =>
     ipcRenderer.invoke("workspace:authorizeKnownRoot", rootPath),
@@ -314,13 +318,10 @@ contextBridge.exposeInMainWorld("axon", {
       conversation,
       activeId,
     ),
-  onCliOpenFolder: (callback: (folderPath: string) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, folderPath: string) =>
-      callback(folderPath);
-
-    ipcRenderer.on("cli:open-folder", listener);
-    return () => ipcRenderer.removeListener("cli:open-folder", listener);
-  },
+  onCliOpenFolder: (callback: (folderPath: string) => void) => subscribeCliOpenPath("cli:open-folder", callback),
+  onCliOpenFile: (callback: (filePath: string) => void) => subscribeCliOpenPath("cli:open-file", callback),
+  consumeCliOpenFolder: () => ipcRenderer.invoke("app:consumeCliOpenFolder"),
+  consumeCliOpenFile: () => ipcRenderer.invoke("app:consumeCliOpenFile"),
   importFont: (): Promise<CustomFont | null> =>
     ipcRenderer.invoke("dialog:importFont"),
   listAvailableFonts: (): Promise<CustomFont[]> =>
@@ -777,8 +778,6 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.invoke("session:save", session),
   clearWorkspaceSession: (): Promise<void> =>
     ipcRenderer.invoke("session:clear"),
-  consumeCliOpenFolder: (): Promise<string | null> =>
-    ipcRenderer.invoke("app:consumeCliOpenFolder"),
   openDevTools: (): Promise<void> => ipcRenderer.invoke("app:openDevTools"),
   isDev: (): Promise<boolean> => ipcRenderer.invoke("app:isDev"),
   getFinderSyncEnabled: (): Promise<boolean> =>

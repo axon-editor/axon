@@ -924,6 +924,7 @@
     "mermaid": "^11.17.2",
     "minimatch": "10.2.5",
     "monaco-editor": "^0.56.0",
+    "pdfjs-dist": "^6.5.438",
     "protobufjs": "8.7.0",
     "pyright": "^1.1.410",
     "react": "^19.2.7",

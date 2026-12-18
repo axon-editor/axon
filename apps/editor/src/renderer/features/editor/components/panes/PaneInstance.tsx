@@ -8,7 +8,7 @@
 // dropping on the tab strip, editor surface, or empty pane placeholder.
 // Clicking anywhere in the pane marks it as the active pane.
 import { useDroppable } from "@dnd-kit/core";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   type AxonSettings,
   type EditorSettings,
@@ -49,6 +49,7 @@ import MediaPreview, {
   isMediaFile,
 } from "@axon-builtin-media-preview/MediaPreview";
 import BinaryFilePreview from "@axon-builtin-media-preview/BinaryFilePreview";
+import { isPdfFile } from "@axon-builtin-pdf-preview/lib/pdfFiles";
 import { isKnownBinaryFile } from "@axon-editor/shared/editor/documents/binaryFiles";
 import HtmlPreview from "@axon-builtin-html-preview/HtmlPreview";
 import ExtensionWebview from "@axon-editor/workbench/contrib/extensions/webview/ExtensionWebview";
@@ -69,6 +70,8 @@ import CodeSnapshot from "@axon-builtin-code-snapshot/CodeSnapshot";
 import { isCodeSnapshotTabPath } from "@axon-builtin-code-snapshot/lib/codeSnapshotTabs";
 import SettingsTab from "@axon-builtin-settings/settings/SettingsTab";
 import { isSettingsTabPath } from "@axon-builtin-settings/settings/lib/ui/settingsTab";
+
+const PdfPreview = lazy(() => import("@axon-builtin-pdf-preview/PdfPreview"));
 
 interface Props {
   pane: Pane;
@@ -406,6 +409,16 @@ export default function PaneInstance({
                   />
                 ) : isMediaFile(path) ? (
                   <MediaPreview filePath={path} />
+                ) : isPdfFile(path) ? (
+                  <Suspense
+                    fallback={
+                      <div className="flex h-full items-center justify-center bg-[var(--axon-editor-background)] text-[12px] text-[var(--axon-editor-foreground)] opacity-45">
+                        Loading PDF...
+                      </div>
+                    }
+                  >
+                    <PdfPreview filePath={path} />
+                  </Suspense>
                 ) : isKnownBinaryFile(path) ? (
                   <BinaryFilePreview filePath={path} />
                 ) : (

@@ -846,50 +846,66 @@ export function useAxonAppEffects({
   }, [folderPath, workspaceTrusted]);
 
   useEffect(() => {
-    // The CLI opens projects through the main process because `axon .` is
-    // launched outside the renderer. The event goes through the same
+    // The CLI opens projects and files through the main process because `axon`
+    // is launched outside the renderer. The event goes through the same
     // `getTree -> handleFolderChange` path as the folder picker so settings,
     // recent folders, Git state, file watching, and workspace trust all update
     // together instead of only replacing the folder path string.
     const handledCliFolders = new Set<string>();
-    const openCliFolder = (nextFolderPath: string) => {
+    let cliFolderOpening = false;
+    let pendingCliFile: string | null = null;
+
+    const openPendingCliFile = () => {
+      if (cliFolderOpening || !pendingCliFile) return;
+      const nextFile = pendingCliFile;
+      pendingCliFile = null;
+      handleOpenNavigationTarget({ path: nextFile, line: 1, column: 1 });
+    };
+
+    const requestCliFile = (nextFilePath: string) => {
+      pendingCliFile = nextFilePath;
+      openPendingCliFile();
+    };
+
+    const openCliFolder = async (nextFolderPath: string) => {
       if (handledCliFolders.has(nextFolderPath)) return;
       handledCliFolders.add(nextFolderPath);
+      cliFolderOpening = true;
       setLoading(true);
       appendOutput("workspace", `Opening ${nextFolderPath}`);
       markAxonPerformance("axon.workspace.cliOpen.start", { source: "cli" });
       markAxonPerformance("axon.workspace.tree.start", { source: "cli" });
-      getTree(nextFolderPath)
-        .then(async (fileTree) => {
-          markAxonPerformance("axon.workspace.tree.end", { source: "cli" });
-          measureAxonPerformance(
-            "axon.workspace.tree",
-            "axon.workspace.tree.start",
-            "axon.workspace.tree.end",
-          );
-          addRecentFolder(nextFolderPath);
-          await handleFolderChange(
-            nextFolderPath,
-            fileTree,
-            null,
-            undefined,
-            "cli",
-          );
-          markAxonPerformance("axon.workspace.cliOpen.end", { source: "cli" });
-          measureAxonPerformance(
-            "axon.workspace.cliOpen",
-            "axon.workspace.cliOpen.start",
-            "axon.workspace.cliOpen.end",
-          );
-          appendOutput("workspace", `Opened ${nextFolderPath}`, "success");
-        })
-        .catch((err) => {
-          console.error("failed to open folder from CLI:", err);
-          appendOutput("workspace", "Failed to open folder from CLI.", "error");
-        })
-        .finally(() => {
-          setLoading(false);
-        });
+      try {
+        const fileTree = await getTree(nextFolderPath);
+        markAxonPerformance("axon.workspace.tree.end", { source: "cli" });
+        measureAxonPerformance(
+          "axon.workspace.tree",
+          "axon.workspace.tree.start",
+          "axon.workspace.tree.end",
+        );
+        addRecentFolder(nextFolderPath);
+        await handleFolderChange(
+          nextFolderPath,
+          fileTree,
+          null,
+          undefined,
+          "cli",
+        );
+        markAxonPerformance("axon.workspace.cliOpen.end", { source: "cli" });
+        measureAxonPerformance(
+          "axon.workspace.cliOpen",
+          "axon.workspace.cliOpen.start",
+          "axon.workspace.cliOpen.end",
+        );
+        appendOutput("workspace", `Opened ${nextFolderPath}`, "success");
+      } catch (err) {
+        console.error("failed to open folder from CLI:", err);
+        appendOutput("workspace", "Failed to open folder from CLI.", "error");
+      } finally {
+        cliFolderOpening = false;
+        setLoading(false);
+        openPendingCliFile();
+      }
     };
 
     // Pull first, then subscribe. This handles the cold-start path where macOS
@@ -898,23 +914,37 @@ export function useAxonAppEffects({
     // the request the same way once that window is ready.
     window.axon
       .consumeCliOpenFolder()
-      .then((nextFolderPath) => {
-        if (nextFolderPath) openCliFolder(nextFolderPath);
+      .then(async (nextFolderPath) => {
+        if (nextFolderPath) await openCliFolder(nextFolderPath);
+        const nextFilePath = await window.axon.consumeCliOpenFile();
+        if (nextFilePath) requestCliFile(nextFilePath);
       })
       .catch((err) => {
-        console.error("failed to consume CLI folder request:", err);
+        console.error("failed to consume CLI open request:", err);
       });
 
-    const cleanup = window.axon.onCliOpenFolder((nextFolderPath) => {
+    const cleanupFolder = window.axon.onCliOpenFolder((nextFolderPath) => {
       // The push event intentionally does not clear the main-process queue;
       // clearing happens through the explicit consume call so a renderer reload
       // cannot accidentally lose the folder request mid-flight.
       void window.axon.consumeCliOpenFolder();
-      openCliFolder(nextFolderPath);
+      void openCliFolder(nextFolderPath);
+    });
+    const cleanupFile = window.axon.onCliOpenFile((nextFilePath) => {
+      void window.axon.consumeCliOpenFile();
+      requestCliFile(nextFilePath);
     });
 
-    return cleanup;
-  }, [appendOutput, handleFolderChange, setLoading]);
+    return () => {
+      cleanupFolder();
+      cleanupFile();
+    };
+  }, [
+    appendOutput,
+    handleFolderChange,
+    handleOpenNavigationTarget,
+    setLoading,
+  ]);
 
   useEffect(() => {
     const cleanup = window.axon.onMenuCommand(runCommand);

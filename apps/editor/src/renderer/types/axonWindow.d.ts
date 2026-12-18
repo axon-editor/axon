@@ -190,6 +190,7 @@ declare global {
       onTerminalDockRequest?: (callback: () => void) => () => void;
       dockTerminalWindow?: (handoff: TerminalWindowHandoff) => Promise<void>;
       getLocalAssetUrl: (filePath: string) => Promise<string>;
+      openLocalAsset: (filePath: string) => Promise<void>;
       openFolder: () => Promise<string | null>;
       authorizeWorkspaceRoot: (rootPath: string) => Promise<string>;
       authorizeDroppedWorkspace: (files: File[]) => Promise<string>;
@@ -247,6 +248,7 @@ declare global {
         activeId: string,
       ) => Promise<void>;
       onCliOpenFolder: (callback: (folderPath: string) => void) => () => void;
+      onCliOpenFile: (callback: (filePath: string) => void) => () => void;
       getFinderSyncEnabled: () => Promise<boolean>;
       setFinderSyncEnabled: (enabled: boolean) => Promise<boolean>;
       importFont: () => Promise<CustomFont | null>;
@@ -580,6 +582,7 @@ declare global {
       saveWorkspaceSession: (session: unknown) => Promise<void>;
       clearWorkspaceSession: () => Promise<void>;
       consumeCliOpenFolder: () => Promise<string | null>;
+      consumeCliOpenFile: () => Promise<string | null>;
       openDevTools: () => Promise<void>;
       isDev: () => Promise<boolean>;
       checkForUpdates: () => Promise<UpdateInfo>;

@@ -15,6 +15,7 @@ describe("getAssetContentType", () => {
     expect(getAssetContentType("shot.png")).toBe("image/png");
     expect(getAssetContentType("logo.svg")).toBe("image/svg+xml");
     expect(getAssetContentType("clip.webm")).toBe("video/webm");
+    expect(getAssetContentType("paper.PDF")).toBe("application/pdf");
   });
 
   it("refuses document and script content types", () => {
@@ -39,9 +40,90 @@ describe("createAssetProtocolResponse", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("image/png");
+    expect(response.headers.get("Accept-Ranges")).toBe("bytes");
+    expect(response.headers.get("Content-Length")).toBe("4");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(
       new Uint8Array([137, 80, 78, 71]),
     );
+  });
+
+  it("answers HEAD with metadata and no body", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "axon-asset-"));
+    const pdfPath = path.join(directory, "paper.pdf");
+    await writeFile(pdfPath, "%PDF-1.7");
+
+    const response = await createAssetProtocolResponse(
+      new Request("axon://local/ticket", {
+        method: "HEAD",
+        headers: { Origin: "null" },
+      }),
+      () => pdfPath,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("application/pdf");
+    expect(response.headers.get("Content-Length")).toBe("8");
+    expect(response.body).toBeNull();
+  });
+
+  it("serves byte ranges so PDF.js can page through large files", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "axon-asset-"));
+    const pdfPath = path.join(directory, "paper.pdf");
+    await writeFile(pdfPath, Buffer.from("0123456789"));
+
+    const range = await createAssetProtocolResponse(
+      new Request("axon://local/ticket", {
+        headers: { Origin: "null", Range: "bytes=2-5" },
+      }),
+      () => pdfPath,
+    );
+    expect(range.status).toBe(206);
+    expect(range.headers.get("Content-Range")).toBe("bytes 2-5/10");
+    expect(range.headers.get("Content-Length")).toBe("4");
+    expect(await range.text()).toBe("2345");
+
+    const suffix = await createAssetProtocolResponse(
+      new Request("axon://local/ticket", {
+        headers: { Origin: "null", Range: "bytes=-3" },
+      }),
+      () => pdfPath,
+    );
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers.get("Content-Range")).toBe("bytes 7-9/10");
+    expect(await suffix.text()).toBe("789");
+
+    const openEnded = await createAssetProtocolResponse(
+      new Request("axon://local/ticket", {
+        headers: { Origin: "null", Range: "bytes=7-" },
+      }),
+      () => pdfPath,
+    );
+    expect(openEnded.status).toBe(206);
+    expect(openEnded.headers.get("Content-Range")).toBe("bytes 7-9/10");
+    expect(await openEnded.text()).toBe("789");
+  });
+
+  it("rejects malformed or unsatisfiable ranges with 416", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "axon-asset-"));
+    const pdfPath = path.join(directory, "paper.pdf");
+    await writeFile(pdfPath, Buffer.from("short"));
+
+    const unsatisfiable = await createAssetProtocolResponse(
+      new Request("axon://local/ticket", {
+        headers: { Origin: "null", Range: "bytes=99-100" },
+      }),
+      () => pdfPath,
+    );
+    expect(unsatisfiable.status).toBe(416);
+    expect(unsatisfiable.headers.get("Content-Range")).toBe("bytes */5");
+
+    const multiple = await createAssetProtocolResponse(
+      new Request("axon://local/ticket", {
+        headers: { Origin: "null", Range: "bytes=0-1,3-4" },
+      }),
+      () => pdfPath,
+    );
+    expect(multiple.status).toBe(416);
   });
 
   it("answers 404 for an unknown ticket and 403 for a blocked origin", async () => {

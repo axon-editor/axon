@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { randomBytes } from "node:crypto";
-import { ipcMain } from "electron";
+import { ipcMain, shell } from "electron";
 import { type WorkspaceCapabilityRegistry } from "../workspaceCapabilities";
 
 interface LocalAssetTicket {
@@ -19,6 +19,12 @@ export function registerLocalAssetTicketHandler(
   ipcMain.handle("assets:getLocalUrl", (event, filePath: string) =>
     registry.issue(event.sender.id, filePath),
   );
+
+  ipcMain.handle("assets:openLocalFile", async (event, filePath: string) => {
+    const authorizedPath = registry.authorizeOpen(event.sender.id, filePath);
+    const openError = await shell.openPath(authorizedPath);
+    if (openError) throw new Error(openError);
+  });
 }
 
 const TICKET_LIFETIME_MS = 10 * 60 * 1000;
@@ -60,6 +66,13 @@ export class LocalAssetTicketRegistry {
     });
     this.ticketByRendererPath.set(rendererPathKey, token);
     return this.toUrl(token);
+  }
+
+  authorizeOpen(rendererId: number, requestedPath: string) {
+    return this.workspaceCapabilities.assertReadablePath(
+      rendererId,
+      requestedPath,
+    );
   }
 
   resolve(token: string) {

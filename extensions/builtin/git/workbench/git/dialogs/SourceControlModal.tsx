@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -42,6 +44,7 @@ import MediaPreview, {
   isMediaFile,
 } from "@axon-builtin-media-preview/MediaPreview";
 import BinaryFilePreview from "@axon-builtin-media-preview/BinaryFilePreview";
+import { isPdfFile } from "@axon-builtin-pdf-preview/lib/pdfFiles";
 import { isKnownBinaryFile } from "@axon-editor/shared/editor/documents/binaryFiles";
 import GitDiffEditorView from "../editor/GitDiffEditorView";
 import GitWorkflowPanel from "../panel/GitWorkflowPanel";
@@ -73,6 +76,8 @@ interface Props {
     level?: "info" | "success" | "warning" | "error",
   ) => void;
 }
+
+const PdfPreview = lazy(() => import("@axon-builtin-pdf-preview/PdfPreview"));
 
 const stateLabels: Record<GitFileState, string> = {
   modified: "M",
@@ -180,6 +185,9 @@ export default function SourceControlModal({
   onGitStatusChangedRef.current = onGitStatusChanged;
   const selectedChangeIsMedia = selectedChange
     ? isMediaFile(selectedChange.absolutePath)
+    : false;
+  const selectedChangeIsPdf = selectedChange
+    ? isPdfFile(selectedChange.absolutePath)
     : false;
   const selectedChangeIsKnownBinary = selectedChange
     ? isKnownBinaryFile(selectedChange.absolutePath)
@@ -732,6 +740,23 @@ export default function SourceControlModal({
                     </div>
                   ) : (
                     <MediaPreview filePath={selectedChange.absolutePath} />
+                  )
+                ) : selectedChangeIsPdf ? (
+                  selectedChangeIsDeleted ? (
+                    <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-[var(--axon-editor-foreground)] opacity-45">
+                      This PDF was deleted, so Axon cannot preview it from the
+                      current worktree.
+                    </div>
+                  ) : (
+                    <Suspense
+                      fallback={
+                        <div className="flex h-full items-center justify-center text-[12px] text-[var(--axon-editor-foreground)] opacity-45">
+                          Loading PDF...
+                        </div>
+                      }
+                    >
+                      <PdfPreview filePath={selectedChange.absolutePath} />
+                    </Suspense>
                   )
                 ) : selectedChangeIsKnownBinary || diff?.binary ? (
                   <BinaryFilePreview

@@ -1,0 +1,12 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) 2026 GordenArcher and Axon Editor Group. All rights reserved.
+ *  Licensed under the MIT License. See LICENSE in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+::highlight(axon-pdf-search-match) {
+  background-color: rgba(255, 196, 0, 0.36);
+}
+
+::highlight(axon-pdf-search-active) {
+  background-color: rgba(255, 122, 24, 0.58);
+}

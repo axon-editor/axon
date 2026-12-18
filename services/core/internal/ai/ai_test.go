@@ -126,6 +126,7 @@ func TestBuildMessagesMentionsWorkbenchToolsWhenProvided(t *testing.T) {
 	system := messages[0].Content
 	for _, expected := range []string{
 		"open_file",
+		"open_pdf",
 		"close_file",
 		"open_problems",
 		"Reading a file with read_file does not open it",

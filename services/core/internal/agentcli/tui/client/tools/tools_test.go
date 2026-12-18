@@ -31,6 +31,12 @@ func TestLocalDefinitionsExposeMutatingTools(t *testing.T) {
 	if NeedsApproval("read_file") {
 		t.Fatal("read_file should not require approval")
 	}
+	if !IsLocalTool(OpenPdfTool) {
+		t.Fatal("open_pdf should be a local tool")
+	}
+	if NeedsApproval(OpenPdfTool) {
+		t.Fatal("open_pdf should not require approval")
+	}
 }
 
 func TestApprovalDetailsForCommand(t *testing.T) {
@@ -63,5 +69,60 @@ func TestExecuteWriteFileWithoutCore(t *testing.T) {
 	}
 	if string(raw) != "hello" {
 		t.Fatalf("file content = %q", raw)
+	}
+}
+
+func TestExecuteOpenPdf(t *testing.T) {
+	root := t.TempDir()
+	documents := filepath.Join(root, "docs")
+	if err := os.MkdirAll(documents, 0o755); err != nil {
+		t.Fatalf("create docs dir: %v", err)
+	}
+	pdfPath := filepath.Join(documents, "spec.pdf")
+	if err := os.WriteFile(pdfPath, []byte("%PDF-1.7"), 0o644); err != nil {
+		t.Fatalf("write pdf: %v", err)
+	}
+
+	var openedPath string
+	originalOpen := openPDFFile
+	openPDFFile = func(path string) error {
+		openedPath = path
+		return nil
+	}
+	t.Cleanup(func() { openPDFFile = originalOpen })
+
+	result := Execute(context.Background(), "", root, OpenPdfTool, json.RawMessage(
+		`{"path":"docs/spec.pdf"}`,
+	))
+	if !result.OK {
+		t.Fatalf("open_pdf failed: %s", result.Content)
+	}
+	if openedPath != pdfPath {
+		t.Fatalf("opened path = %q, want %q", openedPath, pdfPath)
+	}
+	if !strings.Contains(result.Content, "docs/spec.pdf") {
+		t.Fatalf("result does not mention relative path: %q", result.Content)
+	}
+}
+
+func TestExecuteOpenPdfRejectsNonPdf(t *testing.T) {
+	root := t.TempDir()
+	notePath := filepath.Join(root, "notes.txt")
+	if err := os.WriteFile(notePath, []byte("not a pdf"), 0o644); err != nil {
+		t.Fatalf("write note: %v", err)
+	}
+
+	originalOpen := openPDFFile
+	openPDFFile = func(string) error {
+		t.Fatal("opener should not run for non-PDF files")
+		return nil
+	}
+	t.Cleanup(func() { openPDFFile = originalOpen })
+
+	result := Execute(context.Background(), "", root, OpenPdfTool, json.RawMessage(
+		`{"path":"notes.txt"}`,
+	))
+	if result.OK {
+		t.Fatalf("expected non-PDF rejection, got %q", result.Content)
 	}
 }

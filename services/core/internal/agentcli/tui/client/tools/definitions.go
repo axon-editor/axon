@@ -17,6 +17,7 @@ const (
 	WriteFileTool       = "write_file"
 	CreateDirectoryTool = "create_directory"
 	RunCommandTool      = "run_command"
+	OpenPdfTool         = "open_pdf"
 )
 
 // Definitions merges core's read-only workspace tools with the mutating tools
@@ -65,6 +66,16 @@ func LocalDefinitions() []ai.ProjectToolDefinition {
 				}, "command", "description"),
 			},
 		},
+		{
+			Type: "function",
+			Function: ai.ProjectToolFunction{
+				Name:        OpenPdfTool,
+				Description: "Open a PDF file from the workspace in the Axon desktop editor's PDF viewer. Use this when the user asks to view or open a PDF.",
+				Parameters: objectSchema(map[string]any{
+					"path": stringProperty("Workspace-relative or absolute path to a .pdf file."),
+				}, "path"),
+			},
+		},
 	}
 }
 
@@ -80,6 +91,17 @@ func NeedsApproval(name string) bool {
 func IsWorkspaceTool(name string) bool {
 	switch name {
 	case "list_files", "glob", "grep", "read_file", "search_project":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsLocalTool reports whether the CLI executes the tool itself rather than
+// forwarding it to core's read-only workspace endpoint.
+func IsLocalTool(name string) bool {
+	switch name {
+	case WriteFileTool, CreateDirectoryTool, RunCommandTool, OpenPdfTool:
 		return true
 	default:
 		return false

@@ -114,6 +114,15 @@ export default defineConfig({
         "media-preview",
         "workbench",
       ),
+      "@axon-builtin-pdf-preview": path.resolve(
+        __dirname,
+        "..",
+        "..",
+        "extensions",
+        "builtin",
+        "pdf-preview",
+        "workbench",
+      ),
       "@axon-builtin-tasks": path.resolve(
         __dirname,
         "..",
@@ -300,7 +309,7 @@ export default defineConfig({
     // bundle created before that correction existed. Serving xterm directly
     // guarantees development and production execute the same patched module;
     // the stale optimized bundle was why restarting Axon did not fix lost rows.
-    exclude: ["monaco-editor", "@xterm/xterm"],
+    exclude: ["monaco-editor", "@xterm/xterm", "pdfjs-dist"],
   },
   // The renderer lives under src/renderer, but Axon's static assets live at
   // editor/public so they can be shared by the app icon, release packaging, and

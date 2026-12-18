@@ -135,6 +135,19 @@ export const AI_UI_TOOL_SPECS: AiUiToolSpec[] = [
     required: ["path"],
   },
   {
+    name: "open_pdf",
+    title: "Open PDF",
+    description:
+      "Open a PDF in Axon's built-in PDF viewer. Use this instead of open_file when the user asks to view or open a PDF document.",
+    parameters: {
+      path: {
+        type: "string",
+        description: "Absolute path or path relative to the workspace root.",
+      },
+    },
+    required: ["path"],
+  },
+  {
     name: "create_directory",
     title: "Create folder",
     description:
