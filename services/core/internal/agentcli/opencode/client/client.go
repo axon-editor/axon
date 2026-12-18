@@ -28,15 +28,21 @@ type Client struct {
 	baseURL       string
 	authorization string
 	http          *http.Client
+	streamHTTP    *http.Client
 }
 
 // New binds a client to one managed server. The password is captured here so
 // callers cannot accidentally mix a handle from one workspace with another.
 func New(handle *server.Handle) *Client {
+	transport := http.DefaultTransport
 	return &Client{
 		baseURL:       handle.BaseURL,
 		authorization: handle.Authorization(),
-		http:          &http.Client{Timeout: requestTimeout},
+		http:          &http.Client{Timeout: requestTimeout, Transport: transport},
+		// The SSE event connection stays open for the entire model turn. Giving
+		// it the REST timeout cancels otherwise healthy generations after one
+		// minute; the request context remains the explicit cancellation path.
+		streamHTTP: &http.Client{Transport: transport},
 	}
 }
 
@@ -228,7 +234,7 @@ func (c *Client) Events(ctx context.Context) (io.ReadCloser, error) {
 	}
 	request.Header.Set("Authorization", c.authorization)
 	request.Header.Set("Accept", "text/event-stream")
-	response, err := c.http.Do(request)
+	response, err := c.streamHTTP.Do(request)
 	if err != nil {
 		return nil, err
 	}
