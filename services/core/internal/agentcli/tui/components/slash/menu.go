@@ -8,11 +8,12 @@ import (
 	"strings"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/fuzzy"
-	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
-	"github.com/charmbracelet/lipgloss"
 )
 
-const descriptionPenalty = 500
+const (
+	descriptionPenalty = 500
+	maxVisibleCommands = 6
+)
 
 type Command struct {
 	Name        string
@@ -106,57 +107,12 @@ func (m Menu) Len() int {
 
 func (m Menu) Height() int {
 	visible := m.Len()
-	if visible > 6 {
-		visible = 6
+	if visible > maxVisibleCommands {
+		visible = maxVisibleCommands
 	}
-	return visible + 2
-}
-
-func (m Menu) View(width int) string {
-	width = max(20, width)
-	visible := m.Len()
-	if visible > 6 {
-		visible = 6
+	if visible < 1 {
+		visible = 1
 	}
-
-	rows := make([]string, 0, visible+2)
-	rows = append(rows, theme.Header.Render("Commands"))
-	nameWidth := 14
-	for index := 0; index < visible; index++ {
-		command := m.commands[index]
-		prefix := "  "
-		if index == m.selected {
-			prefix = "› "
-		}
-		name := "/" + command.Name
-		namePadding := max(1, nameWidth-lipgloss.Width(name))
-		description := command.Description
-		available := width - 2 - nameWidth
-		description = truncate(description, max(8, available))
-
-		if index == m.selected {
-			line := prefix + name + strings.Repeat(" ", namePadding) + description
-			line += strings.Repeat(" ", max(0, width-lipgloss.Width(line)))
-			rows = append(rows, theme.PickerSelected.Render(line))
-			continue
-		}
-		rows = append(rows, prefix+name+strings.Repeat(" ", namePadding)+
-			theme.Subtle.Render(description))
-	}
-	rows = append(rows, theme.Subtle.Render("↑/↓ move · tab complete · enter run"))
-	return lipgloss.NewStyle().Width(width).Render(strings.Join(rows, "\n"))
-}
-
-func truncate(value string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	runes := []rune(value)
-	if len(runes) <= width {
-		return value
-	}
-	if width == 1 {
-		return "…"
-	}
-	return string(runes[:width-1]) + "…"
+	// Top and bottom spacing, header, command rows, and keyboard hints.
+	return visible + 4
 }

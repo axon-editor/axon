@@ -14,20 +14,29 @@ func TestSlashMenuFiltersCommands(t *testing.T) {
 		t.Fatal("slash menu did not open")
 	}
 	command, ok := state.SelectedCommand()
-	if !ok || command.Name != "model" {
+	if !ok || command.Name != "models" {
 		t.Fatalf("selected command = %#v", command)
 	}
 }
 
 func TestSlashMenuClosesForArguments(t *testing.T) {
 	state := New()
-	state.SetValue("/model")
+	state.SetValue("/models")
 	if !state.Open {
 		t.Fatal("slash menu did not open for a bare command")
 	}
-	state.SetValue("/model sonnet")
+	state.SetValue("/models sonnet")
 	if state.Open {
 		t.Fatal("slash menu stayed open once arguments were typed")
+	}
+}
+
+func TestSlashMenuKeepsLegacyModelAlias(t *testing.T) {
+	state := New()
+	state.SetValue("/model")
+	command, ok := state.SelectedCommand()
+	if !ok || command.Name != "models" {
+		t.Fatalf("legacy alias selected %#v", command)
 	}
 }
 

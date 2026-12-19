@@ -40,14 +40,19 @@ func New() State {
 		}
 		return "  "
 	})
-	// The textarea's default cursor line paints a background behind the line
-	// being typed. The composer should stay transparent.
+	// The textarea shares the ash panel surface with the slash menu. The
+	// cursor line stays unpainted so it inherits that surface instead of
+	// stacking a second background behind the current line.
+	input.FocusedStyle.Base = theme.PanelSurface
+	input.BlurredStyle.Base = theme.PanelSurface
 	input.FocusedStyle.CursorLine = lipgloss.NewStyle()
 	input.BlurredStyle.CursorLine = lipgloss.NewStyle()
 	input.FocusedStyle.Prompt = theme.Prompt
 	input.BlurredStyle.Prompt = theme.Prompt
 	input.FocusedStyle.Placeholder = theme.Subtle
+	input.BlurredStyle.Placeholder = theme.Subtle
 	input.FocusedStyle.Text = theme.Foreground
+	input.BlurredStyle.Text = theme.Foreground
 	input.CharLimit = 0
 	input.ShowLineNumbers = false
 	input.SetHeight(3)

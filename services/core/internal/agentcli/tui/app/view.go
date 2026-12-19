@@ -4,21 +4,13 @@
 package app
 
 import (
-	"fmt"
-	"strconv"
 	"strings"
 
+	usageview "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/usage"
 	questionview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/question"
 	transcriptview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/transcript"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/charmbracelet/lipgloss"
-)
-
-const (
-	tokensPerThousand    = 1_000
-	tokensPerMillion     = 1_000_000
-	percentScale         = 100
-	subCentCostThreshold = 0.01
 )
 
 // layout recalculates the transcript height after a resize, a composer growth,
@@ -183,7 +175,7 @@ func (m Model) renderStatusLine() string {
 		left = style.Render("·") + " " + style.Render(status)
 	}
 
-	return m.alignStatus(left, m.usageLabel())
+	return m.alignStatus(left, usageview.Label(m.usage))
 }
 
 // alignStatus pins usage to the right edge so token counts do not move when the
@@ -208,64 +200,6 @@ func (m Model) alignStatus(left, usage string) string {
 	return left + strings.Repeat(" ", max(0, padding)) + right
 }
 
-// usageLabel condenses the provider's counters into the one line the footer has
-// room for. Input and output are shown separately so cache and reasoning fields
-// do not crowd out the numbers most turns are judged by.
-func (m Model) usageLabel() string {
-	usage := m.usage
-	if usage == nil {
-		return ""
-	}
-
-	parts := make([]string, 0, 3)
-	if usage.InputTokens > 0 || usage.OutputTokens > 0 {
-		parts = append(
-			parts,
-			formatTokens(usage.InputTokens)+"↑ "+formatTokens(usage.OutputTokens)+"↓",
-		)
-	}
-	if usage.ContextLimit > 0 && usage.ContextMeasured > 0 {
-		percent := usage.ContextMeasured * percentScale / usage.ContextLimit
-		label := fmt.Sprintf("ctx %d%%", percent)
-		// The tilde marks values OpenCode estimated from text instead of
-		// measuring from prompt parts, so users know how far to trust it.
-		if usage.ContextEstimated {
-			label = fmt.Sprintf("ctx ~%d%%", percent)
-		}
-		parts = append(parts, label)
-	}
-	if usage.CostUSD > 0 {
-		parts = append(parts, formatCost(usage.CostUSD))
-	}
-	return strings.Join(parts, " · ")
-}
-
-// formatTokens keeps the footer stable as counts grow: three significant shapes
-// instead of a number that changes width on every step.
-func formatTokens(count int64) string {
-	switch {
-	case count >= tokensPerMillion:
-		return trimTrailingZero(float64(count)/tokensPerMillion) + "M"
-	case count >= tokensPerThousand:
-		return trimTrailingZero(float64(count)/tokensPerThousand) + "k"
-	default:
-		return strconv.FormatInt(count, 10)
-	}
-}
-
-func trimTrailingZero(value float64) string {
-	return strings.TrimSuffix(strconv.FormatFloat(value, 'f', 1, 64), ".0")
-}
-
-// formatCost keeps sub-cent costs visible. Rounding everything to cents made a
-// cheap turn look free even though the provider charged for it.
-func formatCost(cost float64) string {
-	if cost < subCentCostThreshold {
-		return fmt.Sprintf("$%.4f", cost)
-	}
-	return fmt.Sprintf("$%.2f", cost)
-}
-
 func (m Model) renderComposer() string {
 	width := max(20, m.width)
 	innerWidth := max(16, width-4)
@@ -280,14 +214,16 @@ func (m Model) renderComposer() string {
 	for index := 0; index < height; index++ {
 		line := ""
 		if index < len(lines) {
-			line = lines[index]
+			line = paintPanelBackground(lines[index])
 		}
 		padding := innerWidth - lipgloss.Width(line)
 		if padding < 0 {
 			padding = 0
 		}
 		rows = append(rows, border.Render("│")+
-			" "+line+strings.Repeat(" ", padding)+" "+
+			theme.PanelSurface.Render(" ")+
+			line+
+			theme.PanelSurface.Render(strings.Repeat(" ", padding)+" ")+
 			border.Render("│"))
 	}
 	bottom := border.Render(
@@ -297,6 +233,23 @@ func (m Model) renderComposer() string {
 		append(append([]string{top}, rows...), bottom),
 		"\n",
 	)
+}
+
+// paintPanelBackground reapplies the panel's background after every ANSI reset
+// inside the textarea view. The textarea styles each prompt, cursor, and text
+// segment independently, and those resets would otherwise expose the terminal
+// background across the rest of the input row.
+func paintPanelBackground(line string) string {
+	const ansiReset = "\x1b[0m"
+	sample := theme.PanelSurface.Render("x")
+	index := strings.IndexByte(sample, 'x')
+	if index <= 0 {
+		return line
+	}
+	background := sample[:index]
+	line = strings.ReplaceAll(line, ansiReset, ansiReset+background)
+	line = strings.ReplaceAll(line, "\x1b[m", "\x1b[m"+background)
+	return background + line + ansiReset
 }
 
 func (m Model) renderComposerHints() string {

@@ -4,9 +4,11 @@
 package slash
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -39,8 +41,47 @@ func TestMenuMovesAndWraps(t *testing.T) {
 	if command.Name != "b" {
 		t.Fatalf("wrapped selection = %q", command.Name)
 	}
-	if menu.Height() != 4 {
+	if menu.Height() != 6 {
 		t.Fatalf("menu height = %d", menu.Height())
+	}
+}
+
+func TestMenuScrollingKeepsSelectionVisible(t *testing.T) {
+	commands := make([]Command, 0, 8)
+	for index := 1; index <= 8; index++ {
+		commands = append(commands, Command{
+			Name:        fmt.Sprintf("cmd%d", index),
+			Description: "Run command",
+		})
+	}
+	menu := New(commands, "")
+	for step := 0; step < 7; step++ {
+		menu.Move(1)
+	}
+
+	view := ansi.Strip(menu.View(80))
+	lines := strings.Split(view, "\n")
+	if len(lines) != menu.Height() {
+		t.Fatalf("view lines = %d, height = %d", len(lines), menu.Height())
+	}
+	for index, line := range lines {
+		if lipgloss.Width(line) != 80 {
+			t.Fatalf("line %d width = %d, want 80: %q", index, lipgloss.Width(line), line)
+		}
+	}
+	if strings.TrimSpace(lines[0]) != "" ||
+		strings.TrimSpace(lines[len(lines)-1]) != "" {
+		t.Fatalf("menu is missing top/bottom spacing:\n%s", view)
+	}
+	for _, expected := range []string{"Commands 8/8", "▌ /cmd8", "enter run"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("scrolled menu is missing %q:\n%s", expected, view)
+		}
+	}
+	for _, unexpected := range []string{"/cmd1 ", "▟", "▙", "▜", "▛"} {
+		if strings.Contains(view, unexpected) {
+			t.Fatalf("menu unexpectedly contains %q:\n%s", unexpected, view)
+		}
 	}
 }
 

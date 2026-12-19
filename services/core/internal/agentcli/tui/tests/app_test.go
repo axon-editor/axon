@@ -122,7 +122,7 @@ func TestSlashModelSelectsExactIDImmediately(t *testing.T) {
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	model = updated.(app.Model)
-	model = typeText(model, "/model opencode/beam-free")
+	model = typeText(model, "/models opencode/beam-free")
 	model, _ = press(model, tea.KeyEnter)
 
 	view := ansi.Strip(model.View())
@@ -150,7 +150,7 @@ func TestSlashModelFiltersCatalog(t *testing.T) {
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	model = updated.(app.Model)
-	model = typeText(model, "/model beam")
+	model = typeText(model, "/models beam")
 	model, _ = press(model, tea.KeyEnter)
 
 	view := ansi.Strip(model.View())
@@ -169,11 +169,109 @@ func TestSlashModelReportsEmptyFilter(t *testing.T) {
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	model = updated.(app.Model)
-	model = typeText(model, "/model zzz")
+	model = typeText(model, "/models zzz")
 	model, _ = press(model, tea.KeyEnter)
 
 	if !strings.Contains(ansi.Strip(model.View()), `No models match "zzz".`) {
 		t.Fatalf("empty model filter did not explain itself:\n%s", model.View())
+	}
+}
+
+func TestModelsPickerFiltersWhileTyping(t *testing.T) {
+	catalog := []ai.ModelInfo{
+		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
+		{
+			ID:            "opencode/beam-free",
+			Label:         "Beam Free",
+			ProviderLabel: "OpenCode",
+			Backend:       "opencode",
+			ProviderID:    "opencode",
+			ModelID:       "beam-free",
+			Available:     true,
+		},
+		{
+			ID:            "opencode/other",
+			Label:         "Other",
+			ProviderLabel: "OpenCode",
+			Backend:       "opencode",
+			ProviderID:    "opencode",
+			ModelID:       "other",
+			Available:     true,
+		},
+	}
+	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	model = updated.(app.Model)
+	model = typeText(model, "/models")
+	model, _ = press(model, tea.KeyEnter)
+
+	model = typeText(model, "beam")
+	view := ansi.Strip(model.View())
+	if !strings.Contains(view, "Filter  beam") || !strings.Contains(view, "Beam Free") {
+		t.Fatalf("typed filter did not narrow models:\n%s", view)
+	}
+	if strings.Contains(view, "Axon Code") || strings.Contains(view, "Other") {
+		t.Fatalf("filtered picker still shows non-matching models:\n%s", view)
+	}
+
+	model = typeText(model, "zzz")
+	if !strings.Contains(ansi.Strip(model.View()), `No models match "beamzzz".`) {
+		t.Fatalf("empty filter did not explain itself:\n%s", model.View())
+	}
+
+	model, _ = press(model, tea.KeyEsc)
+	if strings.Contains(ansi.Strip(model.View()), "Filter  beamzzz") {
+		t.Fatalf("Escape did not clear the picker filter:\n%s", model.View())
+	}
+	model, _ = press(model, tea.KeyEsc)
+	if strings.Contains(ansi.Strip(model.View()), "Filter  ") {
+		t.Fatalf("second Escape did not close the picker:\n%s", model.View())
+	}
+}
+
+func TestSlashUsageShowsReportedCounters(t *testing.T) {
+	model := sizedModel(t, false, nil)
+	updated, _ := model.HandleStreamEvent(client.Event{
+		Kind: client.Usage,
+		Usage: &client.UsageInfo{
+			InputTokens:      1_200,
+			OutputTokens:     300,
+			ReasoningTokens:  40,
+			CacheReadTokens:  800,
+			CacheWriteTokens: 100,
+			CostUSD:          0.0042,
+			ContextMeasured:  34_000,
+			ContextLimit:     100_000,
+			ContextEstimated: true,
+		},
+	})
+	model = updated.(app.Model)
+	model = typeText(model, "/usage")
+	model, _ = press(model, tea.KeyEnter)
+
+	view := ansi.Strip(model.View())
+	for _, expected := range []string{
+		"Input tokens: 1200",
+		"Output tokens: 300",
+		"Reasoning tokens: 40",
+		"Cache read: 800",
+		"Cache write: 100",
+		"Context: 34000 / 100000 (34%, estimated)",
+		"Cost: $0.0042",
+	} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("usage report is missing %q:\n%s", expected, view)
+		}
+	}
+}
+
+func TestSlashUsageWithoutReportedUsage(t *testing.T) {
+	model := sizedModel(t, false, nil)
+	model = typeText(model, "/usage")
+	model, _ = press(model, tea.KeyEnter)
+
+	if !strings.Contains(ansi.Strip(model.View()), "No usage reported for this session yet.") {
+		t.Fatalf("empty usage report was missing:\n%s", model.View())
 	}
 }
 
@@ -201,7 +299,7 @@ func TestModelsRefreshedMessageUpdatesCatalog(t *testing.T) {
 	})
 	model = updated.(app.Model)
 
-	model = typeText(model, "/model opencode/fresh")
+	model = typeText(model, "/models opencode/fresh")
 	model, _ = press(model, tea.KeyEnter)
 	if !strings.Contains(ansi.Strip(model.View()), "Model: Fresh") {
 		t.Fatalf("refreshed model was not selectable:\n%s", model.View())

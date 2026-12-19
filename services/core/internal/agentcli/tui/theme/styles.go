@@ -19,6 +19,7 @@ const (
 	HexCodeSurface   = "#080c12"
 	HexInlineSurface = "#1b2432"
 	HexToolSurface   = "#0b1118"
+	HexPanelSurface  = "#2b2d30"
 )
 
 // Axon Dark palette. Keeping the CLI tied to the editor tokens means the
@@ -47,6 +48,8 @@ var (
 	ToolError  = lipgloss.NewStyle().Foreground(lipgloss.Color(HexError))
 	ToolActive = lipgloss.NewStyle().Foreground(lipgloss.Color(HexCyan))
 	ToolResult = lipgloss.NewStyle().Foreground(lipgloss.Color(HexText))
+	// Shared ash background for floating command lists and the composer input.
+	PanelSurface = lipgloss.NewStyle().Background(lipgloss.Color(HexPanelSurface))
 )
 
 // The approval panel is the only remaining surface. The transcript itself is

@@ -4,8 +4,10 @@
 package model
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/GordenArcher/axon-core/internal/agentcli/tui/fuzzy"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/GordenArcher/axon-core/internal/ai"
 	"github.com/charmbracelet/lipgloss"
@@ -15,6 +17,8 @@ import (
 // row slice, headers included, so scrolling stays aligned with what is drawn;
 // navigation skips the headers explicitly.
 type Picker struct {
+	models    []ai.ModelInfo
+	query     string
 	rows      []Row
 	selected  int
 	currentID string
@@ -25,19 +29,71 @@ type Picker struct {
 // disappeared from the catalog, the first selectable row becomes the anchor so
 // Enter cannot land on a heading.
 func New(models []ai.ModelInfo, currentID string) Picker {
-	rows := groupedRows(models)
-	picker := Picker{
-		rows:      rows,
-		currentID: currentID,
-		selected:  firstModelRow(rows),
-	}
-	for index, row := range rows {
+	picker := Picker{models: models, currentID: currentID}
+	picker.refilter()
+	for index, row := range picker.rows {
 		if !row.Header && row.Model.ID == currentID {
 			picker.selected = index
 			break
 		}
 	}
 	return picker
+}
+
+func (m *Picker) refilter() {
+	m.rows = groupedRows(filterCatalog(m.models, m.query))
+	m.selected = firstModelRow(m.rows)
+	m.offset = 0
+}
+
+func filterCatalog(models []ai.ModelInfo, query string) []ai.ModelInfo {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return models
+	}
+	// Matching label, id, and provider mirrors the /models argument filter so
+	// typing a provider or model abbreviation narrows the same way.
+	return fuzzy.FilterFields(models, query, func(model ai.ModelInfo) []string {
+		return []string{model.Label, model.ID, model.ProviderLabel}
+	})
+}
+
+func (m Picker) Query() string {
+	return m.query
+}
+
+func (m *Picker) AppendQuery(value string) {
+	if value == "" {
+		return
+	}
+	m.query += value
+	m.refilter()
+}
+
+func (m *Picker) Backspace() {
+	if m.query == "" {
+		return
+	}
+	runes := []rune(m.query)
+	m.query = string(runes[:len(runes)-1])
+	m.refilter()
+}
+
+func (m *Picker) ClearQuery() {
+	if m.query == "" {
+		return
+	}
+	m.query = ""
+	m.refilter()
+}
+
+func (m *Picker) SetQuery(query string) {
+	query = strings.TrimSpace(query)
+	if query == m.query {
+		return
+	}
+	m.query = query
+	m.refilter()
 }
 
 // firstModelRow exists because rows can start with a provider heading. A zero
@@ -109,15 +165,8 @@ func (m Picker) SelectedAvailable() bool {
 func (m Picker) View(width, height int) string {
 	width = max(20, width)
 	height = max(4, height)
-	if len(m.rows) == 0 {
-		return lipgloss.JoinVertical(
-			lipgloss.Left,
-			theme.Header.Render("Models"),
-			theme.Subtle.Render("No models reported by the runtime."),
-		)
-	}
 
-	visible := height - 2
+	visible := height - 3
 	if visible < 1 {
 		visible = 1
 	}
@@ -128,33 +177,54 @@ func (m Picker) View(width, height int) string {
 		m.offset = m.selected - visible + 1
 	}
 
-	rows := make([]string, 0, visible+2)
+	rows := make([]string, 0, visible+3)
 	rows = append(rows, theme.Header.Render("Models"))
-	for index := m.offset; index < len(m.rows) && index < m.offset+visible; index++ {
-		row := m.rows[index]
-		if row.Header {
-			rows = append(rows, "  "+theme.Subtle.Render(row.Label))
-			continue
+	rows = append(rows, m.renderSearch())
+	if len(m.rows) == 0 {
+		message := "No models reported by the runtime."
+		if strings.TrimSpace(m.query) != "" {
+			message = fmt.Sprintf("No models match %q.", m.query)
 		}
+		rows = append(rows, theme.Subtle.Render(message))
+	} else {
+		for index := m.offset; index < len(m.rows) && index < m.offset+visible; index++ {
+			row := m.rows[index]
+			if row.Header {
+				rows = append(rows, "  "+theme.Subtle.Render(row.Label))
+				continue
+			}
 
-		prefix := "  "
-		if index == m.selected {
-			prefix = "› "
+			prefix := "  "
+			if index == m.selected {
+				prefix = "› "
+			}
+			status := ""
+			if !row.Model.Available {
+				status = "  " + theme.Subtle.Render("not installed")
+			}
+			if row.Model.ID == m.currentID {
+				status += "  " + theme.Subtle.Render("current")
+			}
+			line := prefix + row.Label + "  " + theme.Subtle.Render(row.Model.ID) + status
+			if index == m.selected {
+				line = theme.PickerSelected.Render(line)
+			}
+			rows = append(rows, line)
 		}
-		status := ""
-		if !row.Model.Available {
-			status = "  " + theme.Subtle.Render("not installed")
-		}
-		if row.Model.ID == m.currentID {
-			status += "  " + theme.Subtle.Render("current")
-		}
-		line := prefix + row.Label + "  " + theme.Subtle.Render(row.Model.ID) + status
-		if index == m.selected {
-			line = theme.PickerSelected.Render(line)
-		}
-		rows = append(rows, line)
 	}
-	rows = append(rows, theme.Subtle.Render("↑/↓ move · enter select · esc close"))
+	if m.query == "" {
+		rows = append(rows, theme.Subtle.Render("type to filter · ↑/↓ move · enter select · esc close"))
+	} else {
+		rows = append(rows, theme.Subtle.Render("↑/↓ move · enter select · esc clear filter"))
+	}
 
 	return lipgloss.NewStyle().Width(width).Render(strings.Join(rows, "\n"))
+}
+
+func (m Picker) renderSearch() string {
+	label := theme.Subtle.Render("Filter  ")
+	if m.query == "" {
+		return label + theme.Subtle.Render("type to filter…")
+	}
+	return label + theme.ToolActive.Render(m.query)
 }

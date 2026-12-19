@@ -12,6 +12,7 @@ import (
 	"github.com/GordenArcher/axon-core/internal/agentcli/configstore"
 	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
 	apptranscript "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/transcript"
+	appusage "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/usage"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client/agent"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/components"
@@ -155,10 +156,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.models = msg.Models
-		// An open picker holds its own copy of the rows. Rebuilding it keeps
-		// the overlay from showing a model that just disappeared.
+		// An open picker holds its own catalog copy. Rebuilding it with the
+		// active filter keeps the overlay from showing stale models while the
+		// user is still typing.
 		if m.pickerOpen {
+			query := m.picker.Query()
 			m.picker = modelpicker.New(msg.Models, m.modelID)
+			m.picker.SetQuery(query)
 		}
 		return m, nil
 
@@ -286,7 +290,7 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 		m.decisions = nil
 		m.status = "Ready"
 		m.usage = nil
-	case "model", "choose":
+	case "models", "model", "choose":
 		if len(m.models) == 0 {
 			m.conversation.Messages = append(m.conversation.Messages, components.Message{
 				Role:    "assistant",
@@ -294,8 +298,7 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 			})
 			break
 		}
-		catalog := filterModels(m.models, args)
-		if len(catalog) == 0 {
+		if args != "" && len(filterModels(m.models, args)) == 0 {
 			m.conversation.Messages = append(m.conversation.Messages, components.Message{
 				Role:    "assistant",
 				Content: fmt.Sprintf("No models match %q.", args),
@@ -308,7 +311,8 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 			m.updateTranscript()
 			return m, nil
 		}
-		m.picker = modelpicker.New(catalog, m.modelID)
+		m.picker = modelpicker.New(m.models, m.modelID)
+		m.picker.SetQuery(args)
 		m.pickerOpen = true
 		m.status = "Select a model"
 		if args != "" {
@@ -348,6 +352,11 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 				"Messages: " + fmt.Sprintf("%d", len(m.conversation.Messages)),
 			}, "\n"),
 		})
+	case "usage":
+		m.conversation.Messages = append(m.conversation.Messages, components.Message{
+			Role:    "assistant",
+			Content: appusage.Report(m.usage),
+		})
 	case "help", "?":
 		m.conversation.Messages = append(m.conversation.Messages, components.Message{
 			Role: "assistant",
@@ -355,10 +364,11 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 				"Commands:",
 				"/new               start a new conversation",
 				"/clear             clear the transcript and start new",
-				"/model [query]     choose a model, optionally filtered",
+				"/models [query]    choose a model, optionally filtered",
 				"/resume [query]    resume a conversation, optionally filtered",
 				"/select            enter selection mode for copy",
 				"/status            show session details",
+				"/usage             show token, context, and cost usage",
 				"/help              show this list",
 				"/quit              exit Axon",
 				"",
@@ -391,7 +401,7 @@ func splitSlash(prompt string) (string, string) {
 }
 
 // filterModels accepts abbreviations across the label, id, and provider so
-// "/model oc beam" narrows quickly without requiring the exact model name.
+// "/models oc beam" narrows quickly without requiring the exact model name.
 // Each field is scored separately so a query cannot match across two fields by
 // accident.
 func filterModels(models []ai.ModelInfo, query string) []ai.ModelInfo {
@@ -403,7 +413,7 @@ func filterModels(models []ai.ModelInfo, query string) []ai.ModelInfo {
 	})
 }
 
-// exactModel lets "/model opencode/beam-free" switch in one step. Fuzzy
+// exactModel lets "/models opencode/beam-free" switch in one step. Fuzzy
 // filtering still opens the picker because a near match is not safe to apply
 // without letting the user confirm.
 func exactModel(models []ai.ModelInfo, query string) (ai.ModelInfo, bool) {
@@ -501,26 +511,43 @@ func (m Model) updateSessionPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // updatePicker writes the selected model to config as soon as it is chosen.
 // The next terminal launch then starts on the model the user last used instead
-// of the default Axon model.
+// of the default Axon model. Typing edits the picker filter directly, and
+// Escape clears the filter before closing the overlay.
 func (m Model) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
+		if m.picker.Query() != "" {
+			m.picker.ClearQuery()
+			return m, nil
+		}
 		m.pickerOpen = false
 		m.status = "Ready"
-	case "up", "k":
+	case "up":
 		m.picker.Move(-1)
-	case "down", "j":
+	case "down":
 		m.picker.Move(1)
 	case "enter":
-		if id := m.picker.SelectedID(); id != "" {
-			if !m.picker.SelectedAvailable() {
-				m.status = "Model is not installed"
-				return m, nil
-			}
-			m.assignModel(id)
+		id := m.picker.SelectedID()
+		if id == "" {
+			return m, nil
 		}
+		if !m.picker.SelectedAvailable() {
+			m.status = "Model is not installed"
+			return m, nil
+		}
+		m.assignModel(id)
 		m.status = "Ready"
 		m.pickerOpen = false
+	case "backspace", "ctrl+h":
+		m.picker.Backspace()
+	case "ctrl+u":
+		m.picker.ClearQuery()
+	case " ":
+		m.picker.AppendQuery(" ")
+	default:
+		if msg.Type == tea.KeyRunes && len(msg.Runes) > 0 {
+			m.picker.AppendQuery(string(msg.Runes))
+		}
 	}
 	return m, nil
 }

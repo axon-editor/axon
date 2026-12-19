@@ -42,6 +42,29 @@ func TestGroupedRowsListAvailableModelsFirst(t *testing.T) {
 	}
 }
 
+func TestPickerFiltersByTypedQuery(t *testing.T) {
+	picker := New([]ai.ModelInfo{
+		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
+		{ID: "opencode/beam-free", Label: "Beam Free", ProviderLabel: "OpenCode", Backend: "opencode", ProviderID: "opencode", Available: true},
+	}, "axon-code")
+
+	picker.AppendQuery("beam")
+	if picker.SelectedID() != "opencode/beam-free" {
+		t.Fatalf("filtered selection = %q", picker.SelectedID())
+	}
+	if picker.Query() != "beam" {
+		t.Fatalf("query = %q", picker.Query())
+	}
+	picker.Backspace()
+	if picker.SelectedID() != "opencode/beam-free" {
+		t.Fatalf("selection after backspace = %q", picker.SelectedID())
+	}
+	picker.ClearQuery()
+	if picker.SelectedID() != "axon-code" {
+		t.Fatalf("selection after clear = %q", picker.SelectedID())
+	}
+}
+
 func TestPickerSkipsHeadings(t *testing.T) {
 	picker := New([]ai.ModelInfo{
 		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
