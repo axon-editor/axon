@@ -113,6 +113,6 @@ func (m Menu) Height() int {
 	if visible < 1 {
 		visible = 1
 	}
-	// Top and bottom spacing, header, command rows, and keyboard hints.
-	return visible + 4
+	// Two top spacing rows, header, command rows, hints, and one bottom row.
+	return visible + 5
 }

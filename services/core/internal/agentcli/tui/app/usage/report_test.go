@@ -61,3 +61,32 @@ func TestReportHandlesMissingUsage(t *testing.T) {
 		t.Fatalf("partial usage report = %q", report)
 	}
 }
+
+func TestPanelUsesFixedHeightAndKeepsMetrics(t *testing.T) {
+	panel := Panel(&client.UsageInfo{
+		InputTokens:     1_200,
+		OutputTokens:    300,
+		CostUSD:         0.0042,
+		ContextMeasured: 34_000,
+		ContextLimit:    100_000,
+	}, 80)
+	lines := strings.Split(panel, "\n")
+	if len(lines) != PanelHeight {
+		t.Fatalf("panel lines = %d, want %d", len(lines), PanelHeight)
+	}
+	for _, expected := range []string{
+		"Usage",
+		"Input tokens: 1200",
+		"Context: 34000 / 100000 (34%)",
+		"Cost: $0.0042",
+		"esc close",
+	} {
+		if !strings.Contains(panel, expected) {
+			t.Fatalf("usage panel is missing %q:\n%s", expected, panel)
+		}
+	}
+	if empty := Panel(nil, 80); len(strings.Split(empty, "\n")) != PanelHeight ||
+		!strings.Contains(empty, emptyUsageReport) {
+		t.Fatalf("empty usage panel = %q", empty)
+	}
+}

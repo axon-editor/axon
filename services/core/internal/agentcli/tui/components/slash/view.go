@@ -15,28 +15,16 @@ const (
 	menuMinWidth = 20
 	// ANSI cells have no alpha channel, so approximate a 20% black overlay with
 	// an ash-gray surface that stays subtle against a dark terminal.
-	menuTextColor           = "#f1f3f5"
-	menuMutedColor          = "#a8b0b8"
-	menuCommandColor        = "#7dd3fc"
-	menuSelectedSurface     = "#3f4348"
-	menuSelectedTextColor   = "#ffffff"
-	menuSelectedAccentColor = "#67e8f9"
-	menuHorizontalPadding   = 2
+	menuHorizontalPadding = 2
 )
 
 var (
-	menuSurface  = theme.PanelSurface.Foreground(lipgloss.Color(menuTextColor))
-	menuTitle    = menuSurface.Bold(true)
-	menuCommand  = menuSurface.Bold(true).Foreground(lipgloss.Color(menuCommandColor))
-	menuHint     = menuSurface.Foreground(lipgloss.Color(menuMutedColor))
-	menuSelected = lipgloss.NewStyle().
-			Background(lipgloss.Color(menuSelectedSurface)).
-			Foreground(lipgloss.Color(menuSelectedTextColor)).
-			Bold(true)
-	menuAccent = lipgloss.NewStyle().
-			Background(lipgloss.Color(menuSelectedSurface)).
-			Foreground(lipgloss.Color(menuSelectedAccentColor)).
-			Bold(true)
+	menuSurface  = theme.PanelText
+	menuTitle    = theme.PanelTitle
+	menuCommand  = theme.PanelAccent
+	menuHint     = theme.PanelHint
+	menuSelected = theme.PanelSelected
+	menuAccent   = theme.PanelSelectedAccent
 )
 
 // View renders a full-width borderless command list on an ash surface. Top and
@@ -56,9 +44,9 @@ func (m Menu) View(width int) string {
 		start = m.selected - visible + 1
 	}
 
-	rows := make([]string, 0, visible+4)
+	rows := make([]string, 0, visible+5)
 	blank := menuSurface.Render(strings.Repeat(" ", width))
-	rows = append(rows, blank)
+	rows = append(rows, blank, blank)
 
 	headerText := "Commands"
 	header := menuTitle.Render(headerText)

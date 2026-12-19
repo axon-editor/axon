@@ -8,18 +8,24 @@ import "github.com/charmbracelet/lipgloss"
 // Shared palette values. Keep the hex strings here so glamour, which needs raw
 // colour strings, and lipgloss use the same tokens as the rest of the TUI.
 const (
-	HexCyan          = "#75d1ff"
-	HexTeal          = "#4fd1c5"
-	HexGreen         = "#a6e3a1"
-	HexMuted         = "#586478"
-	HexText          = "#c8d0e0"
-	HexBright        = "#e6edf8"
-	HexError         = "#ff7f9f"
-	HexUserSurface   = "#111a28"
-	HexCodeSurface   = "#080c12"
-	HexInlineSurface = "#1b2432"
-	HexToolSurface   = "#0b1118"
-	HexPanelSurface  = "#2b2d30"
+	HexCyan                = "#75d1ff"
+	HexTeal                = "#4fd1c5"
+	HexGreen               = "#a6e3a1"
+	HexMuted               = "#586478"
+	HexText                = "#c8d0e0"
+	HexBright              = "#e6edf8"
+	HexError               = "#ff7f9f"
+	HexUserSurface         = "#111a28"
+	HexCodeSurface         = "#080c12"
+	HexInlineSurface       = "#1b2432"
+	HexToolSurface         = "#0b1118"
+	HexPanelSurface        = "#2b2d30"
+	HexPanelText           = "#f1f3f5"
+	HexPanelMuted          = "#a8b0b8"
+	HexPanelAccent         = "#7dd3fc"
+	HexPanelSelected       = "#3f4348"
+	HexPanelSelectedText   = "#ffffff"
+	HexPanelSelectedAccent = "#67e8f9"
 )
 
 // Axon Dark palette. Keeping the CLI tied to the editor tokens means the
@@ -48,8 +54,20 @@ var (
 	ToolError  = lipgloss.NewStyle().Foreground(lipgloss.Color(HexError))
 	ToolActive = lipgloss.NewStyle().Foreground(lipgloss.Color(HexCyan))
 	ToolResult = lipgloss.NewStyle().Foreground(lipgloss.Color(HexText))
-	// Shared ash background for floating command lists and the composer input.
-	PanelSurface = lipgloss.NewStyle().Background(lipgloss.Color(HexPanelSurface))
+	// Shared ash background and styles for floating panels and the composer.
+	PanelSurface  = lipgloss.NewStyle().Background(lipgloss.Color(HexPanelSurface))
+	PanelText     = PanelSurface.Foreground(lipgloss.Color(HexPanelText))
+	PanelTitle    = PanelText.Bold(true)
+	PanelAccent   = PanelSurface.Bold(true).Foreground(lipgloss.Color(HexPanelAccent))
+	PanelHint     = PanelSurface.Foreground(lipgloss.Color(HexPanelMuted))
+	PanelSelected = lipgloss.NewStyle().
+			Background(lipgloss.Color(HexPanelSelected)).
+			Foreground(lipgloss.Color(HexPanelSelectedText)).
+			Bold(true)
+	PanelSelectedAccent = lipgloss.NewStyle().
+				Background(lipgloss.Color(HexPanelSelected)).
+				Foreground(lipgloss.Color(HexPanelSelectedAccent)).
+				Bold(true)
 )
 
 // The approval panel is the only remaining surface. The transcript itself is

@@ -21,7 +21,7 @@ import (
 func sizedModel(t *testing.T, resume bool, sessions *store.Store) app.Model {
 	t.Helper()
 	model := app.NewModel("/tmp/axon", "axon-code", nil, resume, sessions, "")
-	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	return updated.(app.Model)
 }
 
@@ -120,7 +120,7 @@ func TestSlashModelSelectsExactIDImmediately(t *testing.T) {
 		},
 	}
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
-	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models opencode/beam-free")
 	model, _ = press(model, tea.KeyEnter)
@@ -148,7 +148,7 @@ func TestSlashModelFiltersCatalog(t *testing.T) {
 		},
 	}
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
-	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models beam")
 	model, _ = press(model, tea.KeyEnter)
@@ -167,7 +167,7 @@ func TestSlashModelReportsEmptyFilter(t *testing.T) {
 		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
 	}
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
-	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models zzz")
 	model, _ = press(model, tea.KeyEnter)
@@ -200,7 +200,7 @@ func TestModelsPickerFiltersWhileTyping(t *testing.T) {
 		},
 	}
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
-	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models")
 	model, _ = press(model, tea.KeyEnter)
@@ -209,6 +209,9 @@ func TestModelsPickerFiltersWhileTyping(t *testing.T) {
 	view := ansi.Strip(model.View())
 	if !strings.Contains(view, "Filter  beam") || !strings.Contains(view, "Beam Free") {
 		t.Fatalf("typed filter did not narrow models:\n%s", view)
+	}
+	if !strings.Contains(view, "█████╗") {
+		t.Fatalf("model picker hid the empty transcript wordmark:\n%s", view)
 	}
 	if strings.Contains(view, "Axon Code") || strings.Contains(view, "Other") {
 		t.Fatalf("filtered picker still shows non-matching models:\n%s", view)
@@ -263,6 +266,13 @@ func TestSlashUsageShowsReportedCounters(t *testing.T) {
 			t.Fatalf("usage report is missing %q:\n%s", expected, view)
 		}
 	}
+	if !strings.Contains(view, "█████╗") {
+		t.Fatalf("usage panel hid the empty transcript wordmark:\n%s", view)
+	}
+	model, _ = press(model, tea.KeyEsc)
+	if strings.Contains(ansi.Strip(model.View()), "Input tokens: 1200") {
+		t.Fatalf("Escape did not close the usage panel:\n%s", model.View())
+	}
 }
 
 func TestSlashUsageWithoutReportedUsage(t *testing.T) {
@@ -280,7 +290,7 @@ func TestModelsRefreshedMessageUpdatesCatalog(t *testing.T) {
 		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
 	}
 	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
-	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 
 	updated, _ = model.Update(appcatalog.ModelsRefreshedMsg{
@@ -356,10 +366,42 @@ func TestComposerHintsAreRightAligned(t *testing.T) {
 	t.Fatal("composer hints are missing from the view")
 }
 
+func TestSlashMenuOverlayKeepsTranscriptAndStatusFixed(t *testing.T) {
+	model := sizedModel(t, false, nil)
+	before := strings.Split(ansi.Strip(model.View()), "\n")
+	model = typeText(model, "/")
+	after := strings.Split(ansi.Strip(model.View()), "\n")
+	if len(before) != len(after) {
+		t.Fatalf("view line count changed: %d -> %d", len(before), len(after))
+	}
+	for _, needle := range []string{"█████╗", "Ready"} {
+		beforeIndex := -1
+		for index, line := range before {
+			if strings.Contains(line, needle) {
+				beforeIndex = index
+				break
+			}
+		}
+		afterIndex := -1
+		for index, line := range after {
+			if strings.Contains(line, needle) {
+				afterIndex = index
+				break
+			}
+		}
+		if beforeIndex < 0 || beforeIndex != afterIndex {
+			t.Fatalf("%q moved from line %d to %d", needle, beforeIndex, afterIndex)
+		}
+	}
+	if !strings.Contains(strings.Join(after, "\n"), "Commands") {
+		t.Fatalf("slash menu did not open:\n%s", strings.Join(after, "\n"))
+	}
+}
+
 func TestStatusSitsBetweenTranscriptAndComposer(t *testing.T) {
 	model := sizedModel(t, false, nil)
 	view := ansi.Strip(model.View())
-	transcriptIndex := strings.Index(view, "What are we working on")
+	transcriptIndex := strings.Index(view, "█████╗")
 	statusIndex := strings.Index(view, "Ready")
 	composerIndex := strings.Index(view, "Ask Axon...")
 	if transcriptIndex < 0 || statusIndex < 0 || composerIndex < 0 {

@@ -38,12 +38,16 @@ type Model struct {
 	sessionPickerOpen bool
 	picker            modelpicker.Picker
 	pickerOpen        bool
+	usageOpen         bool
 
-	width    int
-	height   int
-	viewport viewport.Model
-	spinner  spinner.Model
-	renderer *transcriptview.Renderer
+	width  int
+	height int
+	// viewportBaseHeight is the transcript height without auxiliary panels, so
+	// the empty AXON wordmark stays centered while panels open below it.
+	viewportBaseHeight int
+	viewport           viewport.Model
+	spinner            spinner.Model
+	renderer           *transcriptview.Renderer
 
 	selectMode bool
 	status     string

@@ -6,7 +6,8 @@ package app
 import (
 	"strings"
 
-	usageview "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/usage"
+	"github.com/GordenArcher/axon-core/internal/agentcli/tui/app/brand"
+	appusage "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/usage"
 	questionview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/question"
 	transcriptview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/transcript"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
@@ -22,19 +23,17 @@ func (m *Model) layout() {
 	}
 
 	composerHeight := m.composer.Height() + 2
-	menuHeight := 0
-	if m.composer.Open {
-		menuHeight = m.composer.Menu.Height()
-	}
-	// Header, blank line, status, blank line, optional command menu, composer,
-	// hints, and path.
-	viewportHeight := m.height - 1 - 3 - menuHeight - composerHeight - 1 - 1
+	// Header, blank line, status, blank line, composer, hints, and path.
+	// Slash, usage, and model panels float over the transcript bottom so their
+	// height changes cannot move the wordmark, status line, or composer.
+	viewportHeight := m.height - 1 - 3 - composerHeight - 1 - 1
 	if m.approvalOpen || m.questionOpen {
 		viewportHeight -= 9
 	}
 	if viewportHeight < 3 {
 		viewportHeight = 3
 	}
+	m.viewportBaseHeight = viewportHeight
 
 	m.viewport.Width = max(20, m.width)
 	m.viewport.Height = viewportHeight
@@ -62,10 +61,22 @@ func (m *Model) updateTranscript() {
 	m.renderer.SetActivity(m.spinner.View(), thoughtID, toolID)
 
 	wasAtBottom := m.viewport.AtBottom()
-	m.viewport.SetContent(m.renderer.Render(
-		m.conversation.Messages,
-		m.conversation.ActiveMessage(),
-	))
+	if len(m.conversation.Messages) == 0 {
+		anchor := m.viewport.Height
+		if m.viewportBaseHeight > 0 {
+			anchor = m.viewportBaseHeight
+		}
+		m.viewport.SetContent(brand.RenderAnchored(
+			m.viewport.Width,
+			m.viewport.Height,
+			anchor,
+		))
+	} else {
+		m.viewport.SetContent(m.renderer.Render(
+			m.conversation.Messages,
+			m.conversation.ActiveMessage(),
+		))
+	}
 	if wasAtBottom {
 		m.viewport.GotoBottom()
 	}
@@ -104,28 +115,66 @@ func (m Model) View() string {
 	if m.questionOpen {
 		parts = append(parts, questionview.View(m.question, m.questionIndex, m.questionSelection, m.questionSelections[m.questionIndex], m.questionInput, m.width, 9))
 	}
-	if m.composer.Open {
-		parts = append(parts, m.composer.Menu.View(m.width))
-	}
 	parts = append(parts,
 		m.renderComposer(),
 		m.renderComposerHints(),
 		theme.Subtle.Render(truncatePath(m.workspace, max(8, m.width))),
 	)
 
-	return lipgloss.JoinVertical(lipgloss.Left, parts...)
+	base := lipgloss.JoinVertical(lipgloss.Left, parts...)
+	return m.overlayActivePanel(base)
 }
 
-// overlayView owns the whole screen only for pickers. Approvals and questions
-// stay inline so the transcript remains visible while the agent waits.
+func (m Model) activePanel() string {
+	switch {
+	case m.composer.Open:
+		return m.composer.Menu.View(m.width)
+	case m.pickerOpen:
+		return m.picker.View(m.width, m.picker.PanelHeight())
+	case m.usageOpen:
+		return appusage.Panel(m.usage, m.width)
+	default:
+		return ""
+	}
+}
+
+// overlayActivePanel paints the open slash, model, or usage panel over the
+// bottom rows of the transcript. Status, composer, and the transcript height
+// remain untouched, so panels do not push existing content upward.
+func (m Model) overlayActivePanel(base string) string {
+	panel := m.activePanel()
+	if panel == "" {
+		return base
+	}
+	panelLines := strings.Split(strings.TrimRight(panel, "\n"), "\n")
+	baseLines := strings.Split(base, "\n")
+	composerHeight := m.composer.Height() + 2
+	composerTop := len(baseLines) - composerHeight - 2
+	// Keep the blank/status/blank rows above the composer visible; only the
+	// transcript region accepts the floating panel.
+	top := composerTop - 3 - len(panelLines)
+	if top < 0 {
+		panelLines = panelLines[-top:]
+		top = 0
+	}
+	for index, line := range panelLines {
+		if top+index >= len(baseLines) {
+			break
+		}
+		baseLines[top+index] = line
+	}
+	return strings.Join(baseLines, "\n")
+}
+
+// overlayView owns the whole screen for transcript and session pickers only.
+// The model picker and usage report render as panels above the composer so the
+// transcript and empty wordmark stay visible.
 func (m Model) overlayView() (string, bool) {
 	switch {
 	case m.conversation.ThoughtOpen:
 		return m.conversation.ThoughtPicker.View(m.width, m.height), true
 	case m.sessionPickerOpen:
 		return m.sessionPicker.View(m.width, m.height), true
-	case m.pickerOpen:
-		return m.picker.View(m.width, m.height), true
 	default:
 		return "", false
 	}
@@ -175,7 +224,7 @@ func (m Model) renderStatusLine() string {
 		left = style.Render("·") + " " + style.Render(status)
 	}
 
-	return m.alignStatus(left, usageview.Label(m.usage))
+	return m.alignStatus(left, appusage.Label(m.usage))
 }
 
 // alignStatus pins usage to the right edge so token counts do not move when the

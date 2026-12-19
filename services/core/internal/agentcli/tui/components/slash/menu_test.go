@@ -41,7 +41,7 @@ func TestMenuMovesAndWraps(t *testing.T) {
 	if command.Name != "b" {
 		t.Fatalf("wrapped selection = %q", command.Name)
 	}
-	if menu.Height() != 6 {
+	if menu.Height() != 7 {
 		t.Fatalf("menu height = %d", menu.Height())
 	}
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/GordenArcher/axon-core/internal/agentcli/configstore"
 	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
 	apptranscript "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/transcript"
-	appusage "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/usage"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client/agent"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/components"
@@ -61,6 +60,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.pickerOpen {
 			return m.updatePicker(msg)
+		}
+		if m.usageOpen {
+			m.usageOpen = false
+			if msg.String() == "esc" {
+				m.status = "Ready"
+				m.layout()
+				return m, nil
+			}
+			m.layout()
 		}
 		if m.composer.Open {
 			switch msg.String() {
@@ -216,6 +224,8 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 	if m.session.Title == "" || m.session.Title == store.DefaultTitle {
 		m.session.Title = store.Title(prompt)
 	}
+	m.usageOpen = false
+	m.pickerOpen = false
 	m.composer.Reset()
 	m.composer.Record(prompt)
 	m.conversation.Streaming = true
@@ -290,6 +300,8 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 		m.decisions = nil
 		m.status = "Ready"
 		m.usage = nil
+		m.usageOpen = false
+		m.pickerOpen = false
 	case "models", "model", "choose":
 		if len(m.models) == 0 {
 			m.conversation.Messages = append(m.conversation.Messages, components.Message{
@@ -314,10 +326,13 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 		m.picker = modelpicker.New(m.models, m.modelID)
 		m.picker.SetQuery(args)
 		m.pickerOpen = true
+		m.usageOpen = false
 		m.status = "Select a model"
 		if args != "" {
 			m.status = "Select a model · " + args
 		}
+		m.layout()
+		return m, nil
 	case "resume", "sessions", "continue":
 		options, err := m.session.Options()
 		if err != nil {
@@ -353,10 +368,15 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 			}, "\n"),
 		})
 	case "usage":
-		m.conversation.Messages = append(m.conversation.Messages, components.Message{
-			Role:    "assistant",
-			Content: appusage.Report(m.usage),
-		})
+		m.pickerOpen = false
+		m.usageOpen = !m.usageOpen
+		if m.usageOpen {
+			m.status = "Usage"
+		} else {
+			m.status = "Ready"
+		}
+		m.layout()
+		return m, nil
 	case "help", "?":
 		m.conversation.Messages = append(m.conversation.Messages, components.Message{
 			Role: "assistant",
@@ -522,6 +542,7 @@ func (m Model) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.pickerOpen = false
 		m.status = "Ready"
+		m.layout()
 	case "up":
 		m.picker.Move(-1)
 	case "down":
@@ -538,6 +559,7 @@ func (m Model) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.assignModel(id)
 		m.status = "Ready"
 		m.pickerOpen = false
+		m.layout()
 	case "backspace", "ctrl+h":
 		m.picker.Backspace()
 	case "ctrl+u":

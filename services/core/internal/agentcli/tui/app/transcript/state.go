@@ -21,14 +21,10 @@ type State struct {
 	ThoughtPicker thoughtpicker.Picker
 }
 
-// NewState starts with the welcome line. It has no id on purpose so persistence
-// never mistakes product copy for a user turn.
+// NewState starts empty so the transcript screen can show the product mark
+// instead of a seeded conversation row.
 func NewState() State {
-	return State{
-		Messages: []components.Message{
-			{Role: "assistant", Content: "What are we working on in Axon today?"},
-		},
-	}
+	return State{}
 }
 
 // AppendThought extends the live block until it collapses. A new block starts

@@ -159,17 +159,25 @@ func (m Picker) SelectedAvailable() bool {
 	return !row.Header && row.Model.Available
 }
 
-// View keeps the selected row visible instead of recalculating group offsets.
-// Rows include headings, so the scroll math matches exactly what is drawn and a
-// group label never appears without the model it introduces.
-func (m Picker) View(width, height int) string {
-	width = max(20, width)
-	height = max(4, height)
+const (
+	pickerVisibleRows       = 7
+	pickerPanelHeight       = pickerVisibleRows + 6
+	pickerHorizontalPadding = 2
+)
 
-	visible := height - 3
-	if visible < 1 {
-		visible = 1
-	}
+func (m Picker) PanelHeight() int {
+	return pickerPanelHeight
+}
+
+// View renders the filterable catalog as a compact ash panel above the
+// composer. Keeping the height fixed prevents the empty transcript wordmark
+// from shifting as the filter narrows the row count.
+func (m Picker) View(width, _ int) string {
+	width = max(20, width)
+	innerWidth := max(1, width-pickerHorizontalPadding*2)
+	blank := theme.PanelSurface.Render(strings.Repeat(" ", width))
+
+	visible := pickerVisibleRows
 	if m.selected < m.offset {
 		m.offset = m.selected
 	}
@@ -177,54 +185,110 @@ func (m Picker) View(width, height int) string {
 		m.offset = m.selected - visible + 1
 	}
 
-	rows := make([]string, 0, visible+3)
-	rows = append(rows, theme.Header.Render("Models"))
-	rows = append(rows, m.renderSearch())
+	rows := make([]string, 0, pickerPanelHeight)
+	rows = append(rows, blank, blank)
+	rows = append(rows, panelLine(theme.PanelTitle.Render("Models"), len("Models"), width))
+	rows = append(rows, m.renderSearch(innerWidth, width))
+
+	bodyRows := 0
 	if len(m.rows) == 0 {
 		message := "No models reported by the runtime."
 		if strings.TrimSpace(m.query) != "" {
 			message = fmt.Sprintf("No models match %q.", m.query)
 		}
-		rows = append(rows, theme.Subtle.Render(message))
+		bodyRows++
+		rows = append(rows, panelTextRow(theme.PanelHint, message, innerWidth, width))
 	} else {
 		for index := m.offset; index < len(m.rows) && index < m.offset+visible; index++ {
-			row := m.rows[index]
-			if row.Header {
-				rows = append(rows, "  "+theme.Subtle.Render(row.Label))
-				continue
-			}
-
-			prefix := "  "
-			if index == m.selected {
-				prefix = "› "
-			}
-			status := ""
-			if !row.Model.Available {
-				status = "  " + theme.Subtle.Render("not installed")
-			}
-			if row.Model.ID == m.currentID {
-				status += "  " + theme.Subtle.Render("current")
-			}
-			line := prefix + row.Label + "  " + theme.Subtle.Render(row.Model.ID) + status
-			if index == m.selected {
-				line = theme.PickerSelected.Render(line)
-			}
-			rows = append(rows, line)
+			rows = append(rows, m.renderRow(m.rows[index], index == m.selected, innerWidth, width))
+			bodyRows++
 		}
 	}
-	if m.query == "" {
-		rows = append(rows, theme.Subtle.Render("type to filter · ↑/↓ move · enter select · esc close"))
-	} else {
-		rows = append(rows, theme.Subtle.Render("↑/↓ move · enter select · esc clear filter"))
+	for bodyRows < visible {
+		rows = append(rows, blank)
+		bodyRows++
 	}
 
-	return lipgloss.NewStyle().Width(width).Render(strings.Join(rows, "\n"))
+	hint := "type to filter · ↑↓ move · enter select · esc close"
+	if m.query != "" {
+		hint = "↑↓ move · enter select · esc clear filter"
+	}
+	hint = truncate(hint, innerWidth)
+	rows = append(rows, panelLine(theme.PanelHint.Render(hint), lipgloss.Width(hint), width))
+	rows = append(rows, blank)
+	return strings.Join(rows, "\n")
 }
 
-func (m Picker) renderSearch() string {
-	label := theme.Subtle.Render("Filter  ")
-	if m.query == "" {
-		return label + theme.Subtle.Render("type to filter…")
+func (m Picker) renderRow(row Row, selected bool, innerWidth, width int) string {
+	if row.Header {
+		return panelTextRow(theme.PanelHint, " "+row.Label, innerWidth, width)
 	}
-	return label + theme.ToolActive.Render(m.query)
+
+	suffix := ""
+	if !row.Model.Available {
+		suffix += "  not installed"
+	}
+	if row.Model.ID == m.currentID {
+		suffix += "  current"
+	}
+
+	if selected {
+		gutter := strings.Repeat(" ", pickerHorizontalPadding)
+		content := row.Label + "  " + row.Model.ID + suffix
+		content = padRight(truncate(content, max(1, innerWidth-2)), max(1, innerWidth-2))
+		return theme.PanelSelected.Render(gutter) +
+			theme.PanelSelectedAccent.Render("▌") +
+			theme.PanelSelected.Render(" "+content) +
+			theme.PanelSelected.Render(gutter)
+	}
+	content := "  " + row.Label + "  " + row.Model.ID + suffix
+	return panelTextRow(theme.PanelText, content, innerWidth, width)
+}
+
+func (m Picker) renderSearch(innerWidth, width int) string {
+	gutter := strings.Repeat(" ", pickerHorizontalPadding)
+	if m.query == "" {
+		return panelTextRow(theme.PanelHint, "Filter  type to filter…", innerWidth, width)
+	}
+	label := "Filter  "
+	query := truncate(m.query, max(1, innerWidth-lipgloss.Width(label)))
+	fill := max(0, innerWidth-lipgloss.Width(label)-lipgloss.Width(query))
+	return theme.PanelSurface.Render(gutter) +
+		theme.PanelHint.Render(label) +
+		theme.PanelAccent.Render(query) +
+		theme.PanelSurface.Render(strings.Repeat(" ", fill)+gutter)
+}
+
+func panelTextRow(style lipgloss.Style, value string, innerWidth, width int) string {
+	gutter := strings.Repeat(" ", pickerHorizontalPadding)
+	padded := padRight(truncate(value, innerWidth), innerWidth)
+	return theme.PanelSurface.Render(gutter) +
+		style.Render(padded) +
+		theme.PanelSurface.Render(gutter)
+}
+
+func panelLine(content string, contentWidth, width int) string {
+	gutter := strings.Repeat(" ", pickerHorizontalPadding)
+	fill := max(0, width-pickerHorizontalPadding*2-contentWidth)
+	return theme.PanelSurface.Render(gutter) +
+		content +
+		theme.PanelSurface.Render(strings.Repeat(" ", fill)+gutter)
+}
+
+func padRight(value string, width int) string {
+	return value + strings.Repeat(" ", max(0, width-lipgloss.Width(value)))
+}
+
+func truncate(value string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	runes := []rune(value)
+	if len(runes) <= width {
+		return value
+	}
+	if width == 1 {
+		return "…"
+	}
+	return string(runes[:width-1]) + "…"
 }
