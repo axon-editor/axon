@@ -15,6 +15,10 @@ export interface PlanningDocument {
   title: string;
   content: string;
   pinned: boolean;
+  // Board coordinates in canvas space; null until the card is placed or
+  // dragged, which surfaces render as a deterministic default slot.
+  boardX: number | null;
+  boardY: number | null;
   createdAt: string;
   updatedAt: string;
 }

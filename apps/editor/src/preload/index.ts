@@ -39,10 +39,7 @@ import {
   type AgentConversationSnapshot,
 } from "../shared/ai/agentConversations";
 import { type EditorDiagnostic } from "../shared/editor/language/diagnostics/diagnostics";
-import {
-  type PlanningDocument,
-  type SavePlanningDocumentInput,
-} from "../shared/planning/planning";
+import { planningApi } from "./api/planning";
 import { type FolderChangeEvent } from "../shared/workspace/fs";
 import {
   type GitActionResult,
@@ -389,15 +386,7 @@ contextBridge.exposeInMainWorld("axon", {
     diagnostics: EditorDiagnostic[];
   }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke("diagnostics:exportAgent", snapshot),
-  listPlanningDocuments: (folderPath: string): Promise<PlanningDocument[]> =>
-    ipcRenderer.invoke("planning:list", folderPath),
-  savePlanningDocument: (
-    folderPath: string,
-    input: SavePlanningDocumentInput,
-  ): Promise<PlanningDocument> =>
-    ipcRenderer.invoke("planning:save", folderPath, input),
-  deletePlanningDocument: (folderPath: string, id: string): Promise<boolean> =>
-    ipcRenderer.invoke("planning:delete", folderPath, id),
+  ...planningApi,
   createLocalHistorySnapshot: (folderPath: string, filePath: string, content: string) => ipcRenderer.invoke("localHistory:create", folderPath, filePath, content),
   listLocalHistory: (folderPath: string, filePath: string) => ipcRenderer.invoke("localHistory:list", folderPath, filePath),
   getLocalHistorySnapshot: (folderPath: string, filePath: string, id: string) => ipcRenderer.invoke("localHistory:get", folderPath, filePath, id),

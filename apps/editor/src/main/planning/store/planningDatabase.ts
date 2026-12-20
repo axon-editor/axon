@@ -36,7 +36,7 @@ export class PlanningDatabase {
     return this.withDatabase(folderPath, (database) =>
       database
         .prepare(
-          "select id, kind, title, content, pinned, created_at as createdAt, updated_at as updatedAt from documents order by pinned desc, updated_at desc",
+          "select id, kind, title, content, pinned, board_x as boardX, board_y as boardY, created_at as createdAt, updated_at as updatedAt from documents order by pinned desc, updated_at desc",
         )
         .all()
         .map((row) => normalizeDocument(row as Record<string, unknown>)),
@@ -68,7 +68,7 @@ export class PlanningDatabase {
       return normalizeDocument(
         database
           .prepare(
-            "select id, kind, title, content, pinned, created_at as createdAt, updated_at as updatedAt from documents where id = ?",
+            "select id, kind, title, content, pinned, board_x as boardX, board_y as boardY, created_at as createdAt, updated_at as updatedAt from documents where id = ?",
           )
           .get(id) as Record<string, unknown>,
       );
@@ -79,6 +79,18 @@ export class PlanningDatabase {
     if (!id.trim()) return false;
     return this.withDatabase(folderPath, (database) =>
       database.prepare("delete from documents where id = ?").run(id).changes > 0,
+    );
+  }
+
+  moveCard(folderPath: string, id: string, x: number, y: number) {
+    if (!id.trim()) return false;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    return this.withDatabase(folderPath, (database) =>
+      // updated_at stays untouched on purpose: it orders the conversation
+      // list, and dragging a card is layout work, not a content edit.
+      database
+        .prepare("update documents set board_x = ?, board_y = ? where id = ?")
+        .run(x, y, id).changes > 0,
     );
   }
 
@@ -102,6 +114,20 @@ export class PlanningDatabase {
           updated_at text not null
         );
       `);
+      // create table if not exists never alters an existing workspace, and
+      // workspaces created before the board existed predate these columns, so
+      // add them guarded by table_info instead of failing on alter.
+      const existingColumns = new Set(
+        (database.prepare("pragma table_info(documents)").all() as Array<{ name: string }>).map(
+          (column) => column.name,
+        ),
+      );
+      if (!existingColumns.has("board_x")) {
+        database.exec("alter table documents add column board_x real");
+      }
+      if (!existingColumns.has("board_y")) {
+        database.exec("alter table documents add column board_y real");
+      }
       return callback(database);
     } finally {
       database.close();
@@ -116,6 +142,8 @@ function normalizeDocument(row: Record<string, unknown>): PlanningDocument {
     title: String(row.title ?? ""),
     content: String(row.content ?? ""),
     pinned: row.pinned === 1,
+    boardX: typeof row.boardX === "number" ? row.boardX : null,
+    boardY: typeof row.boardY === "number" ? row.boardY : null,
     createdAt: String(row.createdAt ?? ""),
     updatedAt: String(row.updatedAt ?? ""),
   };

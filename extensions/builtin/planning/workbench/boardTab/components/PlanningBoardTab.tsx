@@ -48,6 +48,7 @@ export default function PlanningBoardTab({ folderPath }: Props) {
         onEditingChange={planning.setEditing}
         onSave={() => void planning.saveDocument()}
         onRequestDelete={() => planning.setDeleteConfirmationOpen(true)}
+        onMove={planning.moveDocument}
         saveError={planning.saveError}
       />
       {planning.deleteConfirmationOpen && planning.selectedId && (

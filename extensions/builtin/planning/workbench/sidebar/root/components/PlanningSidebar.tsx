@@ -90,6 +90,7 @@ export default function PlanningSidebar({
           onEditingChange={planning.setEditing}
           onSave={() => void planning.saveDocument()}
           onRequestDelete={() => planning.setDeleteConfirmationOpen(true)}
+          onMove={planning.moveDocument}
           saveError={planning.saveError}
         />
       )}

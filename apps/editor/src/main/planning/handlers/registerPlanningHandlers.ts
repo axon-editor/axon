@@ -40,6 +40,21 @@ export function registerPlanningHandlers(
       return database.delete(authorize(event.sender.id, folderPath), id);
     },
   );
+  ipcMain.handle(
+    "planning:move",
+    (event, folderPath: unknown, id: unknown, x: unknown, y: unknown) => {
+      if (typeof id !== "string") throw new Error("Invalid planning document id.");
+      if (
+        typeof x !== "number" ||
+        typeof y !== "number" ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y)
+      ) {
+        throw new Error("Invalid board position.");
+      }
+      return database.moveCard(authorize(event.sender.id, folderPath), id, x, y);
+    },
+  );
 }
 
 function isSavePlanningDocumentInput(value: unknown): value is SavePlanningDocumentInput {

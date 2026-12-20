@@ -104,6 +104,23 @@ export function usePlanningDocuments(folderPath: string | null) {
     setDeleteConfirmationOpen(false);
   };
 
+  // Optimistic so the card lands where the pointer dropped without waiting on
+  // IPC. A failed write is not surfaced: the position reconciles on the next
+  // list reload, and a toast for a layout tweak would be noise.
+  const moveDocument = async (id: string, x: number, y: number) => {
+    if (!folderPath) return;
+    setDocuments((current) =>
+      current.map((document) =>
+        document.id === id ? { ...document, boardX: x, boardY: y } : document,
+      ),
+    );
+    try {
+      await window.axon.movePlanningCard(folderPath, id, x, y);
+    } catch {
+      // See above: reconcile on reload instead of interrupting the drag.
+    }
+  };
+
   return {
     documents,
     selectedId,
@@ -123,5 +140,6 @@ export function usePlanningDocuments(folderPath: string | null) {
     createDocument,
     saveDocument,
     deleteDocument,
+    moveDocument,
   };
 }

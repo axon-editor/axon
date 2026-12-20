@@ -310,6 +310,12 @@ declare global {
         input: SavePlanningDocumentInput,
       ) => Promise<PlanningDocument>;
       deletePlanningDocument: (folderPath: string, id: string) => Promise<boolean>;
+      movePlanningCard: (
+        folderPath: string,
+        id: string,
+        x: number,
+        y: number,
+      ) => Promise<boolean>;
       createLocalHistorySnapshot: (
         folderPath: string,
         filePath: string,

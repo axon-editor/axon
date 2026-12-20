@@ -11,7 +11,7 @@ import type {
   PlanningDocument,
   PlanningDocumentKind,
 } from "@axon-editor/shared/planning/planning";
-import PlanningBoardCard from "../board/PlanningBoardCard";
+import PlanningCanvas from "../board/PlanningCanvas";
 import {
   DOCUMENT_KINDS,
   KIND_LABELS,
@@ -37,6 +37,7 @@ interface Props {
   onEditingChange: (editing: boolean) => void;
   onSave: () => void;
   onRequestDelete: () => void;
+  onMove: (id: string, x: number, y: number) => void;
   saveError: string | null;
 }
 
@@ -145,8 +146,8 @@ export default function PlanningBoard(props: Props) {
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto p-3">
-        <div className="mb-4 flex items-end justify-between">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 items-end justify-between px-3 pb-2 pt-3">
           <div>
             <h2 className="text-[15px] font-semibold">Workspace board</h2>
             <p className="mt-1 text-[10px] opacity-45">
@@ -156,23 +157,14 @@ export default function PlanningBoard(props: Props) {
           <span className="text-[10px] opacity-35">{props.documents.length} cards</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-2">
-          {props.documents.map((document) => (
-            <PlanningBoardCard
-              key={document.id}
-              document={document}
-              selected={document.id === props.selectedId}
-              onSelect={props.onSelect}
-            />
-          ))}
-          {!props.documents.length && (
-            <div className="border-y border-dashed border-[var(--axon-panel-border)] px-3 py-8 text-center text-[10px] opacity-35">
-              Your planning dump is empty. Start writing below.
-            </div>
-          )}
-        </div>
+        <PlanningCanvas
+          documents={props.documents}
+          selectedId={props.selectedId}
+          onSelect={props.onSelect}
+          onMove={props.onMove}
+        />
 
-        <section className="mt-4 flex min-h-[260px] flex-col overflow-hidden border-t border-[var(--axon-panel-border)] pt-3">
+        <section className="flex h-[260px] shrink-0 flex-col overflow-hidden border-t border-[var(--axon-panel-border)] px-3 pt-3">
           <div className="flex shrink-0 items-center gap-2 px-1 py-2">
             <span className={`rounded px-1.5 py-0.5 text-[9px] ${KIND_STYLES[props.kind]}`}>
               {KIND_LABELS[props.kind]}

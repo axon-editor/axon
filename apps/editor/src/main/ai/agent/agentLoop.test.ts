@@ -155,6 +155,8 @@ describe("runAgentLoop", () => {
       title: "Editor shell",
       content: "Keep private notes outside the repository.",
       pinned: false,
+      boardX: null,
+      boardY: null,
       createdAt: "2026-12-09T00:00:00.000Z",
       updatedAt: "2026-12-09T00:00:00.000Z",
     };
@@ -189,6 +191,8 @@ describe("runAgentLoop", () => {
       title: "Next step",
       content: "Add search.",
       pinned: false,
+      boardX: null,
+      boardY: null,
       createdAt: "2026-12-09T00:00:00.000Z",
       updatedAt: "2026-12-09T00:00:00.000Z",
     }));
