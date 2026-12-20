@@ -6,7 +6,10 @@
 import StatusBar from "../../../../renderer/shared/components/status/StatusBar";
 import { AXON_COMMANDS } from "../../../../shared/commands/commands";
 import { isVirtualTabPath } from "../../../../renderer/features/editor/lib/layout/navigation/tabIdentity";
-import { AXON_GIT_GRAPH_TAB_PATH } from "@axon-builtin-git/git/lib/gitGraphTab";
+import {
+  AXON_GIT_GRAPH_TAB_PATH,
+  isGitGraphTabPath,
+} from "@axon-builtin-git/git/lib/gitGraphTab";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
 export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
@@ -60,7 +63,7 @@ export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
       warningCount={diagnosticCounts.warning}
       gitBranch={gitStatus?.branch ?? null}
       gitChangeCount={gitChangeCount}
-      gitGraphOpen={activePane?.activeFile === AXON_GIT_GRAPH_TAB_PATH}
+      gitGraphOpen={isGitGraphTabPath(activePane?.activeFile ?? "")}
       showWorkspaceStats={settings.editor.showWorkspaceStats}
       workspaceStats={workspaceIndex ? { files: workspaceIndex.indexedFileCount, folders: workspaceIndex.folderCount } : null}
       themeTokens={themeTokens}

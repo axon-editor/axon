@@ -5,13 +5,11 @@
 
 import { useEffect, useState } from "react";
 import { Target } from "lucide-react";
-import type {
-  PlanningDocument,
-  PlanningDocumentKind,
-} from "@axon-editor/shared/planning/planning";
+import type { PlanningDocument } from "@axon-editor/shared/planning/planning";
 import PlanningBoard from "./PlanningBoard";
 import PlanningConversationHome from "./PlanningConversationHome";
 import PlanningDeleteConfirmModal from "../modals/PlanningDeleteConfirmModal";
+import { usePlanningDocuments } from "@axon-builtin-planning/state/usePlanningDocuments";
 
 interface Props {
   folderPath: string | null;
@@ -21,88 +19,30 @@ interface Props {
 type PlanningScreen = "conversations" | "board";
 
 export default function PlanningSidebar({ folderPath, enabled }: Props) {
-  const [documents, setDocuments] = useState<PlanningDocument[]>([]);
+  // The hook loads on a non-null path, so gating on `enabled` by passing null
+  // keeps one load/reset implementation for the sidebar and the board tab.
+  const planning = usePlanningDocuments(enabled ? folderPath : null);
   const [screen, setScreen] = useState<PlanningScreen>("conversations");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [kind, setKind] = useState<PlanningDocumentKind>("note");
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
 
   useEffect(() => {
-    if (!enabled || !folderPath) {
-      setDocuments([]);
-      setSelectedId(null);
-      setScreen("conversations");
-      return;
-    }
-    let active = true;
-    void window.axon.listPlanningDocuments(folderPath).then((next) => {
-      if (active) setDocuments(next);
-    });
-    return () => {
-      active = false;
-    };
+    // Screen navigation is sidebar-only state: leaving the panel must not
+    // reopen it on the board screen next time it is shown.
+    if (!enabled || !folderPath) setScreen("conversations");
   }, [enabled, folderPath]);
 
   const openDocument = (document: PlanningDocument) => {
-    setSelectedId(document.id);
-    setTitle(document.title);
-    setContent(document.content);
-    setKind(document.kind);
-    setEditing(false);
-    setSaveError(null);
+    planning.openDocument(document);
     setScreen("board");
   };
 
   const createDocument = () => {
-    setSelectedId(null);
-    setTitle("New planning note");
-    setContent("## Context\n\nDescribe the idea, constraint, or next step here.");
-    setKind("note");
-    setEditing(true);
-    setSaveError(null);
+    planning.createDocument();
     setScreen("board");
   };
 
-  const saveDocument = async () => {
-    if (!folderPath || !title.trim()) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const saved = await window.axon.savePlanningDocument(folderPath, {
-        id: selectedId ?? undefined,
-        kind,
-        title,
-        content,
-      });
-      setDocuments((current) => [
-        saved,
-        ...current.filter((document) => document.id !== saved.id),
-      ]);
-      setSelectedId(saved.id);
-      setEditing(false);
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Planning document could not be saved.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const deleteDocument = async () => {
-    if (!folderPath || !selectedId) return;
-    await window.axon.deletePlanningDocument(folderPath, selectedId);
-    setDocuments((current) =>
-      current.filter((document) => document.id !== selectedId),
-    );
-    setSelectedId(null);
-    setTitle("");
-    setContent("");
+    await planning.deleteDocument();
     setScreen("conversations");
-    setDeleteConfirmationOpen(false);
   };
 
   if (!enabled) return null;
@@ -119,37 +59,37 @@ export default function PlanningSidebar({ folderPath, enabled }: Props) {
     <div className="flex h-full min-h-0 flex-col bg-[var(--axon-sidebar-background)] text-[var(--axon-editor-foreground)]">
       {screen === "conversations" && (
         <PlanningConversationHome
-          documents={documents}
+          documents={planning.documents}
           onCreate={createDocument}
           onOpen={openDocument}
         />
       )}
       {screen === "board" && (
         <PlanningBoard
-          documents={documents}
+          documents={planning.documents}
           folderPath={folderPath}
-          selectedId={selectedId}
-          title={title}
-          content={content}
-          kind={kind}
-          editing={editing}
-          saving={saving}
+          selectedId={planning.selectedId}
+          title={planning.title}
+          content={planning.content}
+          kind={planning.kind}
+          editing={planning.editing}
+          saving={planning.saving}
           onBack={() => setScreen("conversations")}
           onCreate={createDocument}
           onSelect={openDocument}
-          onTitleChange={setTitle}
-          onContentChange={setContent}
-          onKindChange={setKind}
-          onEditingChange={setEditing}
-          onSave={() => void saveDocument()}
-          onRequestDelete={() => setDeleteConfirmationOpen(true)}
-          saveError={saveError}
+          onTitleChange={planning.setTitle}
+          onContentChange={planning.setContent}
+          onKindChange={planning.setKind}
+          onEditingChange={planning.setEditing}
+          onSave={() => void planning.saveDocument()}
+          onRequestDelete={() => planning.setDeleteConfirmationOpen(true)}
+          saveError={planning.saveError}
         />
       )}
-      {deleteConfirmationOpen && selectedId && (
+      {planning.deleteConfirmationOpen && planning.selectedId && (
         <PlanningDeleteConfirmModal
-          documentTitle={title}
-          onCancel={() => setDeleteConfirmationOpen(false)}
+          documentTitle={planning.title}
+          onCancel={() => planning.setDeleteConfirmationOpen(false)}
           onConfirm={() => void deleteDocument()}
         />
       )}

@@ -9,8 +9,13 @@ import {
   type GitHistoryFile,
 } from "@axon-editor/shared/workspace/git";
 
-export const AXON_GIT_GRAPH_TAB_PATH = "axon-git://graph";
-export const AXON_GIT_COMMIT_DIFF_TAB_PREFIX = "axon-git://commit-diff/";
+// Tab paths follow the axon://<extension>/<view> scheme shared with the
+// planning board. The old axon-git:// spelling gets no alias: workspace
+// restore drops non-file-backed virtual tabs (see sanitizeRestoredLayout),
+// so paths persisted by older builds never reach these predicates and an
+// alias would be dead code.
+export const AXON_GIT_GRAPH_TAB_PATH = "axon://git/graph";
+export const AXON_GIT_COMMIT_DIFF_TAB_PREFIX = "axon://git/commit-diff/";
 export const AXON_OPEN_GIT_COMMIT_DIFF_EVENT = "axon:openGitCommitDiff";
 
 export interface GitCommitDiffTabData {

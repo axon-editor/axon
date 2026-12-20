@@ -80,6 +80,15 @@ export default defineConfig({
         "git",
         "workbench",
       ),
+      "@axon-builtin-planning": path.resolve(
+        __dirname,
+        "..",
+        "..",
+        "extensions",
+        "builtin",
+        "planning",
+        "workbench",
+      ),
       "@axon-builtin-media-preview": path.resolve(
         __dirname,
         "..",

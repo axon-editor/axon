@@ -70,6 +70,8 @@ import CodeSnapshot from "@axon-builtin-code-snapshot/CodeSnapshot";
 import { isCodeSnapshotTabPath } from "@axon-builtin-code-snapshot/lib/codeSnapshotTabs";
 import SettingsTab from "@axon-builtin-settings/settings/SettingsTab";
 import { isSettingsTabPath } from "@axon-builtin-settings/settings/lib/ui/settingsTab";
+import PlanningBoardTab from "@axon-builtin-planning/boardTab/components/PlanningBoardTab";
+import { isPlanningBoardTabPath } from "@axon-builtin-planning/boardTab/model/isPlanningBoardTabPath";
 
 const PdfPreview = lazy(() => import("@axon-builtin-pdf-preview/PdfPreview"));
 
@@ -391,6 +393,8 @@ export default function PaneInstance({
                     onOpenLanguageTools={onOpenLanguageTools}
                     onViewLogs={onViewLogs}
                   />
+                ) : isPlanningBoardTabPath(path) ? (
+                  <PlanningBoardTab folderPath={folderPath} />
                 ) : isHtmlPreviewTabPath(path) ? (
                   <HtmlPreview
                     filePath={getHtmlPreviewFilePath(path)}

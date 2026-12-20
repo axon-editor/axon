@@ -13,6 +13,7 @@ import {
 import { isWelcomeTabPath } from "../../../features/onboarding/lib/welcomeTab";
 import { isCodeSnapshotTabPath } from "@axon-builtin-code-snapshot/lib/codeSnapshotTabs";
 import { isSettingsTabPath } from "@axon-builtin-settings/settings/lib/ui/settingsTab";
+import { isPlanningBoardTabPath } from "@axon-builtin-planning/boardTab/model/isPlanningBoardTabPath";
 import { type BottomPanelTab } from "../../../../platform/panel/bottomPanel";
 import {
   createWorkspaceRoot,
@@ -146,6 +147,11 @@ export function sanitizeRestoredLayout(
     // for the current session like any other tab, but reopening it on every
     // workspace restore would put users back in preferences they long finished.
     if (isSettingsTabPath(tab)) return false;
+    // The board is a workspace-scoped surface the user deliberately opened as
+    // a tab, so it comes back after restart. The virtual-tab rule below would
+    // drop it because it resolves to no workspace file; settings/welcome/
+    // snapshot stay excluded above because they are task-scoped.
+    if (isPlanningBoardTabPath(tab)) return true;
     if (isVirtualTabPath(tab)) return filePaths.has(getTabFilePath(tab));
     return filePaths.has(tab);
   };

@@ -25,7 +25,7 @@ interface Props {
   kind: PlanningDocumentKind;
   editing: boolean;
   saving: boolean;
-  onBack: () => void;
+  onBack?: () => void;
   onCreate: () => void;
   onSelect: (document: PlanningDocument) => void;
   onTitleChange: (title: string) => void;
@@ -46,13 +46,15 @@ export default function PlanningBoard(props: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--axon-sidebar-border)] px-3">
-        <button
-          type="button"
-          onClick={props.onBack}
-          className="flex items-center gap-1 rounded px-1.5 py-1 text-[10px] opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
-        >
-          <ArrowLeft size={12} /> Conversations
-        </button>
+        {props.onBack && (
+          <button
+            type="button"
+            onClick={props.onBack}
+            className="flex items-center gap-1 rounded px-1.5 py-1 text-[10px] opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+          >
+            <ArrowLeft size={12} /> Conversations
+          </button>
+        )}
         <span className="text-[10px] uppercase tracking-[0.12em] opacity-40">
           Board
         </span>

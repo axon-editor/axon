@@ -23,6 +23,7 @@ import {
   isCodeSnapshotTabPath,
 } from "@axon-builtin-code-snapshot/lib/codeSnapshotTabs";
 import { isSettingsTabPath } from "@axon-builtin-settings/settings/lib/ui/settingsTab";
+import { isPlanningBoardTabPath } from "@axon-builtin-planning/boardTab/model/isPlanningBoardTabPath";
 import {
   getExtensionWebviewExtensionId,
   getExtensionWebviewTabLabel,
@@ -49,6 +50,7 @@ export function getTabDisplayName(tabPath: string) {
   }
   if (isCodeSnapshotTabPath(tabPath)) return "Code Snapshot";
   if (isSettingsTabPath(tabPath)) return "Settings";
+  if (isPlanningBoardTabPath(tabPath)) return "Planning Board";
   if (isExtensionWebviewTabPath(tabPath))
     return getExtensionWebviewTabLabel(tabPath);
 
@@ -79,6 +81,9 @@ export function getTabTooltipLabel(tabPath: string) {
   if (isSettingsTabPath(tabPath)) {
     return "Workspace and application preferences";
   }
+  if (isPlanningBoardTabPath(tabPath)) {
+    return "Planning board for this workspace";
+  }
   if (isExtensionWebviewTabPath(tabPath)) {
     return `Extension view: ${
       getExtensionWebviewExtensionId(tabPath) ?? tabPath
@@ -99,6 +104,7 @@ export function isVirtualTabPath(tabPath: string) {
     isGitCommitDiffTabPath(tabPath) ||
     isCodeSnapshotTabPath(tabPath) ||
     isSettingsTabPath(tabPath) ||
+    isPlanningBoardTabPath(tabPath) ||
     isHtmlPreviewTabPath(tabPath) ||
     isMarkdownPreviewTabPath(tabPath) ||
     isExtensionWebviewTabPath(tabPath)
