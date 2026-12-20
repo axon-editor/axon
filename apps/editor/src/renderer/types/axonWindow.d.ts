@@ -50,7 +50,10 @@ import type {
 import type { ExtensionWebviewActionResult } from "../../shared/extensions/extensionWebview";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
+  PlanningBoardItem,
+  PlanningChangedEvent,
   PlanningDocument,
+  SavePlanningBoardItemInput,
   SavePlanningDocumentInput,
 } from "../../shared/planning/planning";
 import type { LocalHistorySnapshot } from "../../shared/editor/history/localHistory";
@@ -316,6 +319,15 @@ declare global {
         x: number,
         y: number,
       ) => Promise<boolean>;
+      listBoardItems: (folderPath: string) => Promise<PlanningBoardItem[]>;
+      saveBoardItem: (
+        folderPath: string,
+        input: SavePlanningBoardItemInput,
+      ) => Promise<PlanningBoardItem>;
+      deleteBoardItem: (folderPath: string, id: string) => Promise<boolean>;
+      onPlanningChanged: (
+        callback: (event: PlanningChangedEvent) => void,
+      ) => () => void;
       createLocalHistorySnapshot: (
         folderPath: string,
         filePath: string,

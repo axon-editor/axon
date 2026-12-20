@@ -20,7 +20,8 @@ export default function PlanningBoardTab({ folderPath }: Props) {
 
   if (!folderPath) {
     // Virtual tabs survive workspace restore, so the board can outlive the
-    // workspace it belongs to until a folder is opened again.
+    // workspace it belongs to until a folder is opened again. Passing null to
+    // the hook right above already stops any pending auto-save timer.
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-[12px] text-[var(--axon-editor-foreground)] opacity-60">
         <Inbox size={22} strokeWidth={1.4} />
@@ -38,15 +39,13 @@ export default function PlanningBoardTab({ folderPath }: Props) {
         title={planning.title}
         content={planning.content}
         kind={planning.kind}
-        editing={planning.editing}
+        draftOpen={planning.draftOpen}
         saving={planning.saving}
         onCreate={planning.createDocument}
         onSelect={planning.openDocument}
         onTitleChange={planning.setTitle}
         onContentChange={planning.setContent}
         onKindChange={planning.setKind}
-        onEditingChange={planning.setEditing}
-        onSave={() => void planning.saveDocument()}
         onRequestDelete={() => planning.setDeleteConfirmationOpen(true)}
         onMove={planning.moveDocument}
         saveError={planning.saveError}

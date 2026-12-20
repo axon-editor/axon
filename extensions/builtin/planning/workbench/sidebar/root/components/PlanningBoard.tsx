@@ -20,7 +20,7 @@ interface Props {
   title: string;
   content: string;
   kind: PlanningDocumentKind;
-  editing: boolean;
+  draftOpen: boolean;
   saving: boolean;
   onBack?: () => void;
   onOpenAsTab?: () => void;
@@ -29,8 +29,6 @@ interface Props {
   onTitleChange: (title: string) => void;
   onContentChange: (content: string) => void;
   onKindChange: (kind: PlanningDocumentKind) => void;
-  onEditingChange: (editing: boolean) => void;
-  onSave: () => void;
   onRequestDelete: () => void;
   onMove: (id: string, x: number, y: number) => void;
   saveError: string | null;
@@ -45,12 +43,14 @@ export default function PlanningBoard(props: Props) {
   const [detailOpen, setDetailOpen] = useState(false);
 
   // A confirmed delete clears the selection; closing the drawer here avoids
-  // keeping an editor mounted for a document that no longer exists.
+  // keeping an editor mounted for a document that no longer exists. A new
+  // draft has no id yet while its first auto-save is pending, so draftOpen
+  // keeps the drawer open through that gap instead of closing on creation.
   useEffect(() => {
-    if (detailOpen && !props.editing && !props.selectedId) {
+    if (detailOpen && !props.draftOpen && !props.selectedId) {
       setDetailOpen(false);
     }
-  }, [detailOpen, props.editing, props.selectedId]);
+  }, [detailOpen, props.draftOpen, props.selectedId]);
 
   // Esc exits full screen because the overlay covers the whole window,
   // including the pane chrome where Escape is normally handled. While the
@@ -59,6 +59,8 @@ export default function PlanningBoard(props: Props) {
   useEffect(() => {
     if (!fullscreen || detailOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      // Only plain Escape exits; the drawer-open guard above already keeps
+      // this listener quiet while the drawer owns the key.
       if (event.key === "Escape") setFullscreen(false);
     };
     document.addEventListener("keydown", onKeyDown);
@@ -75,11 +77,15 @@ export default function PlanningBoard(props: Props) {
   }, [menuOpen]);
 
   const toggleMenu = (event: MouseEvent) => {
+    // The document-level close listener would fire on this same click if the
+    // event bubbled past the button, so it is stopped before flipping state.
     event.stopPropagation();
     setMenuOpen((open) => !open);
   };
 
   const toggleFullscreen = () => {
+    // Choosing an option always dismisses the dropdown; leaving it open
+    // would cover the fullscreen overlay behind it.
     setMenuOpen(false);
     setFullscreen((on) => !on);
   };
@@ -96,12 +102,16 @@ export default function PlanningBoard(props: Props) {
   // surface ready instead of leaving the new card silent on the canvas.
   const handleCreate = () => {
     props.onCreate();
+    // The drawer stays open through the first auto-save because the hook's
+    // draftOpen flag keeps the selection-less draft from closing it.
     setDetailOpen(true);
   };
 
   // Single click only selects and loads the card; the editor opens on
   // double click so browsing cards does not keep covering the canvas.
   const handleOpen = (document: PlanningDocument) => {
+    // Selection has to happen before the drawer mounts so it renders the
+    // clicked document immediately instead of an empty frame.
     props.onSelect(document);
     setDetailOpen(true);
   };
@@ -177,6 +187,7 @@ export default function PlanningBoard(props: Props) {
         </div>
 
         <PlanningCanvas
+          folderPath={props.folderPath}
           documents={props.documents}
           selectedId={props.selectedId}
           onSelect={props.onSelect}
@@ -186,20 +197,15 @@ export default function PlanningBoard(props: Props) {
 
         {detailOpen && (
           <PlanningDetailDrawer
-            folderPath={props.folderPath}
-            detailId={selectedDocument?.id ?? "draft"}
             documentTitle={props.title}
             content={props.content}
             kind={props.kind}
-            editing={props.editing}
             saving={props.saving}
             saveError={props.saveError}
             hasDocument={Boolean(selectedDocument)}
             onTitleChange={props.onTitleChange}
             onContentChange={props.onContentChange}
             onKindChange={props.onKindChange}
-            onEditingChange={props.onEditingChange}
-            onSave={props.onSave}
             onRequestDelete={props.onRequestDelete}
             onClose={() => setDetailOpen(false)}
           />

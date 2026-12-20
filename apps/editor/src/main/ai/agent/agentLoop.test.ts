@@ -164,6 +164,9 @@ describe("runAgentLoop", () => {
       list: () => [document],
       save: vi.fn(),
       delete: vi.fn(),
+      listBoardItems: () => [],
+      saveBoardItem: vi.fn(),
+      deleteBoardItem: vi.fn(),
       confirmWrites: true,
     };
     queuePlanTurn({
@@ -200,6 +203,9 @@ describe("runAgentLoop", () => {
       list: () => [],
       save,
       delete: vi.fn(),
+      listBoardItems: () => [],
+      saveBoardItem: vi.fn(),
+      deleteBoardItem: vi.fn(),
       confirmWrites: true,
     };
     queuePlanTurn({
@@ -222,6 +228,64 @@ describe("runAgentLoop", () => {
       title: "Next step",
       content: "Add search.",
       id: undefined,
+    });
+  });
+
+  it("patches a Planning board item through the board tools", async () => {
+    vi.mocked(proposeUiTool).mockResolvedValue({ callId: "approval", ok: true });
+    const sticky = {
+      id: "item-1",
+      kind: "sticky" as const,
+      payload: {
+        x: 10,
+        y: 20,
+        width: 190,
+        height: 160,
+        text: "Old",
+        color: "#fde68a",
+      },
+      createdAt: "2026-12-09T00:00:00.000Z",
+      updatedAt: "2026-12-09T00:00:00.000Z",
+    };
+    const saveBoardItem = vi.fn(() => ({
+      ...sticky,
+      payload: { ...sticky.payload, x: 15, y: 10, text: "New" },
+    }));
+    const planning: AgentPlanningAccess = {
+      list: () => [],
+      save: vi.fn(),
+      delete: vi.fn(),
+      listBoardItems: () => [sticky],
+      saveBoardItem,
+      deleteBoardItem: vi.fn(),
+      confirmWrites: true,
+    };
+    queuePlanTurn({
+      content: "I will update that sticky note.",
+      toolCalls: [{
+        function: {
+          name: "planning_board_update",
+          arguments: { id: "item-1", text: "New", dx: 5, dy: -10 },
+        },
+      }],
+    });
+    queuePlanTurn({ content: "The note is updated." });
+
+    const { finished } = collectRun({ planning });
+    await finished;
+
+    expect(proposeUiTool).toHaveBeenCalledOnce();
+    expect(saveBoardItem).toHaveBeenCalledWith({
+      id: "item-1",
+      kind: "sticky",
+      payload: {
+        x: 15,
+        y: 10,
+        width: 190,
+        height: 160,
+        text: "New",
+        color: "#fde68a",
+      },
     });
   });
 

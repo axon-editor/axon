@@ -37,6 +37,7 @@ import {
   type AgentPlanningAccess,
 } from "./planningAccess";
 import {
+  isPlanningBoardToolName,
   isPlanningToolName,
   planningToolDefinitions,
   planningToolSpec,
@@ -44,6 +45,7 @@ import {
   type PlanningToolName,
 } from "../../../shared/ai/planningTools";
 import { type SavePlanningDocumentInput } from "../../../shared/planning/planning";
+import { runBoardTool } from "./planning/board/runBoardTool";
 
 // Local models often need several search and read rounds before they can answer
 // a project question. Four rounds stopped the agent mid-investigation and made
@@ -575,6 +577,10 @@ async function runPlanningTool(input: {
   if (signal.aborted) return { callId, ok: false, message: "Request cancelled." };
 
   try {
+    if (isPlanningBoardToolName(name)) {
+      return runBoardTool({ name, args, callId, planning });
+    }
+
     if (name === "planning_list") {
       return { callId, ok: true, result: JSON.stringify(planning.list()) };
     }

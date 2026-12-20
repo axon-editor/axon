@@ -581,6 +581,8 @@ registerAiHandlers({
   axonCorePort,
   axonCoreToken,
   workspaceCapabilities,
+  onPlanningChanged: (folderPath) =>
+    broadcastToRenderers("planning:changed", { folderPath }),
 });
 registerLspHandlers(workspaceCapabilities);
 registerManagedLanguageToolHandlers(

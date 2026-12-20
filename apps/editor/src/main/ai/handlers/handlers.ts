@@ -17,7 +17,10 @@ import {
   type AiRuntimeStatus,
   type AiUiToolResult,
 } from "../../../shared/ai/ai";
-import { type SavePlanningDocumentInput } from "../../../shared/planning/planning";
+import {
+  type SavePlanningBoardItemInput,
+  type SavePlanningDocumentInput,
+} from "../../../shared/planning/planning";
 import {
   loadOpenCodeRuntime,
   mergeRuntimeStatus,
@@ -142,6 +145,7 @@ export function registerAiHandlers(deps: {
   axonCorePort: string;
   axonCoreToken: string;
   workspaceCapabilities: WorkspaceCapabilityRegistry;
+  onPlanningChanged?: (folderPath: string) => void;
 }) {
   const planningDatabase = new PlanningDatabase();
   const authorizeFolder = (rendererId: number, folderPath?: string | null) =>
@@ -302,14 +306,42 @@ export function registerAiHandlers(deps: {
             mode: settings.ai.commandPermissionMode,
           })
         : undefined;
+      const planningFolderPath = authorizedRequest.folderPath;
       const planning =
-        authorizedRequest.folderPath && settings.planning.agentAccess
+        planningFolderPath && settings.planning.agentAccess
           ? {
-              list: () => planningDatabase.list(authorizedRequest.folderPath!),
-              save: (input: SavePlanningDocumentInput) =>
-                planningDatabase.save(authorizedRequest.folderPath!, input),
-              delete: (id: string) =>
-                planningDatabase.delete(authorizedRequest.folderPath!, id),
+              list: () => planningDatabase.list(planningFolderPath),
+              save: (input: SavePlanningDocumentInput) => {
+                const saved = planningDatabase.save(planningFolderPath, input);
+                // Agent writes bypass renderer IPC, so push an event to keep
+                // open cards and boards in sync while the user watches.
+                deps.onPlanningChanged?.(planningFolderPath);
+                return saved;
+              },
+              delete: (id: string) => {
+                const deleted = planningDatabase.delete(planningFolderPath, id);
+                if (deleted) deps.onPlanningChanged?.(planningFolderPath);
+                return deleted;
+              },
+              // Board item access shares the renderer's database and guards:
+              // the agent is another client of the same whiteboard rows.
+              listBoardItems: () => planningDatabase.listItems(planningFolderPath),
+              saveBoardItem: (input: SavePlanningBoardItemInput) => {
+                const saved = planningDatabase.saveItem(
+                  planningFolderPath,
+                  input,
+                );
+                deps.onPlanningChanged?.(planningFolderPath);
+                return saved;
+              },
+              deleteBoardItem: (id: string) => {
+                const deleted = planningDatabase.deleteItem(
+                  planningFolderPath,
+                  id,
+                );
+                if (deleted) deps.onPlanningChanged?.(planningFolderPath);
+                return deleted;
+              },
               confirmWrites: settings.planning.confirmAgentWrites,
             }
           : undefined;

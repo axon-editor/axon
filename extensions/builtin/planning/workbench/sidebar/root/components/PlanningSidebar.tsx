@@ -31,23 +31,30 @@ export default function PlanningSidebar({
   const [screen, setScreen] = useState<PlanningScreen>("conversations");
 
   useEffect(() => {
-    // Screen navigation is sidebar-only state: leaving the panel must not
-    // reopen it on the board screen next time it is shown.
+    // Screen navigation is sidebar-only state: leaving the panel resets it so
+    // the next visit starts on conversations, while switching screens with the
+    // panel enabled keeps the user's place intact.
     if (!enabled || !folderPath) setScreen("conversations");
   }, [enabled, folderPath]);
 
   const openDocument = (document: PlanningDocument) => {
+    // Load the card into the shared hook before navigating so the board
+    // mounts with the right document ready.
     planning.openDocument(document);
     setScreen("board");
   };
 
   const createDocument = () => {
+    // Creating a card navigates to the board just like opening one; the
+    // drawer opens there and auto-saves the new draft.
     planning.createDocument();
     setScreen("board");
   };
 
   const deleteDocument = async () => {
     await planning.deleteDocument();
+    // Deleting the open card returns to the conversation home instead of
+    // leaving a board with nothing selected.
     setScreen("conversations");
   };
 
@@ -78,7 +85,7 @@ export default function PlanningSidebar({
           title={planning.title}
           content={planning.content}
           kind={planning.kind}
-          editing={planning.editing}
+          draftOpen={planning.draftOpen}
           saving={planning.saving}
           onBack={() => setScreen("conversations")}
           onOpenAsTab={() => onFileSelect(AXON_PLANNING_BOARD_TAB_PATH)}
@@ -87,8 +94,6 @@ export default function PlanningSidebar({
           onTitleChange={planning.setTitle}
           onContentChange={planning.setContent}
           onKindChange={planning.setKind}
-          onEditingChange={planning.setEditing}
-          onSave={() => void planning.saveDocument()}
           onRequestDelete={() => planning.setDeleteConfirmationOpen(true)}
           onMove={planning.moveDocument}
           saveError={planning.saveError}
