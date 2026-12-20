@@ -28,6 +28,7 @@ interface Props {
   documents: PlanningDocument[];
   selectedId: string | null;
   onSelect: (document: PlanningDocument) => void;
+  onOpen: (document: PlanningDocument) => void;
   onMove: (id: string, x: number, y: number) => void;
 }
 
@@ -262,6 +263,7 @@ export default function PlanningCanvas(props: Props) {
                 document={document}
                 selected={document.id === props.selectedId}
                 onSelect={props.onSelect}
+                onOpen={props.onOpen}
               />
             </div>
           );

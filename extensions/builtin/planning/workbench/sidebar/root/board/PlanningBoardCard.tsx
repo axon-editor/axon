@@ -11,12 +11,16 @@ interface Props {
   document: PlanningDocument;
   selected: boolean;
   onSelect: (document: PlanningDocument) => void;
+  onOpen: (document: PlanningDocument) => void;
 }
 
-export default function PlanningBoardCard({ document, selected, onSelect }: Props) {
+export default function PlanningBoardCard({ document, selected, onSelect, onOpen }: Props) {
   const Icon = kindIcon(document.kind);
   return (
-    <button type="button" onClick={() => onSelect(document)} className={`group w-full rounded-md border bg-[var(--axon-panel-background)] p-2.5 text-left shadow-sm transition-all hover:-translate-y-px hover:border-[var(--axon-panel-border)] hover:shadow-md ${selected ? "border-[var(--axon-syntax-function)]" : "border-transparent"}`}>
+    <button
+      type="button"
+      onClick={() => onSelect(document)}
+      onDoubleClick={() => onOpen(document)} className={`group w-full rounded-md border bg-[var(--axon-panel-background)] p-2.5 text-left shadow-sm transition-all hover:-translate-y-px hover:border-[var(--axon-panel-border)] hover:shadow-md ${selected ? "border-[var(--axon-syntax-function)]" : "border-transparent"}`}>
       <div className="flex items-start gap-2">
         <GripVertical size={12} className="mt-0.5 shrink-0 opacity-20 group-hover:opacity-45" />
         <span className="min-w-0 flex-1">
