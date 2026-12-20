@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { type FileNode } from "../../../shared/lib/backend/api";
 import { publicAsset } from "../../../shared/lib/assets/assets";
-import { type GitTreeDecoration } from "..";
+import { type GitTreeDecoration } from "../model/gitTreeDecoration";
 import FileTreeNode from "./FileTreeNode";
 import FileTreeLoading from "./FileTreeLoading";
 import InlineCreateRow, { type InlineCreateTarget } from "./InlineCreateRow";

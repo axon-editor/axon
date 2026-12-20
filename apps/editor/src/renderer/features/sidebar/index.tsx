@@ -32,7 +32,6 @@ import {
   type GitCommitDiffResult,
   type GitHistoryCommit,
   type GitHistoryFile,
-  type GitFileState,
 } from "../../../shared/workspace/git";
 import { type FolderPickerIntent } from "../../../shared/core/app";
 import SpotifyPanel from "@axon-builtin-spotify/panel/SpotifyPanel";
@@ -42,6 +41,8 @@ import { clearWorkspaceSession } from "../../shared/lib/workspace/workspaceSessi
 import { type WorkspaceRoot } from "../../shared/lib/workspace/workspaceRoots";
 import { useTreeRefreshRequest } from "./files/lib/tree/useTreeRefreshRequest";
 import { useOpenWorkspaceFolders } from "./files/folderPicker/useOpenWorkspaceFolders";
+import { normalizeTreePath } from "./model/treePath";
+import { buildGitDecorationMap } from "./model/buildGitDecorationMap";
 import {
   addRecentFolder,
   clearRecentFolders,
@@ -145,70 +146,11 @@ interface ContextMenuState {
   existingNames: string[];
 }
 
-export type GitTreeTone = "added" | "modified" | "deleted" | "mixed";
-
-export interface GitTreeDecoration {
-  tone: GitTreeTone;
-}
-
 type FileTreeOperationInput =
   | { type: "created"; path: string; isDir: boolean }
   | { type: "deleted"; path: string }
   | { type: "renamed"; oldPath: string; newPath: string }
   | { type: "moved"; oldPath: string; newPath: string };
-
-function normalizeTreePath(path: string) {
-  return path.replace(/\\/g, "/").replace(/\/+$/, "");
-}
-
-function getGitToneFromState(state: GitFileState): GitTreeTone | null {
-  if (state === "added" || state === "untracked") return "added";
-  if (state === "deleted") return "deleted";
-  if (state === "modified" || state === "renamed" || state === "copied") {
-    return "modified";
-  }
-  return null;
-}
-
-function getGitDecorationForChange(change: GitChange): GitTreeDecoration {
-  const tone =
-    getGitToneFromState(change.worktreeState) ??
-    getGitToneFromState(change.indexState) ??
-    "modified";
-
-  return { tone };
-}
-
-function mergeGitDecorations(
-  current: GitTreeDecoration | undefined,
-  next: GitTreeDecoration,
-): GitTreeDecoration {
-  if (!current) return next;
-  if (current.tone === next.tone) return current;
-  return { tone: "mixed" };
-}
-
-function buildGitDecorationMap(gitChanges: GitChange[] = []) {
-  const decorations = new Map<string, GitTreeDecoration>();
-
-  for (const change of gitChanges) {
-    const decoration = getGitDecorationForChange(change);
-    let currentPath = normalizeTreePath(change.absolutePath);
-
-    while (currentPath) {
-      decorations.set(
-        currentPath,
-        mergeGitDecorations(decorations.get(currentPath), decoration),
-      );
-
-      const nextPath = currentPath.split("/").slice(0, -1).join("/");
-      if (nextPath === currentPath) break;
-      currentPath = nextPath;
-    }
-  }
-
-  return decorations;
-}
 
 function buildIgnoredPathSet(ignoredPaths: string[] = []) {
   return new Set(ignoredPaths.map(normalizeTreePath));
@@ -843,6 +785,7 @@ export default function Sidebar({
               <PlanningSidebar
                 folderPath={folderPath}
                 enabled={planningEnabled}
+                onFileSelect={onFileSelect}
               />
             )}
 

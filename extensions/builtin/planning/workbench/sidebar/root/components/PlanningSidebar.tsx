@@ -10,15 +10,21 @@ import PlanningBoard from "./PlanningBoard";
 import PlanningConversationHome from "./PlanningConversationHome";
 import PlanningDeleteConfirmModal from "../modals/PlanningDeleteConfirmModal";
 import { usePlanningDocuments } from "@axon-builtin-planning/state/usePlanningDocuments";
+import { AXON_PLANNING_BOARD_TAB_PATH } from "@axon-builtin-planning/boardTab/model/boardTabPath";
 
 interface Props {
   folderPath: string | null;
   enabled: boolean;
+  onFileSelect: (path: string) => void;
 }
 
 type PlanningScreen = "conversations" | "board";
 
-export default function PlanningSidebar({ folderPath, enabled }: Props) {
+export default function PlanningSidebar({
+  folderPath,
+  enabled,
+  onFileSelect,
+}: Props) {
   // The hook loads on a non-null path, so gating on `enabled` by passing null
   // keeps one load/reset implementation for the sidebar and the board tab.
   const planning = usePlanningDocuments(enabled ? folderPath : null);
@@ -75,6 +81,7 @@ export default function PlanningSidebar({ folderPath, enabled }: Props) {
           editing={planning.editing}
           saving={planning.saving}
           onBack={() => setScreen("conversations")}
+          onOpenAsTab={() => onFileSelect(AXON_PLANNING_BOARD_TAB_PATH)}
           onCreate={createDocument}
           onSelect={openDocument}
           onTitleChange={planning.setTitle}

@@ -18,7 +18,7 @@ import {
   FILE_TREE_DRAG_TYPE,
 } from "../../editor/lib/layout/drag/dragData";
 import { getFileIcon, getFolderIcon } from "./lib/icons/fileIcons";
-import { type GitTreeDecoration } from "..";
+import { type GitTreeDecoration } from "../model/gitTreeDecoration";
 import InlineCreateRow, { type InlineCreateTarget } from "./InlineCreateRow";
 import { type FileTreeOperation, type ImportedExternalEntry } from "./FileTree";
 import { type FolderChangeEvent } from "../../../../shared/workspace/fs";

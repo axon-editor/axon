@@ -3,7 +3,9 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ArrowLeft, Save, Trash2 } from "lucide-react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, Maximize2, Minimize2, Save, Trash2 } from "lucide-react";
 import MarkdownPreview from "@axon-builtin-markdown/MarkdownPreview";
 import type {
   PlanningDocument,
@@ -26,6 +28,7 @@ interface Props {
   editing: boolean;
   saving: boolean;
   onBack?: () => void;
+  onOpenAsTab?: () => void;
   onCreate: () => void;
   onSelect: (document: PlanningDocument) => void;
   onTitleChange: (title: string) => void;
@@ -42,8 +45,48 @@ export default function PlanningBoard(props: Props) {
     (document) => document.id === props.selectedId,
   );
   const detailId = selectedDocument?.id ?? "draft";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
 
-  return (
+  // Esc exits full screen because the overlay covers the whole window,
+  // including the pane chrome where Escape is normally handled.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
+
+  // The dropdown closes on any outside click. The toggle stops propagation so
+  // opening the menu does not immediately re-close it through this listener.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = () => setMenuOpen(false);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [menuOpen]);
+
+  const toggleMenu = (event: MouseEvent) => {
+    event.stopPropagation();
+    setMenuOpen((open) => !open);
+  };
+
+  const toggleFullscreen = () => {
+    setMenuOpen(false);
+    setFullscreen((on) => !on);
+  };
+
+  // Opening as a tab while fullscreen would place the new tab behind the
+  // overlay, so the overlay comes down in the same action.
+  const openAsTab = () => {
+    setMenuOpen(false);
+    setFullscreen(false);
+    props.onOpenAsTab?.();
+  };
+
+  const board = (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--axon-sidebar-border)] px-3">
         {props.onBack && (
@@ -58,13 +101,48 @@ export default function PlanningBoard(props: Props) {
         <span className="text-[10px] uppercase tracking-[0.12em] opacity-40">
           Board
         </span>
-        <button
-          type="button"
-          onClick={props.onCreate}
-          className="rounded px-1.5 py-1 text-[10px] opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
-        >
-          New
-        </button>
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={props.onCreate}
+            className="rounded px-1.5 py-1 text-[10px] opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+          >
+            New
+          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={toggleMenu}
+              aria-label="Board options"
+              className="rounded p-1.5 opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+            >
+              {fullscreen ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+            </button>
+            {menuOpen && (
+              <div
+                className="absolute right-0 top-full z-[60] mt-1 min-w-[150px] rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] py-1 shadow-lg"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="w-full px-3 py-1.5 text-left text-[10px] opacity-70 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+                >
+                  {fullscreen ? "Exit full screen" : "Full screen"}
+                </button>
+                {props.onOpenAsTab && (
+                  <button
+                    type="button"
+                    onClick={openAsTab}
+                    className="w-full px-3 py-1.5 text-left text-[10px] opacity-70 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+                  >
+                    Open as tab
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </span>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto p-3">
@@ -175,4 +253,27 @@ export default function PlanningBoard(props: Props) {
       </div>
     </div>
   );
+
+  // Full screen portals to the body because the sidebar can be collapsed or
+  // resized, and any transformed ancestor would trap a fixed overlay inside
+  // the sidebar instead of covering the window.
+  if (fullscreen) {
+    return createPortal(
+      <div className="fixed inset-0 z-[110] flex flex-col bg-[var(--axon-editor-background)] text-[var(--axon-editor-foreground)]">
+        <div className="flex h-10 shrink-0 items-center justify-end border-b border-[var(--axon-sidebar-border)] px-3">
+          <button
+            type="button"
+            onClick={() => setFullscreen(false)}
+            className="flex items-center gap-1 rounded px-2 py-1 text-[10px] opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+          >
+            <Minimize2 size={12} /> Exit full screen
+          </button>
+        </div>
+        {board}
+      </div>,
+      document.body,
+    );
+  }
+
+  return board;
 }
