@@ -23,11 +23,25 @@ interface CreateSessionInput {
   title?: string;
 }
 
+interface OpenCodeMcpRemoteConfig {
+  type: "remote";
+  url: string;
+  headers?: Record<string, string>;
+  protocol?: "legacy" | "auto" | "2026-07-28";
+  timeout?: { startup?: number; catalog?: number; execution?: number };
+}
+
 export interface OpenCodeClient {
+  addMcpServer: (
+    name: string,
+    config: OpenCodeMcpRemoteConfig,
+    directory: string,
+  ) => Promise<void>;
   backgroundJobs: (
     sessionID: string,
     signal?: AbortSignal,
   ) => Promise<OpenCodeBackgroundJob[]>;
+  connectMcpServer: (name: string, directory: string) => Promise<void>;
   contextUsage: (
     sessionID: string,
     signal?: AbortSignal,
@@ -79,7 +93,20 @@ export function createOpenCodeClient(
     return (text ? JSON.parse(text) : undefined) as T;
   };
 
+  const mcpLocation = (directory: string) =>
+    new URLSearchParams({ "location[directory]": directory }).toString();
+
   return {
+    addMcpServer: async (name, config, directory) => {
+      await request<void>(
+        `/api/experimental/mcp/${encodeURIComponent(name)}?${mcpLocation(directory)}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ config }),
+        },
+      );
+    },
+
     backgroundJobs: async (sessionID, signal) => {
       const query = new URLSearchParams({
         sessionID,
@@ -90,6 +117,13 @@ export function createOpenCodeClient(
         { signal },
       );
       return response.data;
+    },
+
+    connectMcpServer: async (name, directory) => {
+      await request<void>(
+        `/api/experimental/mcp/${encodeURIComponent(name)}/connect?${mcpLocation(directory)}`,
+        { method: "POST" },
+      );
     },
 
     contextUsage: async (sessionID, signal) => {

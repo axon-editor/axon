@@ -28,10 +28,20 @@ import { createOpenCodeUsageState } from "./usage/state/createUsageState";
 import { type OpenCodeUsageState } from "./usage/state/types";
 import { createSubagentTracker } from "./subagent/createSubagentTracker";
 import { type SubagentSessionTracker } from "./subagent/types";
+import {
+  clearOpenCodeMcpContext,
+  ensureOpenCodeMcpBridge,
+  setOpenCodeMcpContext,
+} from "../bridge/server";
+import { type OpenCodeMcpToolDeps } from "../bridge/tools";
 
 const RECONNECT_ATTEMPTS = 3;
 const RECONNECT_DELAY_MS = 500;
 const MAX_HISTORY_MESSAGES = 20;
+const AXON_MCP_SERVER_NAME = "axon";
+// Tool calls can park on an Axon approval card while the user decides, so the
+// OpenCode MCP client must not time out during that wait.
+const AXON_MCP_EXECUTION_TIMEOUT_MS = 10 * 60 * 1000;
 
 interface OpenCodeRun {
   requestId: string;
@@ -176,6 +186,7 @@ function finishRun(run: OpenCodeRun, sendDone: boolean) {
   }
   run.permissionsByTool.clear();
   clearPendingQuestions(run);
+  clearOpenCodeMcpContext(run.requestId);
   run.toolInputs.clear();
   run.toolNames.clear();
   run.controller.abort();
@@ -332,6 +343,7 @@ export async function startOpenCodeRun(input: {
   requestId: string;
   request: AiChatRequest;
   send: (event: AiChatStreamEvent) => void;
+  tools?: OpenCodeMcpToolDeps;
 }) {
   const { requestId, request, send } = input;
   const run: OpenCodeRun = {
@@ -359,6 +371,43 @@ export async function startOpenCodeRun(input: {
     );
     if (run.done) return;
     run.client = createOpenCodeClient(server);
+
+    if (input.tools) {
+      try {
+        const bridge = await ensureOpenCodeMcpBridge();
+        setOpenCodeMcpContext({
+          ...input.tools,
+          requestId,
+          send,
+          signal: run.controller.signal,
+        });
+        const directory = request.folderPath ?? os.homedir();
+        await run.client.addMcpServer(
+          AXON_MCP_SERVER_NAME,
+          {
+            type: "remote",
+            url: bridge.url,
+            headers: { Authorization: `Bearer ${bridge.token}` },
+            protocol: "legacy",
+            timeout: { execution: AXON_MCP_EXECUTION_TIMEOUT_MS },
+          },
+          directory,
+        );
+        // PUT creates the server entry; connect starts the handshake now so the
+        // first prompt already sees Axon tools in its catalog.
+        await run.client
+          .connectMcpServer(AXON_MCP_SERVER_NAME, directory)
+          .catch(() => {});
+      } catch (error) {
+        send({
+          requestId,
+          type: "status",
+          status: `Axon tools unavailable: ${
+            error instanceof Error ? error.message : "bridge failed"
+          }`,
+        });
+      }
+    }
 
     const { sessionID, isNew } = await resolveSession(run, request, model);
     if (run.done) return;

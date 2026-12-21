@@ -7,6 +7,9 @@ import {
   HIDDEN_AGENT_TOOL_NAMES,
   type AiChatStreamEvent,
 } from "../../../../../shared/ai/ai";
+import { aiEditorToolSpec } from "../../../../../shared/ai/editorTools";
+import { isPlanningToolName } from "../../../../../shared/ai/planningTools";
+import { aiUiToolSpec } from "../../../../../shared/ai/uiTools";
 import {
   type OpenCodeEvent,
   type OpenCodePermissionRequest,
@@ -44,6 +47,25 @@ export interface OpenCodeEventContext {
 // V2 sends session.status as an object with a type field, while older servers
 // sent the same value as a bare string. Reading both keeps the activity line
 // from silently ignoring busy and retry transitions.
+const AXON_MCP_TOOL_PREFIX = "mcp__axon__";
+
+// MCP tools exposed by Axon's local bridge already emit the same Axon tool
+// cards as the native agent loop. OpenCode also reports the raw MCP call on
+// its own event stream, so dropping that lifecycle avoids a second duplicate
+// card with an internal mcp__axon__ tool name.
+function isAxonBridgeToolName(name: string) {
+  const bareName = name.startsWith(AXON_MCP_TOOL_PREFIX)
+    ? name.slice(AXON_MCP_TOOL_PREFIX.length)
+    : name.startsWith("mcp__axon_")
+      ? name.slice("mcp__axon_".length)
+      : name;
+  return Boolean(
+    isPlanningToolName(bareName) ||
+      aiUiToolSpec(bareName) ||
+      aiEditorToolSpec(bareName),
+  );
+}
+
 const statusKind = (status: unknown): string | undefined => {
   if (typeof status === "string") return status;
   if (status && typeof status === "object" && "type" in status) {
@@ -188,7 +210,7 @@ export function handleOpenCodeEvent(
     // The question tool's arguments are the same prompts already delivered by
     // question.asked. A tool card would duplicate them as a raw JSON dump and
     // spin forever while the dedicated question card waits for the answer.
-    if (HIDDEN_AGENT_TOOL_NAMES.has(name)) return;
+    if (HIDDEN_AGENT_TOOL_NAMES.has(name) || isAxonBridgeToolName(name)) return;
     const input =
       data.input && typeof data.input === "object"
         ? (data.input as Record<string, unknown>)
@@ -223,7 +245,7 @@ export function handleOpenCodeEvent(
       (typeof data.name === "string" ? data.name : "tool");
     // Suppress the matching result for hidden tools too; otherwise the result
     // upsert would recreate the card the started event intentionally skipped.
-    if (HIDDEN_AGENT_TOOL_NAMES.has(name)) return;
+    if (HIDDEN_AGENT_TOOL_NAMES.has(name) || isAxonBridgeToolName(name)) return;
     const result = toolResultText(data);
     context.send({
       requestId: context.requestId,

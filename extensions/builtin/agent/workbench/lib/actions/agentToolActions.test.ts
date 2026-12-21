@@ -50,6 +50,19 @@ describe("runAgentUiTool", () => {
     });
   });
 
+  it("approves a planning board write without executing it in the renderer", async () => {
+    const tools = deps();
+
+    const result = await runAgentUiTool(tools, "planning_board_create", {
+      kind: "sticky",
+      text: "Remember this",
+    });
+
+    expect(result).toEqual({ ok: true, message: "Approved" });
+    expect(tools.openFile).not.toHaveBeenCalled();
+    expect(tools.runCommand).not.toHaveBeenCalled();
+  });
+
   it("approves a folder creation without touching the filesystem", async () => {
     const tools = deps();
 

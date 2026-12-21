@@ -25,6 +25,36 @@ const eventContext = () => ({
 });
 
 describe("handleOpenCodeEvent questions", () => {
+  it("suppresses OpenCode lifecycle events for Axon MCP bridge tools", () => {
+    const current = eventContext();
+
+    handleOpenCodeEvent(
+      {
+        type: "session.tool.called",
+        data: {
+          id: "tool-mcp",
+          sessionID: "session_1",
+          name: "mcp__axon__planning_list",
+          input: {},
+        },
+      },
+      current,
+    );
+    handleOpenCodeEvent(
+      {
+        type: "session.tool.success",
+        data: {
+          id: "tool-mcp",
+          sessionID: "session_1",
+          content: [{ type: "text", text: '{"id":"doc-1"}' }],
+        },
+      },
+      current,
+    );
+
+    expect(current.send).not.toHaveBeenCalled();
+  });
+
   it("suppresses the raw question tool lifecycle around the question card", () => {
     const current = eventContext();
 

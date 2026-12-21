@@ -8,6 +8,7 @@ import { ipcMain } from "electron";
 import {
   type AiChatRequest,
   type AiChatResult,
+  type AiChatStreamEvent,
   type AiChatStreamStarted,
   type AiInlineCompletionRequest,
   type AiInlineCompletionResult,
@@ -275,29 +276,12 @@ export function registerAiHandlers(deps: {
       const backend =
         authorizedRequest.backend ??
         (authorizedRequest.providerID ? "opencode" : "axon");
-      if (backend === "opencode") {
-        if (!authorizedRequest.folderPath) {
-          return {
-            success: false,
-            requestId: "",
-            message: "Open a folder before using OpenCode.",
-          };
-        }
-
-        const requestId = randomUUID();
-        void startOpenCodeRun({
-          requestId,
-          request: { ...authorizedRequest, model: selectedModel },
-          send: (payload) => {
-            if (!event.sender.isDestroyed()) {
-              event.sender.send("ai:chatStreamEvent", payload);
-            }
-          },
-        });
-        return { success: true, requestId };
-      }
-
       const rendererId = event.sender.id;
+      const send = (payload: AiChatStreamEvent) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send("ai:chatStreamEvent", payload);
+        }
+      };
       const commandController = authorizedRequest.folderPath
         ? createAgentCommandController({
             registry: deps.workspaceCapabilities,
@@ -306,6 +290,19 @@ export function registerAiHandlers(deps: {
             mode: settings.ai.commandPermissionMode,
           })
         : undefined;
+      const writeTextFile = (filePath: string, content: string) =>
+        writeWorkspaceTextFile(
+          deps.workspaceCapabilities,
+          rendererId,
+          filePath,
+          content,
+        );
+      const createDirectory = (directoryPath: string) =>
+        createWorkspaceDirectory(
+          deps.workspaceCapabilities,
+          rendererId,
+          directoryPath,
+        );
       const planningFolderPath = authorizedRequest.folderPath;
       const planning =
         planningFolderPath && settings.planning.agentAccess
@@ -345,6 +342,39 @@ export function registerAiHandlers(deps: {
               confirmWrites: settings.planning.confirmAgentWrites,
             }
           : undefined;
+      if (backend === "opencode") {
+        if (!authorizedRequest.folderPath) {
+          return {
+            success: false,
+            requestId: "",
+            message: "Open a folder before using OpenCode.",
+          };
+        }
+
+        const requestId = randomUUID();
+        void startOpenCodeRun({
+          requestId,
+          request: { ...authorizedRequest, model: selectedModel },
+          send,
+          // OpenCode owns its loop, so Axon tools reach it through the local
+          // MCP bridge using the same planning/UI/editor executors as the
+          // native Axon agent loop.
+          tools: {
+            core: {
+              axonCorePort: deps.axonCorePort,
+              axonCoreToken: deps.axonCoreToken,
+            },
+            folderPath: authorizedRequest.folderPath,
+            diagnostics: authorizedRequest.diagnostics,
+            planning,
+            writeTextFile,
+            createDirectory,
+            commandController,
+          },
+        });
+        return { success: true, requestId };
+      }
+
       const { requestId } = runAgentLoop({
         axonCorePort: deps.axonCorePort,
         axonCoreToken: deps.axonCoreToken,
@@ -352,24 +382,9 @@ export function registerAiHandlers(deps: {
           ...authorizedRequest,
           model: selectedModel,
         },
-        send: (payload) => {
-          if (!event.sender.isDestroyed()) {
-            event.sender.send("ai:chatStreamEvent", payload);
-          }
-        },
-        writeTextFile: (filePath, content) =>
-          writeWorkspaceTextFile(
-            deps.workspaceCapabilities,
-            rendererId,
-            filePath,
-            content,
-          ),
-        createDirectory: (directoryPath) =>
-          createWorkspaceDirectory(
-            deps.workspaceCapabilities,
-            rendererId,
-            directoryPath,
-          ),
+        send,
+        writeTextFile,
+        createDirectory,
         commandController,
         planning,
       });

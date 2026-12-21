@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type AxonCommand } from "@axon-editor/shared/commands/commands";
+import { isPlanningToolName } from "@axon-editor/shared/ai/planningTools";
 import { aiUiToolSpec } from "@axon-editor/shared/ai/uiTools";
 import { isPdfFile } from "@axon-builtin-pdf-preview/lib/pdfFiles";
 
@@ -40,6 +41,10 @@ export async function runAgentUiTool(
 ): Promise<AgentToolRunResult> {
   const spec = aiUiToolSpec(name);
   if (!spec) {
+    // Planning tool cards are approval-only in the renderer. The main process
+    // resolves the same pending result and performs the database write itself,
+    // so a renderer-side "approved" result is the whole contract.
+    if (isPlanningToolName(name)) return { ok: true, message: "Approved" };
     return { ok: false, message: `Unknown action ${name}.` };
   }
 

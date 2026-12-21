@@ -85,6 +85,7 @@ interface CoreEndpoint {
   axonCoreToken: string;
 }
 
+
 type AgentTextWriter = (filePath: string, content: string) => Promise<string>;
 type AgentDirectoryCreator = (directoryPath: string) => Promise<string>;
 
@@ -631,7 +632,7 @@ async function runPlanningTool(input: {
   }
 }
 
-async function executeToolCall(input: {
+export async function executeToolCall(input: {
   call: AiModelToolCall;
   core: CoreEndpoint;
   folderPath: string | null;

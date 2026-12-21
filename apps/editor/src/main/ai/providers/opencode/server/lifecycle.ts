@@ -32,6 +32,9 @@ const MANAGED_PERMISSION_CONFIG = JSON.stringify({
     edit: "ask",
     webfetch: "ask",
     question: "allow",
+    // Axon tools execute through the MCP bridge with their own approval cards,
+    // so OpenCode must not stop for a second permission prompt first.
+    "mcp__axon__*": "allow",
   },
 });
 
