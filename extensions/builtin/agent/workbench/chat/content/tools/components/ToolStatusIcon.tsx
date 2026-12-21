@@ -3,7 +3,8 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Check, Loader2, Play, X } from "lucide-react";
+import { Check, Play, X } from "lucide-react";
+import BrailleSpinner from "../../../indicators/BrailleSpinner";
 import { type AgentToolCallState } from "../../../../lib/conversation";
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 
 export default function ToolStatusIcon({ status }: Props) {
   if (status === "running") {
-    return <Loader2 size={11} className="animate-spin" />;
+    return <BrailleSpinner />;
   }
   if (status === "done") return <Check size={11} />;
   if (status === "rejected" || status === "error") return <X size={11} />;

@@ -25,6 +25,42 @@ const eventContext = () => ({
 });
 
 describe("handleOpenCodeEvent questions", () => {
+  it("suppresses the raw question tool lifecycle around the question card", () => {
+    const current = eventContext();
+
+    handleOpenCodeEvent(
+      {
+        type: "session.tool.input.started",
+        data: { id: "tool-question", name: "question", sessionID: "session_1" },
+      },
+      current,
+    );
+    handleOpenCodeEvent(
+      {
+        type: "session.tool.called",
+        data: {
+          id: "tool-question",
+          sessionID: "session_1",
+          input: { questions: [{ question: "Which runtime?" }] },
+        },
+      },
+      current,
+    );
+    handleOpenCodeEvent(
+      {
+        type: "session.tool.success",
+        data: {
+          id: "tool-question",
+          sessionID: "session_1",
+          content: [{ type: "text", text: "answered" }],
+        },
+      },
+      current,
+    );
+
+    expect(current.send).not.toHaveBeenCalled();
+  });
+
   it("forwards a question request to the renderer and pending registry", () => {
     const send = vi.fn();
     const onQuestion = vi.fn();

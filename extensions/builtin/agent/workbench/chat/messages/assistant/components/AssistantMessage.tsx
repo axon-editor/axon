@@ -4,7 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useMemo } from "react";
-import { type AiEditFileProposal } from "@axon-editor/shared/ai/ai";
+import {
+  HIDDEN_AGENT_TOOL_NAMES,
+  type AiEditFileProposal,
+} from "@axon-editor/shared/ai/ai";
 import AgentThoughtBlock from "../../../content/thought/components/AgentThoughtBlock";
 import AgentToolCard from "../../../content/tools/components/AgentToolCard";
 import AgentQuestionCard from "../../../content/questions/components/AgentQuestionCard";
@@ -85,14 +88,18 @@ function AssistantMessage({
               tool,
             })),
           ];
-    const nextLastStatusId = nextEntries.reduce<string | null>(
+    const visibleEntries = nextEntries.filter(
+      (entry) =>
+        entry.kind !== "tool" || !HIDDEN_AGENT_TOOL_NAMES.has(entry.tool.name),
+    );
+    const nextLastStatusId = visibleEntries.reduce<string | null>(
       (last, entry) => (entry.kind === "status" ? entry.id : last),
       null,
     );
     return {
-      entries: nextEntries,
+      entries: visibleEntries,
       lastStatusId: nextLastStatusId,
-      lastEntryId: nextEntries[nextEntries.length - 1]?.id ?? null,
+      lastEntryId: visibleEntries[visibleEntries.length - 1]?.id ?? null,
     };
   }, [content, messageId, timeline, toolCalls]);
 

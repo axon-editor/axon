@@ -8,12 +8,12 @@ import {
   Check,
   ChevronRight,
   ExternalLink,
-  Loader2,
   Play,
   ShieldCheck,
   SkipForward,
   X,
 } from "lucide-react";
+import BrailleSpinner from "../../../indicators/BrailleSpinner";
 import { type AgentToolCallState } from "../../../../lib/conversation";
 import { toolDetail } from "../model/arguments/toolDetail";
 import { toolPath } from "../model/arguments/toolPath";
@@ -263,9 +263,7 @@ export default function AgentToolCard({
             </div>
           ) : (
             <div className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-[var(--axon-editor-foreground)] opacity-55">
-              {tool.status === "running" && (
-                <Loader2 size={11} className="animate-spin" />
-              )}
+              {tool.status === "running" && <BrailleSpinner />}
               {tool.status === "done" && (
                 <Check size={11} className="text-[var(--axon-git-added)]" />
               )}

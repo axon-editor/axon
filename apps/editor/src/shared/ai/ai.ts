@@ -19,6 +19,11 @@ export const AI_ACTION_IDS = [
 
 export type AiActionId = (typeof AI_ACTION_IDS)[number];
 
+// OpenCode emits the question tool's raw call alongside the question.asked
+// event. The transcript renders only the dedicated question card, so both the
+// event bridge and saved timelines filter this tool out.
+export const HIDDEN_AGENT_TOOL_NAMES = new Set(["question"]);
+
 export interface AiContextFile {
   path: string;
   content: string;

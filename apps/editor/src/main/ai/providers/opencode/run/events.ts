@@ -3,7 +3,10 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type AiChatStreamEvent } from "../../../../../shared/ai/ai";
+import {
+  HIDDEN_AGENT_TOOL_NAMES,
+  type AiChatStreamEvent,
+} from "../../../../../shared/ai/ai";
 import {
   type OpenCodeEvent,
   type OpenCodePermissionRequest,
@@ -181,6 +184,11 @@ export function handleOpenCodeEvent(
     const name =
       context.toolNames.get(data.id) ??
       (typeof data.name === "string" ? data.name : "tool");
+    context.toolNames.set(data.id, name);
+    // The question tool's arguments are the same prompts already delivered by
+    // question.asked. A tool card would duplicate them as a raw JSON dump and
+    // spin forever while the dedicated question card waits for the answer.
+    if (HIDDEN_AGENT_TOOL_NAMES.has(name)) return;
     const input =
       data.input && typeof data.input === "object"
         ? (data.input as Record<string, unknown>)
@@ -210,7 +218,12 @@ export function handleOpenCodeEvent(
   ) {
     if (typeof data.id !== "string") return;
     const ok = event.type === "session.tool.success";
-    const name = context.toolNames.get(data.id) ?? "tool";
+    const name =
+      context.toolNames.get(data.id) ??
+      (typeof data.name === "string" ? data.name : "tool");
+    // Suppress the matching result for hidden tools too; otherwise the result
+    // upsert would recreate the card the started event intentionally skipped.
+    if (HIDDEN_AGENT_TOOL_NAMES.has(name)) return;
     const result = toolResultText(data);
     context.send({
       requestId: context.requestId,
