@@ -4,11 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
+  useEffect,
   useRef,
   useState,
   type DragEvent,
   type MouseEvent,
-  type PointerEvent,
+  type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { PlanningDocument } from "@axon-editor/shared/planning/planning";
 import PlanningBoardCard from "./PlanningBoardCard";
@@ -18,7 +20,10 @@ import CanvasZoomControls from "./tools/components/CanvasZoomControls";
 import HtmlItemLayer from "./tools/layers/HtmlItemLayer";
 import SelectionOverlay from "./tools/layers/SelectionOverlay";
 import VectorItemLayer from "./tools/layers/VectorItemLayer";
-import { DRAG_THRESHOLD_PX } from "./tools/model/canvasTools";
+import {
+  DRAG_THRESHOLD_PX,
+  type CanvasView,
+} from "./tools/model/canvasTools";
 import { useCanvasTools } from "./tools/state/useCanvasTools";
 import { useCanvasView } from "./tools/view/useCanvasView";
 
@@ -40,6 +45,9 @@ interface Props {
   folderPath: string;
   documents: PlanningDocument[];
   selectedId: string | null;
+  // Survives the fullscreen portal switch in PlanningBoard so remounting the
+  // canvas does not reset zoom and pan.
+  viewCache?: MutableRefObject<CanvasView | null>;
   onSelect: (document: PlanningDocument) => void;
   onOpen: (document: PlanningDocument) => void;
   onMove: (id: string, x: number, y: number) => void;
@@ -47,6 +55,7 @@ interface Props {
 
 interface CardDrag {
   id: string;
+  pointerId: number;
   startX: number;
   startY: number;
   originX: number;
@@ -67,11 +76,25 @@ function slotPosition(index: number) {
 
 // Unplaced documents fill the deterministic slot grid; once a card has been
 // dragged its persisted board coordinates win over the slot forever after.
-function cardPosition(document: PlanningDocument, index: number) {
+function cardPosition(document: PlanningDocument, slotIndex: number) {
   if (document.boardX !== null && document.boardY !== null) {
     return { x: document.boardX, y: document.boardY };
   }
-  return slotPosition(index);
+  return slotPosition(slotIndex);
+}
+
+// Slots are assigned from stable creation order rather than list index. Saving
+// a card reorders documents by updatedAt, and using the array index directly
+// made every unplaced card hop to a different slot after each edit.
+function unplacedSlotIndices(documents: PlanningDocument[]) {
+  const unplaced = documents
+    .filter((document) => document.boardX === null || document.boardY === null)
+    .sort(
+      (left, right) =>
+        left.createdAt.localeCompare(right.createdAt) ||
+        left.id.localeCompare(right.id),
+    );
+  return new Map(unplaced.map((document, index) => [document.id, index]));
 }
 
 export default function PlanningCanvas(props: Props) {
@@ -81,6 +104,9 @@ export default function PlanningCanvas(props: Props) {
   // Card drag state lives in a ref because pointer move updates it many
   // times per second; only the last position is mirrored into state to paint.
   const dragRef = useRef<CardDrag | null>(null);
+  // Window listeners are installed only while a drag is active; they outlive
+  // the card wrapper when the pointer leaves its bounds at low zoom.
+  const dragListenersRef = useRef<(() => void) | null>(null);
   // A completed card drag ends with a click event; this flag swallows that
   // single click so moving a card does not also select or open it.
   const suppressClickRef = useRef(false);
@@ -91,7 +117,11 @@ export default function PlanningCanvas(props: Props) {
   } | null>(null);
   // The view hook owns pan/zoom math plus the non-passive wheel listener;
   // tools receive its screenToCanvas so every gesture shares one transform.
-  const canvasView = useCanvasView(containerRef);
+  const canvasView = useCanvasView(containerRef, props.viewCache);
+  // Pointer handlers read the live scale so a zoom change during a drag uses
+  // the current transform instead of the value captured at pointerdown.
+  const viewScaleRef = useRef(canvasView.view.scale);
+  viewScaleRef.current = canvasView.view.scale;
   const tools = useCanvasTools({
     folderPath: props.folderPath,
     view: canvasView.view,
@@ -99,6 +129,15 @@ export default function PlanningCanvas(props: Props) {
     containerRef,
     screenToCanvas: canvasView.screenToCanvas,
   });
+
+  useEffect(
+    () => () => {
+      // Unmounting mid-drag must detach the window listeners, or a dead
+      // canvas would keep moving the removed card until the pointer lifts.
+      dragListenersRef.current?.();
+    },
+    [],
+  );
 
   // Panning keeps the grab cursor while drawing tools switch to a crosshair;
   // the text tool signals inline editing through the native text cursor.
@@ -111,8 +150,13 @@ export default function PlanningCanvas(props: Props) {
         ? "cursor-text"
         : "cursor-crosshair";
 
+  const detachCardDragListeners = () => {
+    dragListenersRef.current?.();
+    dragListenersRef.current = null;
+  };
+
   const startCardDrag = (
-    event: PointerEvent<HTMLDivElement>,
+    event: ReactPointerEvent<HTMLDivElement>,
     document: PlanningDocument,
     position: { x: number; y: number },
   ) => {
@@ -121,8 +165,12 @@ export default function PlanningCanvas(props: Props) {
     // accident. Only the select tool grabs cards.
     if (tools.tool !== "select" || event.button !== 0) return;
     event.stopPropagation();
+    // A previous drag should already have cleaned up on pointerup, but
+    // detaching defensively keeps one pointerdown from stacking listeners.
+    detachCardDragListeners();
     dragRef.current = {
       id: document.id,
+      pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       originX: position.x,
@@ -131,30 +179,36 @@ export default function PlanningCanvas(props: Props) {
       lastY: position.y,
       moved: false,
     };
-    // Capture is deferred to moveCard: capturing on pointerdown retargets
-    // the click and double-click events to this wrapper, and the card
-    // button would never see them.
+    // Window listeners replace pointer capture so a click still reaches the
+    // card button, while movement and release keep tracking after the pointer
+    // leaves the card at low zoom.
+    const onMove = (moveEvent: PointerEvent) => moveCard(moveEvent);
+    const onUp = (upEvent: PointerEvent) =>
+      endCardDrag(upEvent.pointerId);
+    const onCancel = (cancelEvent: PointerEvent) =>
+      cancelCardDrag(cancelEvent.pointerId);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    dragListenersRef.current = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+    };
   };
 
-  const moveCard = (event: PointerEvent<HTMLDivElement>) => {
+  const moveCard = (event: PointerEvent) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const scale = viewScaleRef.current;
     // The delta divides by scale so the card tracks the pointer exactly at
     // any zoom level instead of lagging behind it.
-    const deltaX = (event.clientX - drag.startX) / canvasView.view.scale;
-    const deltaY = (event.clientY - drag.startY) / canvasView.view.scale;
-    if (
-      Math.hypot(deltaX, deltaY) * canvasView.view.scale < DRAG_THRESHOLD_PX
-    ) {
+    const deltaX = (event.clientX - drag.startX) / scale;
+    const deltaY = (event.clientY - drag.startY) / scale;
+    if (Math.hypot(deltaX, deltaY) * scale < DRAG_THRESHOLD_PX) {
       // Below the threshold the press is still a click on the card button;
-      // leave capture unclaimed so the click reaches it.
+      // no drag styling or persistence starts until it is crossed.
       return;
-    }
-    if (!drag.moved) {
-      // Capturing only once a drag has really started keeps clicks and
-      // double-clicks aimed at the card button while still tracking the
-      // pointer after it leaves the board.
-      event.currentTarget.setPointerCapture(event.pointerId);
     }
     drag.moved = true;
     drag.lastX = drag.originX + deltaX;
@@ -166,25 +220,34 @@ export default function PlanningCanvas(props: Props) {
     });
   };
 
-  const endCardDrag = () => {
+  const endCardDrag = (pointerId: number) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== pointerId) return;
     dragRef.current = null;
+    detachCardDragListeners();
     if (drag.moved) {
       // A drag ends with a click event on the same element; flagging it keeps
       // that click from reselecting the card the user just moved. The final
       // position comes from the ref, not state, because the pointer-up can
       // land before the last move's state update is committed.
       suppressClickRef.current = true;
+      // Clearing on the next task releases the swallow even when the drag ends
+      // outside the card and no click event follows to consume it.
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
       props.onMove(drag.id, drag.lastX, drag.lastY);
     }
     setDragPosition(null);
   };
 
-  const cancelCardDrag = () => {
+  const cancelCardDrag = (pointerId: number) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== pointerId) return;
     // Interrupted drags (pointercancel) reset the visual position without
     // persisting the half-finished move.
     dragRef.current = null;
+    detachCardDragListeners();
     setDragPosition(null);
   };
 
@@ -224,6 +287,8 @@ export default function PlanningCanvas(props: Props) {
     void tools.addImages(files);
   };
 
+  const slotIndices = unplacedSlotIndices(props.documents);
+
   return (
     <div
       ref={containerRef}
@@ -253,13 +318,13 @@ export default function PlanningCanvas(props: Props) {
           transform: `translate(${canvasView.view.x}px, ${canvasView.view.y}px) scale(${canvasView.view.scale})`,
         }}
       >
-        {props.documents.map((document, index) => {
+        {props.documents.map((document) => {
           // The card being dragged uses live pointer position; all others use
           // their persisted coordinates or their deterministic slot.
           const position =
             dragPosition?.id === document.id
               ? { x: dragPosition.x, y: dragPosition.y }
-              : cardPosition(document, index);
+              : cardPosition(document, slotIndices.get(document.id) ?? 0);
           return (
             <div
               key={document.id}
@@ -270,9 +335,6 @@ export default function PlanningCanvas(props: Props) {
                 width: CARD_WIDTH,
               }}
               onPointerDown={(event) => startCardDrag(event, document, position)}
-              onPointerMove={moveCard}
-              onPointerUp={endCardDrag}
-              onPointerCancel={cancelCardDrag}
               onClickCapture={captureCardClick}
             >
               <PlanningBoardCard

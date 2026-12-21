@@ -3,7 +3,12 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import type {
@@ -12,6 +17,7 @@ import type {
 } from "@axon-editor/shared/planning/planning";
 import PlanningCanvas from "../board/PlanningCanvas";
 import PlanningDetailDrawer from "../board/PlanningDetailDrawer";
+import type { CanvasView } from "../board/tools/model/canvasTools";
 
 interface Props {
   documents: PlanningDocument[];
@@ -41,6 +47,16 @@ export default function PlanningBoard(props: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  // Fullscreen swaps the board into a body portal, which remounts the canvas.
+  // Keeping the view in a ref owned here restores zoom and pan after the
+  // switch instead of snapping cards back to 100%.
+  const viewCacheRef = useRef<CanvasView | null>(null);
+
+  useEffect(() => {
+    // Board coordinates are per workspace, so switch view too when the folder
+    // changes rather than carrying the previous board's zoom into the new one.
+    viewCacheRef.current = null;
+  }, [props.folderPath]);
 
   // A confirmed delete clears the selection; closing the drawer here avoids
   // keeping an editor mounted for a document that no longer exists. A new
@@ -190,6 +206,7 @@ export default function PlanningBoard(props: Props) {
           folderPath={props.folderPath}
           documents={props.documents}
           selectedId={props.selectedId}
+          viewCache={viewCacheRef}
           onSelect={props.onSelect}
           onOpen={handleOpen}
           onMove={props.onMove}
