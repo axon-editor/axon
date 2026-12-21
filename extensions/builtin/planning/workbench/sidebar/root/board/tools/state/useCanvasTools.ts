@@ -55,7 +55,8 @@ export function useCanvasTools(options: UseCanvasToolsOptions) {
   const { folderPath, view, setView, containerRef, screenToCanvas } = options;
   // All board geometry shares one persistence hook so optimistic writes and
   // pending-erase handling stay identical across every item kind.
-  const { items, saveItem, deleteItem } = useBoardItems(folderPath);
+  const { items, saveItem, deleteItem, undo, redo, canUndo, canRedo } =
+    useBoardItems(folderPath);
   const [tool, setTool] = useState<CanvasTool>("select");
   const [style, setStyle] = useState<CanvasStyle>(DEFAULT_CANVAS_STYLE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -79,9 +80,6 @@ export function useCanvasTools(options: UseCanvasToolsOptions) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // Shortcuts are bare letters and Delete; modifier combos belong to the
-      // editor or OS (Cmd+Z, Cmd+S) and must pass through untouched.
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       // Typing anywhere else (the detail drawer, the editor, the inline
       // textarea) must not steal the keystroke just because the board is up.
@@ -92,6 +90,21 @@ export function useCanvasTools(options: UseCanvasToolsOptions) {
       ) {
         return;
       }
+      // Undo and redo own the platform chord only while the canvas has focus;
+      // text fields above keep their native input history.
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "z"
+      ) {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      // Other shortcuts are bare letters and Delete; modifier combos belong
+      // to the editor or OS (Cmd+S) and must pass through untouched.
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "Escape") {
         if (!selectedId) return;
         // Esc clears the selection before it can reach the fullscreen or
@@ -119,7 +132,7 @@ export function useCanvasTools(options: UseCanvasToolsOptions) {
     // inside the drawer could otherwise consume the key first.
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [changeTool, deleteItem, selectedId]);
+  }, [changeTool, deleteItem, redo, selectedId, undo]);
 
   const handleStrokeComplete = (points: number[], strokeStyle: CanvasStyle) => {
     // Stroke keeps the pen tool active so several strokes can be drawn in a
@@ -395,6 +408,10 @@ export function useCanvasTools(options: UseCanvasToolsOptions) {
     liveStroke: draft.liveStroke,
     previewShape: draft.previewShape,
     editor: editor.editor,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
     backgroundDown: draft.backgroundDown,
     backgroundMove: draft.backgroundMove,
     backgroundUp: draft.backgroundUp,

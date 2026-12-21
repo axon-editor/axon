@@ -382,7 +382,11 @@ export default function PlanningCanvas(props: Props) {
       />
       <CanvasToolbar
         tool={tools.tool}
+        canUndo={tools.canUndo}
+        canRedo={tools.canRedo}
         onChange={tools.setTool}
+        onUndo={tools.undo}
+        onRedo={tools.redo}
         onAddImages={handleToolbarImages}
       />
       <CanvasStyleBar {...tools.styleBar} />

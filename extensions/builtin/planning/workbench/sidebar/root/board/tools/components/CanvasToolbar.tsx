@@ -12,9 +12,11 @@ import {
   MousePointer2,
   MoveUpRight,
   Pencil,
+  Redo2,
   Square,
   StickyNote,
   Type,
+  Undo2,
 } from "lucide-react";
 import type { CanvasTool } from "../model/canvasTools";
 
@@ -44,7 +46,11 @@ const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 
 interface Props {
   tool: CanvasTool;
+  canUndo: boolean;
+  canRedo: boolean;
   onChange: (tool: CanvasTool) => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onAddImages: (files: File[]) => void;
 }
 
@@ -87,6 +93,27 @@ export default function CanvasToolbar(props: Props) {
           <Icon size={13} />
         </button>
       ))}
+      <span className="mx-0.5 h-4 w-px bg-[var(--axon-panel-border)]" />
+      <button
+        type="button"
+        title="Undo"
+        aria-label="Undo"
+        disabled={!props.canUndo}
+        onClick={props.onUndo}
+        className="rounded p-1.5 opacity-60 hover:opacity-100 disabled:opacity-20"
+      >
+        <Undo2 size={13} />
+      </button>
+      <button
+        type="button"
+        title="Redo"
+        aria-label="Redo"
+        disabled={!props.canRedo}
+        onClick={props.onRedo}
+        className="rounded p-1.5 opacity-60 hover:opacity-100 disabled:opacity-20"
+      >
+        <Redo2 size={13} />
+      </button>
       <span className="mx-0.5 h-4 w-px bg-[var(--axon-panel-border)]" />
       <button
         type="button"
