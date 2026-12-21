@@ -15,6 +15,8 @@ import {
 } from "../client/api";
 import { readOpenCodeEvents } from "../client/sse";
 import {
+  type OpenCodeFormField,
+  type OpenCodeFormValue,
   type OpenCodePermissionDecision,
   type OpenCodePermissionRequest,
   type OpenCodeQuestionRequest,
@@ -62,7 +64,15 @@ const pendingPermissions = new Map<
   string,
   { run: OpenCodeRun; requestID: string; sessionID: string }
 >();
-const pendingQuestions = new Map<string, { run: OpenCodeRun; requestID: string }>();
+const pendingQuestions = new Map<
+  string,
+  {
+    run: OpenCodeRun;
+    requestID: string;
+    sessionID: string;
+    fields?: OpenCodeFormField[];
+  }
+>();
 const conversationSessions = new Map<string, string>();
 
 function delay(ms: number) {
@@ -299,7 +309,12 @@ async function consumeEvents(
           onQuestion: (question: OpenCodeQuestionRequest) => {
             const requestID = question.requestID ?? question.id;
             if (!requestID) return;
-            pendingQuestions.set(requestID, { run, requestID });
+            pendingQuestions.set(requestID, {
+              run,
+              requestID,
+              sessionID: question.sessionID || run.sessionID,
+              fields: question.fields,
+            });
             run.questionsByRequest.set(requestID, requestID);
           },
         });
@@ -497,6 +512,45 @@ export function resolveOpenCodePermission(result: AiUiToolResult): boolean {
   return true;
 }
 
+function formFieldAnswer(
+  field: OpenCodeFormField,
+  rawAnswers: string[],
+): OpenCodeFormValue {
+  const encode = (value: string): string => {
+    const option = field.options?.find(
+      (candidate) =>
+        candidate.label === value || candidate.value === value,
+    );
+    return option?.value ?? value;
+  };
+  if (field.type === "multiselect") return rawAnswers.map(encode);
+  if (field.type === "boolean") {
+    const selected = rawAnswers[0] ?? "";
+    return /^(true|yes)$/i.test(encode(selected) || selected);
+  }
+  // The card appends custom text after any selected option; for single-value
+  // fields the last entry is the user's final choice.
+  const value = rawAnswers.length > 1 ? rawAnswers[rawAnswers.length - 1] : rawAnswers[0];
+  if (value === undefined) return "";
+  const encoded = encode(value);
+  if (field.type === "number" || field.type === "integer") {
+    const parsed = Number(encoded);
+    return Number.isFinite(parsed) ? parsed : encoded;
+  }
+  return encoded;
+}
+
+export function buildOpenCodeFormAnswer(
+  fields: OpenCodeFormField[],
+  answers: string[][],
+): Record<string, OpenCodeFormValue> {
+  const answer: Record<string, OpenCodeFormValue> = {};
+  fields.forEach((field, index) => {
+    answer[field.key] = formFieldAnswer(field, answers[index] ?? []);
+  });
+  return answer;
+}
+
 export function resolveOpenCodeQuestion(result: AiUiToolResult): boolean {
   const question = pendingQuestions.get(result.callId);
   if (!question) return false;
@@ -505,10 +559,32 @@ export function resolveOpenCodeQuestion(result: AiUiToolResult): boolean {
   question.run.questionsByRequest.delete(result.callId);
   const client = question.run.client;
   if (client) {
-    const reply =
-      result.questionRejected || result.rejected || !result.ok
+    const rejected =
+      result.questionRejected || result.rejected || !result.ok;
+    // Current OpenCode servers park question prompts in forms; older servers
+    // used the dedicated question API. Reply through whichever one created
+    // this pending prompt so both transports keep working.
+    const reply = question.fields
+      ? rejected
+        ? client.cancelForm(
+            question.sessionID,
+            question.requestID,
+            result.message ?? "Skipped by user.",
+          )
+        : client.replyForm(
+            question.sessionID,
+            question.requestID,
+            buildOpenCodeFormAnswer(
+              question.fields,
+              result.questionAnswers ?? [],
+            ),
+          )
+      : rejected
         ? client.rejectQuestion(question.requestID)
-        : client.replyQuestion(question.requestID, result.questionAnswers ?? []);
+        : client.replyQuestion(
+            question.requestID,
+            result.questionAnswers ?? [],
+          );
     void reply.catch(() => {});
   }
   return true;

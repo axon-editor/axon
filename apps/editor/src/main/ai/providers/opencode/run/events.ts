@@ -12,7 +12,10 @@ import { isPlanningToolName } from "../../../../../shared/ai/planningTools";
 import { aiUiToolSpec } from "../../../../../shared/ai/uiTools";
 import {
   type OpenCodeEvent,
+  type OpenCodeFormField,
+  type OpenCodeFormInfo,
   type OpenCodePermissionRequest,
+  type OpenCodeQuestionPrompt,
   type OpenCodeQuestionRequest,
 } from "../client/types";
 import {
@@ -103,6 +106,53 @@ const emitPermission = (
   });
 };
 
+const BOOLEAN_FORM_OPTIONS = [
+  { label: "Yes", value: "true" },
+  { label: "No", value: "false" },
+];
+
+// OpenCode v2 replaced the standalone question event with a generic form
+// payload. Project form fields into the same question shape the sidebar card
+// already renders while keeping the raw fields on the request so the reply can
+// be encoded back into the form answer object.
+function formFieldToPrompt(field: OpenCodeFormField): OpenCodeQuestionPrompt {
+  const options =
+    field.type === "boolean"
+      ? BOOLEAN_FORM_OPTIONS
+      : (field.options ?? []).map((option) => ({
+          label: option.label || option.value,
+          description: option.description,
+        }));
+  return {
+    ...(field.title ? { header: field.title } : {}),
+    question: field.description || field.title || field.key,
+    ...(options.length > 0 ? { options } : {}),
+    multiple: field.type === "multiselect",
+    custom: field.type === "boolean" ? false : field.custom ?? true,
+  };
+}
+
+const emitForm = (form: OpenCodeFormInfo, context: OpenCodeEventContext) => {
+  if (!form?.id || !form.sessionID || !Array.isArray(form.fields)) return;
+  const questions = form.fields.map(formFieldToPrompt);
+  if (questions.length === 0) return;
+  context.onQuestion({
+    requestID: form.id,
+    sessionID: form.sessionID,
+    questions,
+    fields: form.fields,
+  });
+  context.send({
+    requestId: context.requestId,
+    type: "question-asked",
+    question: {
+      requestId: form.id,
+      sessionId: form.sessionID,
+      questions,
+    },
+  });
+};
+
 const emitQuestion = (
   data: Record<string, unknown>,
   context: OpenCodeEventContext,
@@ -140,8 +190,16 @@ export function handleOpenCodeEvent(
   context: OpenCodeEventContext,
 ) {
   const data = event.data ?? {};
+  const form =
+    event.type === "form.created" &&
+    data.form &&
+    typeof data.form === "object"
+      ? (data.form as OpenCodeFormInfo)
+      : undefined;
   const eventSessionID =
-    typeof data.sessionID === "string" ? data.sessionID : undefined;
+    typeof data.sessionID === "string"
+      ? data.sessionID
+      : form?.sessionID;
 
   // Session creation is the only place OpenCode reports the parent link that
   // identifies a subagent. Register it before the root-session filter drops
@@ -168,8 +226,15 @@ export function handleOpenCodeEvent(
       emitPermission(data, context);
       return;
     }
-    if (event.type === "question.asked" || event.type === "question.v2.asked") {
+    if (
+      event.type === "question.asked" ||
+      event.type === "question.v2.asked"
+    ) {
       emitQuestion(data, context);
+      return;
+    }
+    if (form) {
+      emitForm(form, context);
     }
     return;
   }
@@ -231,6 +296,11 @@ export function handleOpenCodeEvent(
 
   if (event.type === "question.asked" || event.type === "question.v2.asked") {
     emitQuestion(data, context);
+    return;
+  }
+
+  if (form) {
+    emitForm(form, context);
     return;
   }
 

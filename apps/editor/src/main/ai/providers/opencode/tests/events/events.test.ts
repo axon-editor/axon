@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it, vi } from "vitest";
+import { buildOpenCodeFormAnswer } from "../../run/session";
 import { handleOpenCodeEvent } from "../../run/events";
 import { createSubagentTracker } from "../../run/subagent/createSubagentTracker";
 import { createOpenCodeUsageState } from "../../run/usage/state/createUsageState";
@@ -25,6 +26,109 @@ const eventContext = () => ({
 });
 
 describe("handleOpenCodeEvent questions", () => {
+  it("maps form.created questions into question cards", () => {
+    const current = eventContext();
+    const form = {
+      id: "frm_1",
+      sessionID: "session_1",
+      title: "Questions",
+      fields: [
+        {
+          key: "q0",
+          type: "multiselect",
+          title: "Plan topic",
+          description: "What should the plan cover?",
+          custom: true,
+          options: [
+            { value: "release", label: "Next release" },
+            { value: "fix", label: "Bug fix" },
+          ],
+        },
+        {
+          key: "q1",
+          type: "string",
+          title: "Deliverable",
+          description: "How should it be delivered?",
+          custom: true,
+          options: [{ value: "file", label: "Docs file" }],
+        },
+      ],
+    };
+
+    handleOpenCodeEvent(
+      { type: "form.created", data: { form } },
+      current,
+    );
+
+    expect(current.onQuestion).toHaveBeenCalledWith({
+      requestID: "frm_1",
+      sessionID: "session_1",
+      fields: form.fields,
+      questions: [
+        {
+          header: "Plan topic",
+          question: "What should the plan cover?",
+          options: [
+            { label: "Next release", description: undefined },
+            { label: "Bug fix", description: undefined },
+          ],
+          multiple: true,
+          custom: true,
+        },
+        {
+          header: "Deliverable",
+          question: "How should it be delivered?",
+          options: [{ label: "Docs file", description: undefined }],
+          multiple: false,
+          custom: true,
+        },
+      ],
+    });
+    expect(current.send).toHaveBeenCalledWith({
+      requestId: "request_1",
+      type: "question-asked",
+      question: {
+        requestId: "frm_1",
+        sessionId: "session_1",
+        questions: expect.any(Array),
+      },
+    });
+  });
+
+  it("encodes form answers using field types and option values", () => {
+    const fields = [
+      {
+        key: "q0",
+        type: "multiselect",
+        options: [
+          { value: "release", label: "Next release" },
+          { value: "fix", label: "Bug fix" },
+        ],
+      },
+      {
+        key: "q1",
+        type: "string",
+        options: [{ value: "file", label: "Docs file" }],
+      },
+      { key: "q2", type: "boolean" },
+      { key: "q3", type: "integer" },
+    ];
+
+    expect(
+      buildOpenCodeFormAnswer(fields, [
+        ["Next release", "custom item"],
+        ["Docs file"],
+        ["Yes"],
+        ["42"],
+      ]),
+    ).toEqual({
+      q0: ["release", "custom item"],
+      q1: "file",
+      q2: true,
+      q3: 42,
+    });
+  });
+
   it("suppresses OpenCode lifecycle events for Axon MCP bridge tools", () => {
     const current = eventContext();
 

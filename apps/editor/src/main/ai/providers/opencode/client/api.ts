@@ -9,6 +9,8 @@ import {
   type OpenCodeBackgroundJobResponse,
   type OpenCodeContextUsage,
   type OpenCodeContextUsageResponse,
+  type OpenCodeFormInfo,
+  type OpenCodeFormValue,
   type OpenCodeModelResponse,
   type OpenCodePermissionDecision,
   type OpenCodeProviderResponse,
@@ -49,9 +51,20 @@ export interface OpenCodeClient {
   createSession: (input: CreateSessionInput) => Promise<OpenCodeSession>;
   events: (signal: AbortSignal) => Promise<Response>;
   interrupt: (sessionID: string) => Promise<void>;
+  listForms: (sessionID: string) => Promise<OpenCodeFormInfo[]>;
   models: () => Promise<OpenCodeModelResponse>;
   prompt: (sessionID: string, text: string) => Promise<void>;
   providers: () => Promise<OpenCodeProviderResponse>;
+  cancelForm: (
+    sessionID: string,
+    formID: string,
+    message?: string,
+  ) => Promise<void>;
+  replyForm: (
+    sessionID: string,
+    formID: string,
+    answer: Record<string, OpenCodeFormValue>,
+  ) => Promise<void>;
   replyPermission: (
     sessionID: string,
     requestID: string,
@@ -161,7 +174,32 @@ export function createOpenCodeClient(
       });
     },
 
+    listForms: async (sessionID) => {
+      const response = await request<{ data: OpenCodeFormInfo[] }>(
+        `/api/session/${encodeURIComponent(sessionID)}/form`,
+      );
+      return response.data;
+    },
+
     models: () => request<OpenCodeModelResponse>("/api/model"),
+
+    cancelForm: async (sessionID, formID, message) => {
+      const query = message ? `?${new URLSearchParams({ message })}` : "";
+      await request<void>(
+        `/api/session/${encodeURIComponent(sessionID)}/form/${encodeURIComponent(formID)}${query}`,
+        { method: "DELETE" },
+      );
+    },
+
+    replyForm: async (sessionID, formID, answer) => {
+      await request<void>(
+        `/api/session/${encodeURIComponent(sessionID)}/form/${encodeURIComponent(formID)}/reply`,
+        {
+          method: "POST",
+          body: JSON.stringify({ answer }),
+        },
+      );
+    },
 
     prompt: async (sessionID, text) => {
       await request<void>(`/api/session/${sessionID}/prompt`, {

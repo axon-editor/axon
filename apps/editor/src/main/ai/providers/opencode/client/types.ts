@@ -87,6 +87,36 @@ export interface OpenCodeQuestionRequest {
   id?: string;
   sessionID: string;
   questions: OpenCodeQuestionPrompt[];
+  // Newer OpenCode servers deliver questions as forms. Keeping the raw field
+  // definitions lets Axon map labeled answers back to exact form values and
+  // reply through the form endpoint.
+  fields?: OpenCodeFormField[];
+}
+
+export type OpenCodeFormValue = string | number | boolean | string[];
+
+export interface OpenCodeFormOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+export interface OpenCodeFormField {
+  key: string;
+  type: string;
+  title?: string;
+  description?: string;
+  required?: boolean;
+  custom?: boolean;
+  options?: OpenCodeFormOption[];
+}
+
+export interface OpenCodeFormInfo {
+  id: string;
+  sessionID: string;
+  title?: string;
+  metadata?: Record<string, unknown>;
+  fields: OpenCodeFormField[];
 }
 
 export interface OpenCodeShellInfo {
