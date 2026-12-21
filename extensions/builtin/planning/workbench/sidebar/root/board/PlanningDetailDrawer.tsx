@@ -3,8 +3,9 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { Trash2, X } from "lucide-react";
+import MarkdownPreview from "@axon-builtin-markdown/MarkdownPreview";
 import type {
   PlanningDocumentKind,
 } from "@axon-editor/shared/planning/planning";
@@ -15,6 +16,8 @@ import {
 } from "../shared/planningPresentation";
 
 interface Props {
+  folderPath: string;
+  detailId: string;
   documentTitle: string;
   content: string;
   kind: PlanningDocumentKind;
@@ -35,6 +38,11 @@ interface Props {
 // disk while the user types.
 export default function PlanningDetailDrawer(props: Props) {
   const { onClose } = props;
+  // Existing cards open in the rendered preview; a brand-new draft starts in
+  // Write mode so the user can type immediately instead of clicking first.
+  const [mode, setMode] = useState<"write" | "preview">(() =>
+    props.detailId === "draft" ? "write" : "preview",
+  );
 
   // Esc closes because the drawer covers the right edge of the canvas while
   // typing, where reaching for the close button breaks the writing flow.
@@ -64,6 +72,8 @@ export default function PlanningDetailDrawer(props: Props) {
     props.onContentChange(event.target.value);
   };
 
+  // Keep the rendered Markdown one click away without reintroducing manual
+  // edit/save modes; the Write tab still auto-saves every keystroke.
   return (
     <aside className="axon-popup-surface absolute inset-y-0 right-0 z-[70] flex w-[340px] max-w-[88%] flex-col border-l border-[var(--axon-panel-border)] bg-[var(--axon-editor-background)] text-[var(--axon-editor-foreground)] shadow-2xl">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--axon-sidebar-border)] px-3">
@@ -75,14 +85,42 @@ export default function PlanningDetailDrawer(props: Props) {
             </span>
           )}
         </span>
-        <button
-          type="button"
-          onClick={props.onClose}
-          aria-label="Close details"
-          className="rounded p-1.5 opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
-        >
-          <X size={12} />
-        </button>
+        <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-0.5 rounded border border-[var(--axon-panel-border)] p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => setMode("write")}
+              aria-pressed={mode === "write"}
+              className={`rounded px-1.5 py-0.5 ${
+                mode === "write"
+                  ? "bg-[var(--axon-panel-overlay-hover)] opacity-100"
+                  : "opacity-55 hover:opacity-100"
+              }`}
+            >
+              Write
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("preview")}
+              aria-pressed={mode === "preview"}
+              className={`rounded px-1.5 py-0.5 ${
+                mode === "preview"
+                  ? "bg-[var(--axon-panel-overlay-hover)] opacity-100"
+                  : "opacity-55 hover:opacity-100"
+              }`}
+            >
+              Preview
+            </button>
+          </span>
+          <button
+            type="button"
+            onClick={props.onClose}
+            aria-label="Close details"
+            className="rounded p-1.5 opacity-60 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
+          >
+            <X size={12} />
+          </button>
+        </span>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-1">
@@ -128,12 +166,23 @@ export default function PlanningDetailDrawer(props: Props) {
           </div>
         )}
 
-        <textarea
-          value={props.content}
-          onChange={handleContentChange}
-          placeholder="Write in Markdown..."
-          className="min-h-0 flex-1 resize-none bg-transparent p-3 text-[11px] leading-5 outline-none"
-        />
+        {mode === "write" ? (
+          <textarea
+            value={props.content}
+            onChange={handleContentChange}
+            placeholder="Write in Markdown..."
+            className="min-h-0 flex-1 resize-none bg-transparent p-3 text-[11px] leading-5 outline-none"
+          />
+        ) : (
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <MarkdownPreview
+              content={props.content || "_No details added yet._"}
+              filePath={`axon://planning/${props.detailId}`}
+              folderPath={props.folderPath}
+              showToolbar={false}
+            />
+          </div>
+        )}
       </div>
     </aside>
   );

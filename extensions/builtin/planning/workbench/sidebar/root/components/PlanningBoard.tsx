@@ -214,6 +214,8 @@ export default function PlanningBoard(props: Props) {
 
         {detailOpen && (
           <PlanningDetailDrawer
+            folderPath={props.folderPath}
+            detailId={selectedDocument?.id ?? "draft"}
             documentTitle={props.title}
             content={props.content}
             kind={props.kind}
