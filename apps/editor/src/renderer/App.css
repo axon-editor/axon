@@ -376,6 +376,21 @@ html.axon-native-glass .axon-modal-panel {
   contain: layout style;
 }
 
+/* Fullscreen overlays portal above the workbench cards, so they cannot rely on
+ * a region surface behind them. Without a near-opaque backdrop the glass editor
+ * token's 0.01 alpha lets the workbench read through the overlay. Same isolation
+ * and blur rules as modal panels keep repaints stable. */
+html.axon-native-glass .axon-fullscreen-surface {
+  background: var(
+    --axon-modal-glass-background,
+    var(--axon-editor-background)
+  ) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  isolation: isolate;
+  contain: layout style;
+}
+
 html.axon-native-glass .axon-popup-surface,
 html.axon-native-glass .axon-popover,
 html.axon-native-glass .axon-context-menu {

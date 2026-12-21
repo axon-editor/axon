@@ -150,7 +150,7 @@ export default function PlanningBoard(props: Props) {
             </button>
             {menuOpen && (
               <div
-                className="absolute right-0 top-full z-[60] mt-1 min-w-[150px] rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] py-1 shadow-lg"
+                className="axon-popup-surface absolute right-0 top-full z-[60] mt-1 min-w-[150px] rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] py-1 shadow-lg"
                 onClick={(event) => event.stopPropagation()}
               >
                 <button
@@ -219,7 +219,7 @@ export default function PlanningBoard(props: Props) {
   // the sidebar instead of covering the window.
   if (fullscreen) {
     return createPortal(
-      <div className="fixed inset-0 z-[110] flex flex-col bg-[var(--axon-editor-background)] text-[var(--axon-editor-foreground)]">
+      <div className="axon-fullscreen-surface fixed inset-0 z-[110] flex flex-col bg-[var(--axon-editor-background)] text-[var(--axon-editor-foreground)]">
         <div className="flex h-10 shrink-0 items-center justify-end border-b border-[var(--axon-sidebar-border)] px-3">
           <button
             type="button"

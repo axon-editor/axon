@@ -22,7 +22,7 @@ export default function CanvasZoomControls(props: Props) {
   const percent = Math.round(props.scale * PERCENT_FACTOR);
   return (
     <div
-      className="absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] p-1 shadow-lg"
+      className="axon-popup-surface absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] p-1 shadow-lg"
       onPointerDown={(event) => event.stopPropagation()}
     >
       <button

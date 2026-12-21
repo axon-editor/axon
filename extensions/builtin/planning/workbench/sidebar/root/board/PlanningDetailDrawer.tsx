@@ -65,7 +65,7 @@ export default function PlanningDetailDrawer(props: Props) {
   };
 
   return (
-    <aside className="absolute inset-y-0 right-0 z-[70] flex w-[340px] max-w-[88%] flex-col border-l border-[var(--axon-panel-border)] bg-[var(--axon-editor-background)] text-[var(--axon-editor-foreground)] shadow-2xl">
+    <aside className="axon-popup-surface absolute inset-y-0 right-0 z-[70] flex w-[340px] max-w-[88%] flex-col border-l border-[var(--axon-panel-border)] bg-[var(--axon-editor-background)] text-[var(--axon-editor-foreground)] shadow-2xl">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--axon-sidebar-border)] px-3">
         <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] opacity-40">
           Details

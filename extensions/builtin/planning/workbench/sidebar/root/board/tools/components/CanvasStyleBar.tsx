@@ -39,7 +39,7 @@ export default function CanvasStyleBar(props: Props) {
   const colors = props.palette === "sticky" ? STICKY_COLORS : INK_COLORS;
   return (
     <div
-      className="absolute left-3 top-12 z-10 flex items-center gap-1.5 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] px-2 py-1.5 shadow-lg"
+      className="axon-popup-surface absolute left-3 top-12 z-10 flex items-center gap-1.5 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] px-2 py-1.5 shadow-lg"
       onPointerDown={(event) => event.stopPropagation()}
     >
       {colors.map((option) => {
