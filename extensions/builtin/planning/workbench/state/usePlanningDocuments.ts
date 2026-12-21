@@ -111,9 +111,9 @@ export function usePlanningDocuments(folderPath: string | null) {
   useEffect(() => {
     if (!folderPath) return;
     let active = true;
-    // Agent writes go straight to SQLite and the main process broadcasts this
-    // event, so reload both lists and sync the open drawer without depending
-    // on a workspace switch or a manual refresh.
+    // Every surface and agent writes go straight to SQLite and the main
+    // process broadcasts this event, so reload both lists and sync the open
+    // drawer without depending on a workspace switch or a manual refresh.
     const cleanup = window.axon.onPlanningChanged((event) => {
       if (event.folderPath !== folderPath) return;
       void window.axon.listPlanningDocuments(folderPath).then((next) => {

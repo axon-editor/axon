@@ -13,6 +13,7 @@ import { isSavePlanningBoardItemInput } from "./validateBoardItem";
 
 export function registerPlanningHandlers(
   workspaceCapabilities: WorkspaceCapabilityRegistry,
+  deps: { onPlanningChanged?: (folderPath: string) => void } = {},
 ) {
   const database = new PlanningDatabase();
   const authorize = (rendererId: number, folderPath: unknown) => {
@@ -21,6 +22,11 @@ export function registerPlanningHandlers(
     }
     return workspaceCapabilities.assertRoot(rendererId, folderPath);
   };
+  // Every mutation broadcasts after SQLite commits, not just agent writes:
+  // the sidebar and editor tab each own a hook instance, so without this the
+  // other surface only sees local edits after a manual reload.
+  const notify = (folderPath: string) =>
+    deps.onPlanningChanged?.(folderPath);
 
   ipcMain.handle("planning:list", (event, folderPath: unknown) =>
     database.list(authorize(event.sender.id, folderPath)),
@@ -31,14 +37,20 @@ export function registerPlanningHandlers(
       if (!isSavePlanningDocumentInput(input)) {
         throw new Error("Invalid planning document.");
       }
-      return database.save(authorize(event.sender.id, folderPath), input);
+      const folder = authorize(event.sender.id, folderPath);
+      const saved = database.save(folder, input);
+      notify(folder);
+      return saved;
     },
   );
   ipcMain.handle(
     "planning:delete",
     (event, folderPath: unknown, id: unknown) => {
       if (typeof id !== "string") throw new Error("Invalid planning document id.");
-      return database.delete(authorize(event.sender.id, folderPath), id);
+      const folder = authorize(event.sender.id, folderPath);
+      const deleted = database.delete(folder, id);
+      if (deleted) notify(folder);
+      return deleted;
     },
   );
   ipcMain.handle(
@@ -53,7 +65,10 @@ export function registerPlanningHandlers(
       ) {
         throw new Error("Invalid board position.");
       }
-      return database.moveCard(authorize(event.sender.id, folderPath), id, x, y);
+      const folder = authorize(event.sender.id, folderPath);
+      const moved = database.moveCard(folder, id, x, y);
+      if (moved) notify(folder);
+      return moved;
     },
   );
   // Board items are listed separately from documents so opening the board
@@ -71,7 +86,10 @@ export function registerPlanningHandlers(
       }
       // authorize runs last so a forged folder path cannot bypass workspace
       // capability checks even when the payload itself was valid.
-      return database.saveItem(authorize(event.sender.id, folderPath), input);
+      const folder = authorize(event.sender.id, folderPath);
+      const saved = database.saveItem(folder, input);
+      notify(folder);
+      return saved;
     },
   );
   ipcMain.handle(
@@ -82,7 +100,10 @@ export function registerPlanningHandlers(
       if (typeof id !== "string" || !id.trim()) {
         throw new Error("Invalid board item id.");
       }
-      return database.deleteItem(authorize(event.sender.id, folderPath), id);
+      const folder = authorize(event.sender.id, folderPath);
+      const deleted = database.deleteItem(folder, id);
+      if (deleted) notify(folder);
+      return deleted;
     },
   );
 }

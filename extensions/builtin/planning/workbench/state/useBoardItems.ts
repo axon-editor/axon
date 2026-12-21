@@ -47,8 +47,9 @@ export function useBoardItems(folderPath: string | null) {
     let active = true;
     const cleanup = window.axon.onPlanningChanged((event) => {
       if (event.folderPath !== folderPath) return;
-      // Agent writes bypass this hook's optimistic state, so reload rows from
-      // SQLite as soon as the main process announces them.
+      // Every surface and the agent write straight to SQLite, so reload rows
+      // as soon as the main process announces a change. Pending optimistic
+      // rows stay appended until their own insert resolves.
       void window.axon.listBoardItems(folderPath).then((next) => {
         if (!active) return;
         setItems((current) => {
@@ -99,9 +100,26 @@ export function useBoardItems(folderPath: string | null) {
         await window.axon.deleteBoardItem(folderPath, saved.id);
         return;
       }
-      setItems((current) =>
-        current.map((item) => (item.id === pendingId ? saved : item)),
-      );
+      if (input.id) {
+        // Edits keep their id, so the save response and any concurrent refresh
+        // target the same row and replacing in place cannot duplicate it.
+        setItems((current) =>
+          current.map((item) => (item.id === pendingId ? saved : item)),
+        );
+        return;
+      }
+      setItems((current) => {
+        const withoutPending = current.filter((item) => item.id !== pendingId);
+        // A change broadcast can land between the database commit and this
+        // promise resolving, adding saved.id while the optimistic pending row
+        // is still present. Collapse both into one row instead of showing two.
+        const hasSaved = withoutPending.some((item) => item.id === saved.id);
+        return hasSaved
+          ? withoutPending.map((item) =>
+              item.id === saved.id ? saved : item,
+            )
+          : [...withoutPending, saved];
+      });
     } catch {
       // The database rejected the write (for example a malformed payload):
       // drop the optimistic row instead of showing geometry that was never

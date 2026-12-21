@@ -590,7 +590,9 @@ registerManagedLanguageToolHandlers(
 );
 registerDebuggerHandlers(new DebuggerAdapterManager());
 registerDapHandlers(new DapSessionManager(sendToRenderer));
-registerPlanningHandlers(workspaceCapabilities);
+registerPlanningHandlers(workspaceCapabilities, {
+  onPlanningChanged: (folderPath) => broadcastToRenderers("planning:changed", { folderPath }),
+});
 registerLocalHistoryHandlers(workspaceCapabilities);
 registerSettingsHandlers({
   authorizeWorkspaceRoot: (rendererId, rootPath, persist) =>
