@@ -15,11 +15,15 @@ import (
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/coreproc"
 	"github.com/GordenArcher/axon-core/internal/agentcli/editoropen"
+	"github.com/GordenArcher/axon-core/internal/agentcli/planning"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client/tools/command"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client/tools/workspace"
 )
 
-var openPDFFile = editoropen.OpenFile
+var (
+	openPDFFile    = editoropen.OpenFile
+	openEditorFile = editoropen.OpenFile
+)
 
 // Result is the text the model sees plus the success state the TUI card shows.
 type Result struct {
@@ -43,6 +47,10 @@ type runCommandArgs struct {
 }
 
 type openPdfArgs struct {
+	Path string `json:"path"`
+}
+
+type openFileArgs struct {
 	Path string `json:"path"`
 }
 
@@ -81,7 +89,21 @@ func Execute(
 			return Result{Content: "open_pdf failed: invalid arguments.", OK: false}
 		}
 		return runOpenPdfTool(folderPath, args)
+	case OpenFileTool:
+		var args openFileArgs
+		if err := json.Unmarshal(rawArguments, &args); err != nil {
+			return Result{Content: "open_file failed: invalid arguments.", OK: false}
+		}
+		return runOpenFileTool(folderPath, args)
 	default:
+		if planning.IsTool(name) {
+			args := map[string]any{}
+			if err := json.Unmarshal(rawArguments, &args); err != nil {
+				return Result{Content: name + " failed: invalid arguments.", OK: false}
+			}
+			text, isError := planning.Call(folderPath, name, args)
+			return Result{Content: text, OK: !isError}
+		}
 		if !IsWorkspaceTool(name) {
 			return Result{Content: "Unknown tool: " + name, OK: false}
 		}
@@ -125,6 +147,11 @@ func ApprovalDetails(name string, rawArguments json.RawMessage) (string, string,
 		}
 		return args.Command, details, true
 	default:
+		if planning.IsWriteTool(name) {
+			args := map[string]any{}
+			_ = json.Unmarshal(rawArguments, &args)
+			return planning.WriteSummary(name, args), string(rawArguments), false
+		}
 		return name, "", false
 	}
 }
@@ -202,6 +229,27 @@ func runOpenPdfTool(folderPath string, args openPdfArgs) Result {
 	}
 	return Result{
 		Content: "Opened " + workspace.DisplayPath(folderPath, targetPath) + " in Axon's PDF viewer.",
+		OK:      true,
+	}
+}
+
+func runOpenFileTool(folderPath string, args openFileArgs) Result {
+	targetPath, err := workspace.Resolve(folderPath, args.Path)
+	if err != nil {
+		return Result{Content: "open_file failed: " + err.Error(), OK: false}
+	}
+	info, err := os.Stat(targetPath)
+	if err != nil {
+		return Result{Content: "open_file failed: " + err.Error(), OK: false}
+	}
+	if info.IsDir() {
+		return Result{Content: "open_file failed: path is a directory.", OK: false}
+	}
+	if err := openEditorFile(targetPath); err != nil {
+		return Result{Content: "open_file failed: " + err.Error(), OK: false}
+	}
+	return Result{
+		Content: "Opened " + workspace.DisplayPath(folderPath, targetPath) + " in Axon.",
 		OK:      true,
 	}
 }

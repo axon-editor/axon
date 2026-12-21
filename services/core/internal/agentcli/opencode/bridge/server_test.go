@@ -44,6 +44,7 @@ func rpcCall(t *testing.T, url, token string, payload map[string]any) (int, map[
 }
 
 func TestBridgeListsAndRunsLocalTools(t *testing.T) {
+	t.Setenv("AXON_STATE_DIR", t.TempDir())
 	url, token, err := Ensure()
 	if err != nil {
 		t.Fatalf("start bridge: %v", err)
@@ -57,7 +58,10 @@ func TestBridgeListsAndRunsLocalTools(t *testing.T) {
 		t.Fatalf("tools/list status = %d", status)
 	}
 	rawTools, _ := json.Marshal(listed["result"])
-	for _, name := range []string{"write_file", "create_directory", "run_command", "open_pdf"} {
+	for _, name := range []string{
+		"write_file", "create_directory", "run_command", "open_pdf",
+		"planning_list", "planning_board_create", "planning_board_update",
+	} {
 		if !strings.Contains(string(rawTools), name) {
 			t.Fatalf("tools/list missing %s: %s", name, rawTools)
 		}
@@ -116,6 +120,20 @@ func TestBridgeListsAndRunsLocalTools(t *testing.T) {
 	}
 	if len(events) == 0 || events[0].Kind != client.ApprovalRequest {
 		t.Fatalf("events = %#v", events)
+	}
+	planningStatus, planningResult := rpcCall(t, url, token, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      3,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "planning_list", "arguments": map[string]any{}},
+	})
+	if planningStatus != http.StatusOK {
+		t.Fatalf("planning tools/call status = %d", planningStatus)
+	}
+	result, _ := planningResult["result"].(map[string]any)
+	content, _ := result["content"].([]any)
+	if len(content) != 1 || content[0].(map[string]any)["text"] != "[]" {
+		t.Fatalf("planning_list result = %#v", result)
 	}
 }
 

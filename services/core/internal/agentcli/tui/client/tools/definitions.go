@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/coreproc"
+	"github.com/GordenArcher/axon-core/internal/agentcli/planning"
 	"github.com/GordenArcher/axon-core/internal/ai"
 )
 
@@ -18,6 +19,7 @@ const (
 	CreateDirectoryTool = "create_directory"
 	RunCommandTool      = "run_command"
 	OpenPdfTool         = "open_pdf"
+	OpenFileTool        = "open_file"
 )
 
 // Definitions merges core's read-only workspace tools with the mutating tools
@@ -28,7 +30,18 @@ func Definitions(ctx context.Context, port string) []ai.ProjectToolDefinition {
 	if len(remote) == 0 {
 		remote = ai.ProjectToolDefinitions()
 	}
-	return append(remote, LocalDefinitions()...)
+	definitions := append(remote, LocalDefinitions()...)
+	for _, definition := range planning.Definitions() {
+		definitions = append(definitions, ai.ProjectToolDefinition{
+			Type: "function",
+			Function: ai.ProjectToolFunction{
+				Name:        definition.Name,
+				Description: definition.Description,
+				Parameters:  definition.InputSchema,
+			},
+		})
+	}
+	return definitions
 }
 
 func LocalDefinitions() []ai.ProjectToolDefinition {
@@ -76,10 +89,23 @@ func LocalDefinitions() []ai.ProjectToolDefinition {
 				}, "path"),
 			},
 		},
+		{
+			Type: "function",
+			Function: ai.ProjectToolFunction{
+				Name:        OpenFileTool,
+				Description: "Open a file from the workspace in the Axon desktop editor. Use this when the user asks to open or view a file.",
+				Parameters: objectSchema(map[string]any{
+					"path": stringProperty("Workspace-relative or absolute path to a file."),
+				}, "path"),
+			},
+		},
 	}
 }
 
 func NeedsApproval(name string) bool {
+	if planning.IsWriteTool(name) {
+		return true
+	}
 	switch name {
 	case WriteFileTool, CreateDirectoryTool, RunCommandTool:
 		return true
@@ -101,7 +127,7 @@ func IsWorkspaceTool(name string) bool {
 // forwarding it to core's read-only workspace endpoint.
 func IsLocalTool(name string) bool {
 	switch name {
-	case WriteFileTool, CreateDirectoryTool, RunCommandTool, OpenPdfTool:
+	case WriteFileTool, CreateDirectoryTool, RunCommandTool, OpenPdfTool, OpenFileTool:
 		return true
 	default:
 		return false
