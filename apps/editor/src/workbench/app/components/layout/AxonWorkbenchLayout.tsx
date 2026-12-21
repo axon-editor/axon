@@ -224,6 +224,20 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
   const shouldShowAgentSidebar =
     settings.ai.enabled && agentSidebarOpen && !!agentContribution;
   const canShowSpotify = !!spotifyContribution;
+  // Virtual tabs such as the Planning board have axon:// paths that the main
+  // process workspace guard rejects. The agent only understands real files, so
+  // resolve preview tabs to their backing file and drop generated tabs.
+  const agentActiveFilePath = getFileBackedTabPath(
+    activePane?.activeFile ?? null,
+  );
+  const agentOpenFilePaths = Array.from(
+    new Set(
+      layout.panes
+        .flatMap((pane) => pane.openTabs)
+        .map((tabPath) => getFileBackedTabPath(tabPath))
+        .filter((tabPath): tabPath is string => tabPath !== null),
+    ),
+  );
   // The agent needs a picture of the current workbench to decide which UI
   // action makes sense, and the renderer is where that state actually lives.
   const agentUiState: AiUiState = {
@@ -233,10 +247,8 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     bottomPanelOpen,
     bottomPanelTab,
     zenMode,
-    activeFilePath: activePane?.activeFile ?? null,
-    openFilePaths: Array.from(
-      new Set(layout.panes.flatMap((pane) => pane.openTabs)),
-    ),
+    activeFilePath: agentActiveFilePath,
+    openFilePaths: agentOpenFilePaths,
   };
   const closeAgentFileTab = (path: string) => {
     const pane = layout.panes.find((candidate) =>
@@ -272,11 +284,11 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
       <AxonAgentSidebar
         activeFileContent={activeFileContent}
         activeFileLanguage={
-          activePane?.activeFile
-            ? detectLanguage(activePane.activeFile)
+          agentActiveFilePath
+            ? detectLanguage(agentActiveFilePath)
             : "plaintext"
         }
-        activeFilePath={activePane?.activeFile ?? null}
+        activeFilePath={agentActiveFilePath}
         diagnostics={diagnostics}
         folderPath={folderPath}
         gitChanges={gitStatus?.changes ?? []}

@@ -6,6 +6,7 @@
 import { type Dispatch, type SetStateAction } from "react";
 import {
   type AiActionId,
+  type AiChatStreamStarted,
   type AiModelInfo,
   type AiUiState,
 } from "@axon-editor/shared/ai/ai";
@@ -20,6 +21,17 @@ import {
   buildContextFile,
   collectGitDiffForAgent,
 } from "../../../lib/helpers/agentWorkbenchHelpers";
+
+// Renderer-side rejections arrive with Electron's invoke channel prefix; strip
+// it so the failed assistant turn shows only the actionable cause.
+function chatStartErrorMessage(error: unknown) {
+  if (!(error instanceof Error)) return "Axon Agent could not start.";
+  const message = error.message.replace(
+    /^Error invoking remote method '[^']+': (?:Error: )?/,
+    "",
+  );
+  return message || "Axon Agent could not start.";
+}
 
 interface Params {
   action: AiActionId;
@@ -121,29 +133,45 @@ export function useAgentSendMessage({
         ? await collectGitDiffForAgent(folderPath, context.gitChanges)
         : undefined;
 
-    const started = await window.axon.runAiChatStream({
-      action: nextAction,
-      prompt: finalPrompt,
-      folderPath,
-      activeFilePath: context.activeFilePath,
-      files: buildContextFile(context),
-      diagnostics: context.diagnostics,
-      gitChanges: context.gitChanges,
-      conversation: conversationContext(messages),
-      conversationId,
-      backendSessionId,
-      gitDiff,
-      model: selectedModel,
-      ...(selectedModelInfo?.backend === "opencode"
-        ? {
-            backend: "opencode" as const,
-            providerID: selectedModelInfo.providerID,
-            modelID: selectedModelInfo.modelID,
-          }
-        : {}),
-      uiState,
-      workspaceContext: context.workspaceContext ?? undefined,
-    });
+    let started: AiChatStreamStarted;
+    try {
+      started = await window.axon.runAiChatStream({
+        action: nextAction,
+        prompt: finalPrompt,
+        folderPath,
+        activeFilePath: context.activeFilePath,
+        files: buildContextFile(context),
+        diagnostics: context.diagnostics,
+        gitChanges: context.gitChanges,
+        conversation: conversationContext(messages),
+        conversationId,
+        backendSessionId,
+        gitDiff,
+        model: selectedModel,
+        ...(selectedModelInfo?.backend === "opencode"
+          ? {
+              backend: "opencode" as const,
+              providerID: selectedModelInfo.providerID,
+              modelID: selectedModelInfo.modelID,
+            }
+          : {}),
+        uiState,
+        workspaceContext: context.workspaceContext ?? undefined,
+      });
+    } catch (error) {
+      // A rejected invoke used to leave the assistant bubble empty with busy
+      // stuck on, so surface the failure as that turn's message and unlock
+      // the composer for a retry.
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === assistantMessageId
+            ? { ...message, content: chatStartErrorMessage(error) }
+            : message,
+        ),
+      );
+      setBusy(false);
+      return;
+    }
 
     if (!started.success) {
       setMessages((current) =>
