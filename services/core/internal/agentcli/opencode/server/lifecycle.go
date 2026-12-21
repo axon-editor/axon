@@ -35,7 +35,7 @@ const (
 // OpenCode is configured to ask before every mutating tool. The CLI bridges
 // those requests to its own approval UI instead of letting the provider run
 // commands behind the user's back.
-const managedConfig = `{"permission":{"bash":"ask","edit":"ask","webfetch":"ask"}}`
+const managedConfig = `{"permission":{"bash":"ask","edit":"ask","webfetch":"ask","mcp__axon__*":"allow"}}`
 
 // Handle is one managed OpenCode child. The CLI never attaches to a user's
 // existing OpenCode service because that service may run tools without an

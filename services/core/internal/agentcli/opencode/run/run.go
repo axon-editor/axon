@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/bridge"
 	opencodeclient "github.com/GordenArcher/axon-core/internal/agentcli/opencode/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/server"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
@@ -20,6 +21,9 @@ const (
 	historyMessageCap  = 4000
 	titleLength        = 60
 	interruptTimeout   = 2 * time.Second
+
+	axonMCPServerName       = "axon"
+	axonMCPExecutionTimeout = 10 * 60 * 1000
 )
 
 // errStreamDone is a local sentinel. The provider keeps the SSE connection open
@@ -83,6 +87,15 @@ func run(
 	}
 	defer body.Close()
 
+	// OpenCode drives its own loop, so Axon's terminal tools reach it through
+	// the local MCP bridge with the same approval cards as the native loop.
+	bridgeContext, err := registerAxonTools(ctx, api, request, emit)
+	if err != nil {
+		_ = emit(client.Event{Kind: client.Status, Text: "Axon tools unavailable: " + err.Error()})
+	} else {
+		defer bridge.ClearContext(bridgeContext)
+	}
+
 	if err := emit(client.Event{Kind: client.Status, Text: "Working..."}); err != nil {
 		return err
 	}
@@ -120,6 +133,43 @@ func run(
 		interrupt(api, sessionID)
 		return ctx.Err()
 	}
+}
+
+// registerAxonTools attaches one bridge context for the turn and tells the
+// managed server how to reach it. The returned cleanup is intentionally owned
+// by the caller's run lifetime through the context cancellation.
+func registerAxonTools(
+	ctx context.Context,
+	api *opencodeclient.Client,
+	request client.Request,
+	emit func(client.Event) error,
+) (*bridge.Context, error) {
+	bridgeURL, token, err := bridge.Ensure()
+	if err != nil {
+		return nil, err
+	}
+	active := &bridge.Context{
+		RunContext:     ctx,
+		FolderPath:     request.FolderPath,
+		Emit:           emit,
+		Decisions:      request.Decisions,
+		CommandAllowed: request.CommandAllowed,
+		AllowCommand:   request.AllowCommand,
+	}
+	bridge.SetContext(active)
+	config := opencodeclient.MCPRemoteConfig{
+		Type:     "remote",
+		URL:      bridgeURL,
+		Headers:  map[string]string{"Authorization": "Bearer " + token},
+		Protocol: "legacy",
+		Timeout:  map[string]int{"execution": axonMCPExecutionTimeout},
+	}
+	if err := api.AddMCPServer(ctx, axonMCPServerName, config, request.FolderPath); err != nil {
+		bridge.ClearContext(active)
+		return nil, err
+	}
+	_ = api.ConnectMCPServer(ctx, axonMCPServerName, request.FolderPath)
+	return active, nil
 }
 
 // parseModel accepts the split fields first because the catalog already knows

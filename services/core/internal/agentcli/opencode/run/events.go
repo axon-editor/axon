@@ -6,6 +6,7 @@ package run
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,8 +89,13 @@ func (h *handler) handle(event opencodeclient.Event) error {
 		)
 		return nil
 	}
-	if sessionID := stringValue(data, "sessionID"); sessionID != "" && sessionID != h.sessionID {
-		if !h.subagents.IsDescendant(sessionID, h.sessionID) {
+	eventSessionID := stringValue(data, "sessionID")
+	form, isForm := formFromEvent(data)
+	if eventSessionID == "" && isForm {
+		eventSessionID = strings.TrimSpace(form.SessionID)
+	}
+	if eventSessionID != "" && eventSessionID != h.sessionID {
+		if !h.subagents.IsDescendant(eventSessionID, h.sessionID) {
 			return nil
 		}
 		switch event.Type {
@@ -105,6 +111,10 @@ func (h *handler) handle(event opencodeclient.Event) error {
 			return h.permissionAsked(data)
 		case "question.asked", "question.v2.asked":
 			return h.questionAsked(data)
+		case "form.created":
+			if isForm {
+				return h.formAsked(form)
+			}
 		}
 		return nil
 	}
@@ -132,6 +142,10 @@ func (h *handler) handle(event opencodeclient.Event) error {
 		return h.permissionAsked(data)
 	case "question.asked", "question.v2.asked":
 		return h.questionAsked(data)
+	case "form.created":
+		if isForm {
+			return h.formAsked(form)
+		}
 	case "session.status":
 		return h.statusValue(data)
 	case "session.execution.started":
@@ -218,6 +232,147 @@ func (h *handler) questionAsked(data map[string]any) error {
 	return nil
 }
 
+func formFromEvent(data map[string]any) (opencodeclient.FormInfo, bool) {
+	raw, ok := data["form"]
+	if !ok {
+		return opencodeclient.FormInfo{}, false
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return opencodeclient.FormInfo{}, false
+	}
+	var form opencodeclient.FormInfo
+	if err := json.Unmarshal(encoded, &form); err != nil {
+		return opencodeclient.FormInfo{}, false
+	}
+	if strings.TrimSpace(form.ID) == "" || strings.TrimSpace(form.SessionID) == "" || len(form.Fields) == 0 {
+		return opencodeclient.FormInfo{}, false
+	}
+	return form, true
+}
+
+func formToQuestion(form opencodeclient.FormInfo) tuiclient.QuestionRequest {
+	request := tuiclient.QuestionRequest{ID: form.ID, SessionID: form.SessionID}
+	for _, field := range form.Fields {
+		question := field.Description
+		if strings.TrimSpace(question) == "" {
+			question = field.Title
+		}
+		if strings.TrimSpace(question) == "" {
+			question = field.Key
+		}
+		converted := tuiclient.QuestionPrompt{
+			Header:   field.Title,
+			Question: question,
+			Multiple: field.Type == "multiselect",
+			Custom:   field.Type != "boolean" && (field.Custom == nil || *field.Custom),
+		}
+		if field.Type == "boolean" {
+			converted.Options = []tuiclient.QuestionOption{{Label: "Yes"}, {Label: "No"}}
+		} else {
+			for _, option := range field.Options {
+				label := option.Label
+				if strings.TrimSpace(label) == "" {
+					label = option.Value
+				}
+				converted.Options = append(converted.Options, tuiclient.QuestionOption{
+					Label:       label,
+					Description: option.Description,
+				})
+			}
+		}
+		request.Questions = append(request.Questions, converted)
+	}
+	return request
+}
+
+func (h *handler) formAsked(form opencodeclient.FormInfo) error {
+	request := formToQuestion(form)
+	if len(request.Questions) == 0 {
+		return nil
+	}
+	if err := h.emit(tuiclient.Event{Kind: tuiclient.QuestionAsked, Question: &request}); err != nil {
+		return err
+	}
+
+	answer, answered := awaitQuestion(h.ctx, h.questions, request.ID)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if !answered || answer.Rejected {
+		_ = h.api.CancelForm(ctx, form.SessionID, form.ID, "Skipped by user.")
+		return nil
+	}
+	_ = h.api.ReplyForm(
+		ctx,
+		form.SessionID,
+		form.ID,
+		buildFormAnswer(form.Fields, answer.Answers),
+	)
+	return nil
+}
+
+func buildFormAnswer(fields []opencodeclient.FormField, answers [][]string) map[string]any {
+	result := make(map[string]any, len(fields))
+	for index, field := range fields {
+		raw := []string{}
+		if index < len(answers) {
+			raw = answers[index]
+		}
+		result[field.Key] = formFieldAnswer(field, raw)
+	}
+	return result
+}
+
+func formFieldAnswer(field opencodeclient.FormField, raw []string) any {
+	encode := func(value string) string {
+		for _, option := range field.Options {
+			if option.Label == value || option.Value == value {
+				if option.Value != "" {
+					return option.Value
+				}
+				return option.Label
+			}
+		}
+		return value
+	}
+	switch field.Type {
+	case "multiselect":
+		encoded := make([]string, 0, len(raw))
+		for _, value := range raw {
+			encoded = append(encoded, encode(value))
+		}
+		return encoded
+	case "boolean":
+		selected := ""
+		if len(raw) > 0 {
+			selected = raw[len(raw)-1]
+		}
+		return strings.EqualFold(encode(selected), "true") || strings.EqualFold(selected, "yes")
+	case "number", "integer":
+		selected := ""
+		if len(raw) > 1 {
+			selected = raw[len(raw)-1]
+		} else if len(raw) == 1 {
+			selected = raw[0]
+		}
+		if value, err := strconv.ParseFloat(encode(selected), 64); err == nil {
+			if field.Type == "integer" {
+				return int64(value)
+			}
+			return value
+		}
+		return encode(selected)
+	default:
+		selected := ""
+		if len(raw) > 1 {
+			selected = raw[len(raw)-1]
+		} else if len(raw) == 1 {
+			selected = raw[0]
+		}
+		return encode(selected)
+	}
+}
+
 func questionFromData(data map[string]any) (tuiclient.QuestionRequest, bool) {
 	encoded, err := json.Marshal(data)
 	if err != nil {
@@ -263,6 +418,13 @@ func awaitQuestion(ctx context.Context, questions <-chan tuiclient.QuestionAnswe
 	case <-ctx.Done():
 		return tuiclient.QuestionAnswer{}, false
 	}
+}
+
+// isHiddenProviderTool drops the raw question call because OpenCode renders the
+// actual prompt through question/form events. Keeping the tool card would show
+// the raw questions JSON next to the real question UI.
+func isHiddenProviderTool(name string) bool {
+	return name == "question" || strings.HasPrefix(name, "mcp__axon_")
 }
 
 func (h *handler) emit(event tuiclient.Event) error {
@@ -467,6 +629,9 @@ func (h *handler) toolCalled(data map[string]any) {
 	if name == "" {
 		name = "tool"
 	}
+	if isHiddenProviderTool(name) {
+		return
+	}
 	input, _ := data["input"].(map[string]any)
 	if input == nil {
 		input = map[string]any{}
@@ -490,6 +655,10 @@ func (h *handler) toolFinished(eventType string, data map[string]any) {
 	name := h.toolNames[id]
 	if name == "" {
 		name = "tool"
+	}
+	if isHiddenProviderTool(name) {
+		delete(h.toolInputs, id)
+		return
 	}
 	ok := eventType == "session.tool.success"
 	_ = h.emit(tuiclient.Event{

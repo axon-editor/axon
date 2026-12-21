@@ -268,6 +268,110 @@ func TestHandlerReportsCompactionResult(t *testing.T) {
 	}
 }
 
+func TestHandlerMapsQuestionFormAndReplies(t *testing.T) {
+	paths := make(chan string, 1)
+	bodies := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths <- r.URL.Path
+		buf := make([]byte, 1024)
+		n, _ := r.Body.Read(buf)
+		bodies <- string(buf[:n])
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	api := opencodeclient.New(&opencodeServer.Handle{BaseURL: server.URL, Password: "secret"})
+	questions := make(chan tuiclient.QuestionAnswer, 1)
+	questions <- tuiclient.QuestionAnswer{
+		ID:      "frm_1",
+		Answers: [][]string{{"Next release"}, {"Docs file"}, {"Yes"}, {"42"}},
+	}
+	collected := make([]tuiclient.Event, 0, 2)
+	handler := newHandler(
+		context.Background(),
+		api,
+		"session-1",
+		func(event tuiclient.Event) error {
+			collected = append(collected, event)
+			return nil
+		},
+		nil,
+		questions,
+	)
+
+	err := handler.handle(opencodeclient.Event{
+		Type: "form.created",
+		Data: map[string]any{"form": map[string]any{
+			"id":        "frm_1",
+			"sessionID": "session-1",
+			"title":     "Questions",
+			"fields": []any{
+				map[string]any{
+					"key":         "q0",
+					"type":        "multiselect",
+					"title":       "Plan topic",
+					"description": "What should the plan cover?",
+					"custom":      true,
+					"options": []any{
+						map[string]any{"value": "release", "label": "Next release"},
+					},
+				},
+				map[string]any{
+					"key":         "q1",
+					"type":        "string",
+					"title":       "Deliverable",
+					"description": "How should it be delivered?",
+					"custom":      true,
+					"options": []any{
+						map[string]any{"value": "file", "label": "Docs file"},
+					},
+				},
+				map[string]any{"key": "q2", "type": "boolean", "title": "Proceed?"},
+				map[string]any{"key": "q3", "type": "integer", "title": "Count"},
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("handle returned %v", err)
+	}
+	if len(collected) != 1 || collected[0].Kind != tuiclient.QuestionAsked || collected[0].Question == nil {
+		t.Fatalf("question event = %#v", collected)
+	}
+	question := collected[0].Question
+	if question.ID != "frm_1" || len(question.Questions) != 4 {
+		t.Fatalf("question request = %#v", question)
+	}
+	if question.Questions[0].Header != "Plan topic" || question.Questions[0].Question != "What should the plan cover?" {
+		t.Fatalf("question prompt = %#v", question.Questions[0])
+	}
+	if path := <-paths; path != "/api/session/session-1/form/frm_1/reply" {
+		t.Fatalf("form reply path = %q", path)
+	}
+	body := <-bodies
+	for _, expected := range []string{`"q0":["release"]`, `"q1":"file"`, `"q2":true`, `"q3":42`} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("form reply body missing %s: %s", expected, body)
+		}
+	}
+}
+
+func TestHandlerIgnoresRawQuestionToolLifecycle(t *testing.T) {
+	handler, collected := newTestHandler()
+
+	for _, event := range []opencodeclient.Event{
+		{Type: "session.tool.input.started", Data: map[string]any{"sessionID": "session-1", "id": "tool-q", "name": "question"}},
+		{Type: "session.tool.called", Data: map[string]any{"sessionID": "session-1", "id": "tool-q", "input": map[string]any{"questions": []any{}}}},
+		{Type: "session.tool.success", Data: map[string]any{"sessionID": "session-1", "id": "tool-q"}},
+	} {
+		if err := handler.handle(event); err != nil {
+			t.Fatalf("handle returned %v", err)
+		}
+	}
+	if len(*collected) != 0 {
+		t.Fatalf("hidden tool leaked events %#v", *collected)
+	}
+}
+
 func TestQuestionFromDataSupportsRequestIDAndCustomAnswers(t *testing.T) {
 	custom := true
 	request, ok := questionFromData(map[string]any{

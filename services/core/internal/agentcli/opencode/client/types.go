@@ -84,6 +84,36 @@ type QuestionRequest struct {
 	Questions []QuestionPrompt `json:"questions"`
 }
 
+type FormOption struct {
+	Value       string `json:"value"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+}
+
+type FormField struct {
+	Key         string       `json:"key"`
+	Type        string       `json:"type"`
+	Title       string       `json:"title"`
+	Description string       `json:"description"`
+	Custom      *bool        `json:"custom"`
+	Options     []FormOption `json:"options"`
+}
+
+type FormInfo struct {
+	ID        string      `json:"id"`
+	SessionID string      `json:"sessionID"`
+	Title     string      `json:"title"`
+	Fields    []FormField `json:"fields"`
+}
+
+type MCPRemoteConfig struct {
+	Type     string            `json:"type"`
+	URL      string            `json:"url"`
+	Headers  map[string]string `json:"headers,omitempty"`
+	Protocol string            `json:"protocol,omitempty"`
+	Timeout  map[string]int    `json:"timeout,omitempty"`
+}
+
 type Event struct {
 	Type string         `json:"type"`
 	Data map[string]any `json:"data"`

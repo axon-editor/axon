@@ -163,6 +163,42 @@ func (c *Client) Prompt(ctx context.Context, sessionID, text string) error {
 	)
 }
 
+// AddMCPServer registers a remote MCP endpoint on the managed server. The
+// location query scopes it to the workspace directory OpenCode is serving so
+// the tool catalog follows the active project.
+func (c *Client) AddMCPServer(
+	ctx context.Context,
+	name string,
+	config MCPRemoteConfig,
+	directory string,
+) error {
+	query := url.Values{"location[directory]": {directory}}.Encode()
+	return c.request(
+		ctx,
+		http.MethodPut,
+		"/api/experimental/mcp/"+url.PathEscape(name)+"?"+query,
+		map[string]any{"config": config},
+		nil,
+	)
+}
+
+// ConnectMCPServer completes the handshake for a registered MCP server before
+// the first prompt needs its tools.
+func (c *Client) ConnectMCPServer(
+	ctx context.Context,
+	name string,
+	directory string,
+) error {
+	query := url.Values{"location[directory]": {directory}}.Encode()
+	return c.request(
+		ctx,
+		http.MethodPost,
+		"/api/experimental/mcp/"+url.PathEscape(name)+"/connect?"+query,
+		nil,
+		nil,
+	)
+}
+
 // Interrupt asks the provider to stop the turn. The CLI also cancels its local
 // context, but the server keeps working unless it receives this call.
 func (c *Client) Interrupt(ctx context.Context, sessionID string) error {
@@ -226,6 +262,38 @@ func (c *Client) RejectQuestion(ctx context.Context, requestID string) error {
 		map[string]any{},
 		nil,
 	)
+}
+
+// ReplyForm answers a v2 question form. The answer keys are the raw form field
+// keys so the provider can map each multi-select or text value back to its
+// question.
+func (c *Client) ReplyForm(
+	ctx context.Context,
+	sessionID string,
+	formID string,
+	answer map[string]any,
+) error {
+	return c.request(
+		ctx,
+		http.MethodPost,
+		"/api/session/"+url.PathEscape(sessionID)+"/form/"+url.PathEscape(formID)+"/reply",
+		map[string]any{"answer": answer},
+		nil,
+	)
+}
+
+// CancelForm releases a pending v2 question form when the user skips it.
+func (c *Client) CancelForm(
+	ctx context.Context,
+	sessionID string,
+	formID string,
+	message string,
+) error {
+	path := "/api/session/" + url.PathEscape(sessionID) + "/form/" + url.PathEscape(formID)
+	if message != "" {
+		path += "?" + url.Values{"message": {message}}.Encode()
+	}
+	return c.request(ctx, http.MethodDelete, path, nil, nil)
 }
 
 // ContextUsage returns OpenCode's best available context-window estimate. The
