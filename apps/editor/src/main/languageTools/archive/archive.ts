@@ -38,10 +38,25 @@ async function extractTarArchive(
   signal.throwIfAborted();
   let entryCount = 0;
   let extractedBytes = 0;
-  await pipeline(
-    createReadStream(archivePath),
-    createActivityTransform(onActivity),
-    extractTar({
+  // tar 8 consumes an input stream and returns one extraction promise, so the
+  // abort signal and source errors are forwarded through the activity stream
+  // that feeds the extractor instead of a stream pipeline.
+  const source = createReadStream(archivePath);
+  const activity = createActivityTransform(onActivity);
+  const input = source.pipe(activity);
+  const abortInput = () => {
+    const reason =
+      signal.reason ??
+      new DOMException("The language tool extraction was cancelled.", "AbortError");
+    source.destroy();
+    activity.destroy(reason);
+  };
+  source.on("error", (error) => activity.destroy(error));
+  signal.addEventListener("abort", abortInput, { once: true });
+  try {
+    await extractTar({
+      input,
+      fs,
       cwd: destination,
       strict: true,
       preservePaths: false,
@@ -65,9 +80,13 @@ async function extractTarArchive(
         }
         return true;
       },
-    }),
-    { signal },
-  );
+    });
+    signal.throwIfAborted();
+  } finally {
+    signal.removeEventListener("abort", abortInput);
+    source.destroy();
+    activity.destroy();
+  }
   if (entryCount === 0) throw new Error("The language tool TAR is empty.");
 }
 

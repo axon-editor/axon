@@ -6,6 +6,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { minimatch } from "minimatch";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const editorRoot = path.resolve(__dirname, "..", "..");
@@ -143,12 +144,21 @@ async function verifyNodeBackedLanguageServerPackaging() {
     readJson(packageJsonPath),
     readJson(packageLockPath),
   ]);
-  const requiredPatterns = collectNodeBackedLanguageServerPackages(
-    packageLock,
-  ).map((packageLockPath) => `${packageLockPath}/**/*`);
+  const requiredPackages = collectNodeBackedLanguageServerPackages(packageLock);
   const files = new Set(packageJson.build?.files ?? []);
+  // build.files collapses npm packages into scope/name wildcards, so exact
+  // pattern lookup no longer catches a missing language-server dependency.
+  // Match each package manifest with electron-builder's glob semantics instead.
+  const positiveFilePatterns = [...files].filter(
+    (pattern) => typeof pattern === "string" && !pattern.startsWith("!"),
+  );
   const asarUnpack = new Set(packageJson.build?.asarUnpack ?? []);
-  const missingFiles = requiredPatterns.filter((pattern) => !files.has(pattern));
+  const missingPackages = requiredPackages.filter(
+    (packagePath) =>
+      !positiveFilePatterns.some((pattern) =>
+        minimatch(`${packagePath}/package.json`, pattern, { dot: true }),
+      ),
+  );
   const allNodeModulesAreUnpacked =
     asarUnpack.has("node_modules/**/*") || asarUnpack.has("node_modules/**");
   const nativeModuleUnpackPattern = "node_modules/**/*.node";
@@ -161,15 +171,15 @@ async function verifyNodeBackedLanguageServerPackaging() {
   // watchers without expanding hundreds of pure-JavaScript packages into the
   // installation directory.
   if (
-    missingFiles.length > 0 ||
+    missingPackages.length > 0 ||
     allNodeModulesAreUnpacked ||
     !unpacksNativeModules
   ) {
     throw new Error(
       [
         "npm language-server packaging is incomplete.",
-        missingFiles.length
-          ? `Missing from build.files (${missingFiles.length}): ${missingFiles.join(", ")}`
+        missingPackages.length
+          ? `Missing from build.files (${missingPackages.length}): ${missingPackages.join(", ")}`
           : "",
         allNodeModulesAreUnpacked
           ? "build.asarUnpack must not unpack the complete node_modules tree."
@@ -184,7 +194,7 @@ async function verifyNodeBackedLanguageServerPackaging() {
   }
 
   console.log(
-    `verified ${requiredPatterns.length} npm language-server package patterns and native-only ASAR unpacking`,
+    `verified ${requiredPackages.length} npm language-server packages and native-only ASAR unpacking`,
   );
 }
 

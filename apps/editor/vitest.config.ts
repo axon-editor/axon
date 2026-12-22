@@ -152,14 +152,10 @@ export default defineConfig({
         "editor",
         "editor.api.js",
       ),
-      "lucide-react": path.resolve(__dirname, "node_modules", "lucide-react"),
-      "react-markdown": path.resolve(
-        __dirname,
-        "node_modules",
-        "react-markdown",
-      ),
-      "rehype-raw": path.resolve(__dirname, "node_modules", "rehype-raw"),
-      "remark-gfm": path.resolve(__dirname, "node_modules", "remark-gfm"),
+      "lucide-react": dependencyPath("lucide-react"),
+      "react-markdown": dependencyPath("react-markdown", "index.js"),
+      "rehype-raw": dependencyPath("rehype-raw", "index.js"),
+      "remark-gfm": dependencyPath("remark-gfm", "index.js"),
     },
   },
   test: {

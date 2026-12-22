@@ -6,6 +6,7 @@
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
+import { create as createTar } from "tar";
 import { describe, expect, it, vi } from "vitest";
 import { extractLanguageToolArchive, isSafeArchiveEntry } from "../archive/archive";
 
@@ -90,6 +91,34 @@ describe("managed language tool archive validation", () => {
       await expect(
         fs.stat(path.join(destination, "bin/tool")),
       ).resolves.toBeDefined();
+      expect(onProgress).toHaveBeenCalled();
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("extracts a validated TAR.GZ entry", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "axon-tar-test-"));
+    const source = path.join(root, "source");
+    const archivePath = path.join(root, "tool.tar.gz");
+    const destination = path.join(root, "output");
+    await fs.mkdir(source);
+    await fs.mkdir(destination);
+    await fs.writeFile(path.join(source, "tool"), "binary");
+    await createTar({ file: archivePath, cwd: source, gzip: true }, ["tool"]);
+    const onProgress = vi.fn();
+
+    try {
+      await extractLanguageToolArchive({
+        archivePath,
+        assetName: "tool.tar.gz",
+        destination,
+        signal: new AbortController().signal,
+        onProgress,
+      });
+      await expect(
+        fs.readFile(path.join(destination, "tool"), "utf8"),
+      ).resolves.toBe("binary");
       expect(onProgress).toHaveBeenCalled();
     } finally {
       await fs.rm(root, { recursive: true, force: true });

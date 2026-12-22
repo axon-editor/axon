@@ -12,7 +12,7 @@
     "packages/*"
   ],
   "devDependencies": {
-    "dompurify": "3.4.18"
+    "dompurify": "3.5.2"
   },
   "scripts": {
     "postinstall": "npm --workspace axon run patch:xterm-scrollback",
@@ -39,16 +39,42 @@
   "overrides": {
     "browserslist": "4.28.7",
     "colord": "2.9.4",
-    "dompurify": "3.4.18",
+    "dompurify": "3.5.2",
     "joi": "18.3.2",
-    "editorconfig": {
-      "minimatch": "10.2.5"
+    "@electron/asar": "4.3.4",
+    "basic-ftp": "6.2.6",
+    "cross-spawn": "7.1.2",
+    "css-what": "8.1.0",
+    "katex": "0.18.10",
+    "minimatch": "11.0.20",
+    "plist": "5.0.1",
+    "protobufjs": "8.8.1",
+    "tar": "8.1.12",
+    "@azure/monitor-opentelemetry": {
+      "@opentelemetry/instrumentation-http": "0.222.0"
+    },
+    "@azure/monitor-opentelemetry-exporter": "1.0.0-beta.47",
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    },
+    "bash-language-server": {
+      "zod": "4.6.7"
+    },
+    "electron-updater": {
+      "semver": "7.8.6"
     },
     "intelephense": {
-      "protobufjs": "8.7.0"
+      "applicationinsights": "3.17.0",
+      "semver": "7.8.6"
     },
     "monaco-editor": {
-      "dompurify": "3.4.18"
+      "dompurify": "3.5.2"
+    },
+    "rimraf": {
+      "glob": "14.0.6"
+    },
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "6.1.5"
     }
   }
 }
