@@ -3,7 +3,10 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import type {
   PlanningBoardItem,
   PlanningBoardShapePayload,
@@ -165,6 +168,10 @@ interface Props {
   ) => void;
   onItemMove: (event: ReactPointerEvent<Element>) => void;
   onItemUp: () => void;
+  onItemContextMenu: (
+    event: ReactMouseEvent<Element>,
+    item: PlanningBoardItem,
+  ) => void;
 }
 
 // Strokes and shapes live in one full-size SVG that shares the card transform
@@ -201,6 +208,7 @@ export default function VectorItemLayer(props: Props) {
                 onPointerMove={props.onItemMove}
                 onPointerUp={props.onItemUp}
                 onPointerCancel={props.onItemUp}
+                onContextMenu={(event) => props.onItemContextMenu(event, item)}
               >
                 <path
                   d={path}
@@ -231,6 +239,7 @@ export default function VectorItemLayer(props: Props) {
                 onPointerMove={props.onItemMove}
                 onPointerUp={props.onItemUp}
                 onPointerCancel={props.onItemUp}
+                onContextMenu={(event) => props.onItemContextMenu(event, item)}
               >
                 <ShapeGeometry
                   payload={item.payload}

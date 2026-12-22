@@ -12,7 +12,15 @@ import {
   type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import type { PlanningDocument } from "@axon-editor/shared/planning/planning";
+import { FileText, Trash2 } from "lucide-react";
+import type {
+  PlanningBoardItem,
+  PlanningDocument,
+} from "@axon-editor/shared/planning/planning";
+import PlanningConfirmModal from "../modals/PlanningConfirmModal";
+import PlanningContextMenu, {
+  type PlanningContextMenuItem,
+} from "../contextMenu/PlanningContextMenu";
 import PlanningBoardCard from "./PlanningBoardCard";
 import CanvasStyleBar from "./tools/components/CanvasStyleBar";
 import CanvasToolbar from "./tools/components/CanvasToolbar";
@@ -40,6 +48,13 @@ const SLOT_COLUMNS = 3;
 // Faint enough that ink and shapes stay the focus; the same color works on
 // both light and dark editor backgrounds.
 const GRID_COLOR = "rgba(128, 140, 160, 0.3)";
+const BOARD_ITEM_LABELS: Record<PlanningBoardItem["kind"], string> = {
+  stroke: "stroke",
+  shape: "shape",
+  text: "text note",
+  sticky: "sticky note",
+  image: "image",
+};
 
 interface Props {
   folderPath: string;
@@ -50,8 +65,13 @@ interface Props {
   viewCache?: MutableRefObject<CanvasView | null>;
   onSelect: (document: PlanningDocument) => void;
   onOpen: (document: PlanningDocument) => void;
+  onRequestDelete: () => void;
   onMove: (id: string, x: number, y: number) => void;
 }
+
+type BoardContextMenu =
+  | { kind: "document"; document: PlanningDocument; x: number; y: number }
+  | { kind: "item"; item: PlanningBoardItem; x: number; y: number };
 
 interface CardDrag {
   id: string;
@@ -110,6 +130,9 @@ export default function PlanningCanvas(props: Props) {
   // A completed card drag ends with a click event; this flag swallows that
   // single click so moving a card does not also select or open it.
   const suppressClickRef = useRef(false);
+  const [contextMenu, setContextMenu] = useState<BoardContextMenu | null>(null);
+  const [pendingItemDelete, setPendingItemDelete] =
+    useState<PlanningBoardItem | null>(null);
   const [dragPosition, setDragPosition] = useState<{
     id: string;
     x: number;
@@ -287,6 +310,80 @@ export default function PlanningCanvas(props: Props) {
     void tools.addImages(files);
   };
 
+  const openDocumentMenu = (
+    event: MouseEvent<HTMLDivElement>,
+    document: PlanningDocument,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setContextMenu({
+      kind: "document",
+      document,
+      x: event.clientX,
+      y: event.clientY,
+    });
+  };
+
+  const openItemMenu = (event: MouseEvent<Element>, item: PlanningBoardItem) => {
+    event.preventDefault();
+    event.stopPropagation();
+    tools.selectItem(item);
+    setContextMenu({ kind: "item", item, x: event.clientX, y: event.clientY });
+  };
+
+  const closeContextMenu = () => setContextMenu(null);
+
+  const openMenuDocument = () => {
+    if (contextMenu?.kind === "document") props.onOpen(contextMenu.document);
+  };
+
+  const requestDocumentDelete = () => {
+    if (contextMenu?.kind !== "document") return;
+    // Selecting here rather than on right-click keeps the open detail drawer
+    // on its current card until the user actually chooses Delete, while the
+    // shared confirmation modal still deletes through the regular hook path.
+    props.onSelect(contextMenu.document);
+    props.onRequestDelete();
+  };
+
+  const requestItemDelete = () => {
+    if (contextMenu?.kind === "item") setPendingItemDelete(contextMenu.item);
+  };
+
+  const confirmItemDelete = () => {
+    if (!pendingItemDelete) return;
+    void tools.deleteItem(pendingItemDelete.id);
+    setPendingItemDelete(null);
+  };
+
+  const cancelItemDelete = () => setPendingItemDelete(null);
+
+  const contextMenuItems: PlanningContextMenuItem[] = !contextMenu
+    ? []
+    : contextMenu.kind === "document"
+      ? [
+          {
+            label: "Open",
+            icon: FileText,
+            onSelect: openMenuDocument,
+          },
+          {
+            label: "Delete",
+            icon: Trash2,
+            destructive: true,
+            separatorBefore: true,
+            onSelect: requestDocumentDelete,
+          },
+        ]
+      : [
+          {
+            label: "Delete",
+            icon: Trash2,
+            destructive: true,
+            onSelect: requestItemDelete,
+          },
+        ];
+
   const slotIndices = unplacedSlotIndices(props.documents);
 
   return (
@@ -336,6 +433,7 @@ export default function PlanningCanvas(props: Props) {
               }}
               onPointerDown={(event) => startCardDrag(event, document, position)}
               onClickCapture={captureCardClick}
+              onContextMenu={(event) => openDocumentMenu(event, document)}
             >
               <PlanningBoardCard
                 document={document}
@@ -357,6 +455,7 @@ export default function PlanningCanvas(props: Props) {
         onItemDown={tools.itemDown}
         onItemMove={tools.itemMove}
         onItemUp={tools.itemUp}
+        onItemContextMenu={openItemMenu}
       />
       <HtmlItemLayer
         items={tools.items}
@@ -367,6 +466,7 @@ export default function PlanningCanvas(props: Props) {
         onItemMove={tools.itemMove}
         onItemUp={tools.itemUp}
         onItemDoubleClick={tools.onItemDoubleClick}
+        onItemContextMenu={openItemMenu}
         onEditorTextChange={tools.onEditorTextChange}
         onEditorCommit={tools.onEditorCommit}
         onEditorCancel={tools.onEditorCancel}
@@ -396,6 +496,23 @@ export default function PlanningCanvas(props: Props) {
         onZoomOut={canvasView.zoomOut}
         onReset={canvasView.resetView}
       />
+      {contextMenu && (
+        <PlanningContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={contextMenuItems}
+          onClose={closeContextMenu}
+        />
+      )}
+      {pendingItemDelete && (
+        <PlanningConfirmModal
+          heading="Delete board item?"
+          description={`This ${BOARD_ITEM_LABELS[pendingItemDelete.kind]} will be permanently removed from this board.`}
+          confirmLabel="Delete item"
+          onCancel={cancelItemDelete}
+          onConfirm={confirmItemDelete}
+        />
+      )}
     </div>
   );
 }

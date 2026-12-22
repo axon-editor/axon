@@ -209,6 +209,7 @@ export default function PlanningBoard(props: Props) {
           viewCache={viewCacheRef}
           onSelect={props.onSelect}
           onOpen={handleOpen}
+          onRequestDelete={props.onRequestDelete}
           onMove={props.onMove}
         />
 

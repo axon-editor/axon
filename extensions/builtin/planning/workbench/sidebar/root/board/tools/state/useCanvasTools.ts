@@ -423,6 +423,8 @@ export function useCanvasTools(options: UseCanvasToolsOptions) {
     handleMove: gestures.handleMove,
     handleUp: gestures.handleUp,
     onItemDoubleClick: handleItemDoubleClick,
+    selectItem: (item: PlanningBoardItem) => setSelectedId(item.id),
+    deleteItem,
     onEditorTextChange: editor.updateText,
     onEditorCommit: editor.commit,
     onEditorCancel: editor.cancel,

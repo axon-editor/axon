@@ -194,6 +194,10 @@ interface Props {
     event: ReactMouseEvent<Element>,
     item: PlanningBoardItem,
   ) => void;
+  onItemContextMenu: (
+    event: ReactMouseEvent<Element>,
+    item: PlanningBoardItem,
+  ) => void;
   onEditorTextChange: (text: string) => void;
   onEditorCommit: (measuredHeight?: number) => void;
   onEditorCancel: () => void;
@@ -249,6 +253,7 @@ export default function HtmlItemLayer(props: Props) {
               onPointerUp={props.onItemUp}
               onPointerCancel={props.onItemUp}
               onDoubleClick={(event) => props.onItemDoubleClick(event, item)}
+              onContextMenu={(event) => props.onItemContextMenu(event, item)}
             >
               {item.kind === "text" && (
                 <div

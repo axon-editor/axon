@@ -142,6 +142,9 @@ export function useItemGestures(options: UseItemGesturesOptions) {
     event: ReactPointerEvent<Element>,
     item: PlanningBoardItem,
   ) => {
+    // Right-click opens the context menu; only primary presses select, drag,
+    // or erase so a secondary click never destroys geometry by accident.
+    if (event.button !== 0) return;
     if (tool === "eraser") {
       // Stop propagation so the background pan handler does not also start
       // a pan under the same press.
@@ -151,7 +154,7 @@ export function useItemGestures(options: UseItemGesturesOptions) {
     }
     // Draw tools let presses bubble to the canvas so ink can start over an
     // existing item; only select grabs items and selects them.
-    if (tool !== "select" || event.button !== 0) return;
+    if (tool !== "select") return;
     event.stopPropagation();
     setSelectedId(item.id);
     const point = screenToCanvas(event.clientX, event.clientY);
