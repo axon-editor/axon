@@ -26,6 +26,22 @@ const extension: AxonExtensionModule = {
     );
 
     context.subscriptions.push(
+      api.commands.registerCommand("examples.runtime.preview", (content) => {
+        const markdown =
+          typeof content === "string" && content.trim().length > 0
+            ? content
+            : "# Axon extension preview\n\nRendered by the host.";
+        // Preview rendering stays host-owned. The extension sends plain data
+        // and Axon opens the built-in markdown preview tab in response.
+        return api.previews.open({
+          kind: "markdown",
+          content: markdown,
+          title: "Extension API preview",
+        });
+      }),
+    );
+
+    context.subscriptions.push(
       api.terminals.registerTerminalProfile("examples.runtime.node", {
         createProfile() {
           return {

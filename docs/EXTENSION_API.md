@@ -1,0 +1,223 @@
+<!--
+  Copyright (c) 2026 GordenArcher and Axon Editor Group. All rights reserved.
+  Licensed under the MIT License. See LICENSE in the project root for license information.
+-->
+
+# Axon API Inventory and Previews Design
+
+Axon has several APIs with separate ownership. `@axon/extension-api` is only the
+extension contract. Previews, tabs, terminals, agents, workspace access, and the
+other capabilities are their own APIs or internal workbench layers.
+
+## Existing APIs
+
+### Shared contract packages
+
+| Package | Ownership |
+| --- | --- |
+| `@axon/extension-api` | Extension manifests, contributions, activation context, runtime capability contracts |
+| `@axon/previews-api` | Preview request, result, and registry contract |
+| `@axon/protocol` | Terminal wire protocol and replay constants |
+| `@axon/ipc` | Shared IPC channel names between main and preload |
+| `@axon/config` | Shared repository and extension path conventions |
+
+### Backend APIs
+
+| API | Current state |
+| --- | --- |
+| `axon-core` HTTP API | 20 routes covering health, filesystem, AI, and sessions |
+| `axon-pty-host` API | 5 terminal control and WebSocket routes |
+| OpenCode MCP bridge | Loopback JSON-RPC with `initialize`, `tools/list`, and `tools/call` |
+
+### Internal `window.axon` bridge
+
+This is the preload bridge used by the renderer. It is not public extension API.
+It currently covers:
+
+- workspace and filesystem read/write
+- workspace sessions and workspace roots
+- file watchers
+- local asset tickets and `axon://` URLs
+- HTML preview target, reload, console, and external browser open
+- extension discovery, activation, commands, install, enablement, README assets
+- terminal tickets, terminal window control, and command history
+- Git status, diff, history, graph, branches, stashes, conflicts, worktrees
+- LSP lifecycle, diagnostics, navigation, completion, formatting, rename
+- AI chat, streaming, models, inline completion, agent conversations
+- tasks and test discovery/execution
+- debugger sessions and DAP events
+- planning board documents, items, and changes
+- settings read/update/preview
+- updates, shell links, clipboard, and window state
+- Spotify and code snapshot helpers
+
+### Renderer and workbench APIs that already exist
+
+| API | Where it lives | What it does today |
+| --- | --- | --- |
+| Tabs and layout API | `layoutManager.ts`, `tabIdentity.ts`, `PaneInstance.tsx` | Open, close, split, move, pin, and replace tabs; resolve virtual tab paths, labels, and tooltips |
+| Agent tab tools | `AI_UI_TOOL_SPECS`, `runAgentUiTool` | `open_file`, `open_pdf`, and `close_file` let the agent operate tabs |
+| Previews API | `MarkdownPreview`, `MarkdownPreviewTab`, `HtmlPreview`, `MediaPreview`, `PdfPreview`, `BinaryFilePreview` | Reusable preview renderers used by editor tabs, Git modals, Planning drawer, and Update modal |
+| HTML preview server | `HtmlPreviewServer` | Authenticated loopback server, static file serving, live reload events, console capture |
+| Agent API | `extensions/builtin/agent` | Chat sidebar, conversation persistence, tool cards, tool approval, UI tool execution, planning tools |
+| Terminal API | Terminal workbench, `platform/terminal`, PTY host | Terminal tabs, profiles, xterm rendering, websocket transport, replay and acknowledgements |
+| Workspace API | Sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks |
+| Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
+| LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
+| Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
+| Tasks API | Main task manager and Tasks extension | Task discovery, providers, execution, output and finish events |
+| Testing API | Main test manager and Testing extension | Test discovery, running, stopping, output and finish events |
+| Debugger API | Main DAP manager and Debugger extension | Debug sessions, breakpoints, events, adapter status |
+| Settings API | Main settings service and Settings extension | Settings read/update, live preview, settings window sync |
+| Planning API | Planning extension and main planning handlers | Board documents, cards, canvas items, undo/redo, agent board tools |
+| Themes API | Theme resolver and registry | Built-in and extension themes, token resolution |
+| Commands API | `AXON_COMMANDS`, command runner, command palette | Command identity, menu and palette execution, extension command aliases |
+| Webview API | Extension webview host and server | Extension webview tabs with local server, console forwarding, assets |
+| Output and panel API | Workbench app shell | Output entries, bottom panel tabs, task and preview output routing |
+| Asset protocol API | `axon://` protocol and asset tickets | Authorized local file reads for media, PDF byte ranges, and extension README assets |
+
+## Ownership Direction
+
+The extension API should compose capability handles from separate APIs instead
+of defining every capability itself:
+
+| API | Owner | Responsibility |
+| --- | --- | --- |
+| Extension API | `packages/extension-api` | Manifest, activation, lifecycle, capability registration |
+| Previews API | `packages/previews-api` | Preview requests, results, host contract, built-in preview kinds |
+| Tabs API | future `packages/tabs-api` | Open, close, reveal, inspect tabs and files |
+| Terminal API | future `packages/terminal-api` | Profiles, session creation, input, output, resize |
+| Agent API | future `packages/agent-api` | Agent registration, chat surface, tool invocation |
+| Workspace API | future `packages/workspace-api` | Files, search, roots, indexing, watchers |
+| Git API | future `packages/git-api` | Status, diff, history, branches, actions |
+| Settings API | future `packages/settings-api` | Read, update, preview settings |
+| Tasks API | future `packages/tasks-api` | Providers and task runs |
+| Testing API | future `packages/testing-api` | Discovery, runs, events |
+| Debug API | future `packages/debug-api` | Providers, sessions, DAP events |
+| Languages API | future `packages/languages-api` | Contributions and LSP actions |
+| Webview API | future `packages/webview-api` | Extension web surfaces |
+| Storage API | future `packages/storage-api` | Global and workspace extension storage |
+| Output API | future `packages/output-api` | Output entries and notifications |
+
+`AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`. The
+preview request types do not live in `@axon/extension-api`.
+
+## Host-Owned Previews
+
+### Principles
+
+- Callers send serializable preview requests. They never import React
+  components, Tailwind classes, theme tokens, or `window.axon`.
+- Axon owns every preview component, its styling, asset authorization, and the
+  HTML preview server.
+- The host picks the concrete surface. Today a preview opens in a dedicated
+  virtual editor tab; the API does not promise a modal, panel, or DOM handle.
+- `previews.open` resolves only after the renderer confirms the preview tab
+  mounted. A missing window, untrusted workspace, or malformed request returns
+  `ok: false` with a message.
+- Preview payloads stay in renderer memory. The virtual tab path stores only
+  the preview id and title, so large markdown content is not written into the
+  persisted layout and restored tabs cannot resurrect stale extension data.
+
+### Public Contract
+
+`@axon/previews-api` exports these types:
+
+```ts
+export type BuiltinPreviewKind =
+  | "markdown"
+  | "html"
+  | "media"
+  | "pdf"
+  | "binary";
+
+export interface MarkdownPreviewOpenRequest {
+  kind: "markdown";
+  content: string;
+  filePath?: string;
+  folderPath?: string | null;
+  title?: string;
+}
+
+export interface FilePreviewOpenRequest {
+  kind: "html" | "media" | "pdf" | "binary";
+  filePath: string;
+  folderPath?: string | null;
+  title?: string;
+}
+
+export interface PreviewOpenResult {
+  ok: boolean;
+  message: string;
+  previewId?: string;
+}
+
+export interface PreviewRegistry {
+  open(request: PreviewOpenRequest): Promise<PreviewOpenResult>;
+}
+```
+
+`@axon/extension-api` exposes the registry as `api.previews`.
+
+### Example
+
+```ts
+context.subscriptions.push(
+  api.commands.registerCommand("example.preview", (content) => {
+    const markdown =
+      typeof content === "string"
+        ? content
+        : "# Axon extension preview\n\nRendered by the host.";
+    return api.previews.open({
+      kind: "markdown",
+      content: markdown,
+      title: "Extension preview",
+    });
+  }),
+);
+```
+
+### Request Flow
+
+1. An extension calls `api.previews.open(request)` from the runtime host.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` so concurrent commands from two windows cannot cross
+   previews.
+3. The main preview host validates the request, creates a preview id, sends
+   `extensions:previewOpen` to that renderer, and waits for
+   `extensions:previewOpenResult`.
+4. The renderer checks workspace trust for file-backed previews, stores the
+   request in memory, opens an `axon-extension-preview:` tab, and reports the
+   result back to main.
+5. `PaneInstance` mounts `ExtensionPreviewHost`, which selects the Axon-owned
+   built-in component for the requested kind.
+
+### Built-In Mapping
+
+| Request kind | Host renderer | Notes |
+| --- | --- | --- |
+| `markdown` | `MarkdownPreview` | Accepts raw `content`, or a file path for media resolution |
+| `html` | `HtmlPreview` | Uses the loopback preview server with workspace path checks |
+| `media` | `MediaPreview` | Images and video through authorized local asset tickets |
+| `pdf` | `PdfPreview` | Lazy-loaded PDF.js viewer with byte-range asset reads |
+| `binary` | `BinaryFilePreview` | Safe fallback for unsupported binary files |
+
+### Security Boundaries
+
+- Main-process validation rejects unknown kinds, missing file paths, and
+  non-string markdown content before any renderer event is sent.
+- File-backed previews require a trusted workspace. Markdown content without a
+  file path can render before a workspace is open.
+- Local files still flow through the existing workspace capability checks,
+  local asset tickets, and HTML preview server authorization. Extensions do not
+  gain a new filesystem path.
+- Preview requests are plain data. They cannot pass functions, components,
+  module paths, or raw HTML strings into the renderer.
+
+### Extension-Provided Previews
+
+Custom file previews from third-party packages are not implemented yet. The
+future contract should keep the same host-owned boundary: an extension
+contributes a `previewProviders` entry and the isolated extension host returns
+serializable render data, or a sandboxed webview renders the custom surface.
+Third-party code should not be imported into the workbench renderer.

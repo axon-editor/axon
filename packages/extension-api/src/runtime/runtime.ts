@@ -5,6 +5,8 @@
 
 /// <reference lib="es2022" />
 
+import { type PreviewRegistry } from "@axon/previews-api";
+
 export interface Disposable {
   dispose(): void;
 }
@@ -92,6 +94,9 @@ export interface AxonExtensionApi {
   terminals: TerminalRegistry;
   debug: DebugRegistry;
   workspace: WorkspaceIndexRegistry;
+  // Previews are owned by @axon/previews-api; the extension API only exposes
+  // the handle so extension code does not import renderer internals.
+  previews: PreviewRegistry;
 }
 
 export interface AxonExtensionModule {

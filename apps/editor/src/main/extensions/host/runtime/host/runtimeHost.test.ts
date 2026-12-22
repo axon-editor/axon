@@ -1,0 +1,157 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) 2026 GordenArcher and Axon Editor Group. All rights reserved.
+ *  Licensed under the MIT License. See LICENSE in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import {
+  emptyExtensionContributions,
+  type ExtensionInfo,
+} from "@axon/extension-api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExtensionPreviewOpenEvent } from "../../../../../shared/extensions/preview";
+import {
+  configureExtensionPreviewHost,
+  createExtensionPreviewHost,
+} from "../../preview/previewHost";
+import {
+  activateRuntimeExtension,
+  deactivateRuntimeExtension,
+  executeRuntimeCommand,
+} from "./runtimeHost";
+
+const electronMock = vi.hoisted(() => ({
+  userDataPath: "",
+}));
+
+vi.mock("electron", () => ({
+  app: {
+    getPath: () => electronMock.userDataPath,
+  },
+}));
+
+const tempPaths: string[] = [];
+const EXTENSION_ID = "axon.test.preview";
+const RENDERER_ID = 11;
+
+const createTempDirectory = (prefix: string) => {
+  const directoryPath = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempPaths.push(directoryPath);
+  return directoryPath;
+};
+
+const createExtension = (extensionPath: string): ExtensionInfo => {
+  return {
+    id: EXTENSION_ID,
+    name: "Preview Test",
+    publisher: "Axon",
+    version: "1.0.0",
+    description: "",
+    repositoryUrl: null,
+    homepageUrl: null,
+    kind: "tool",
+    source: "internal",
+    path: extensionPath,
+    main: "extension.js",
+    enabled: true,
+    builtin: true,
+    categories: [],
+    activationEvents: [],
+    contributes: emptyExtensionContributions(),
+    themes: [],
+    errors: [],
+    active: true,
+    activatedEvents: [],
+    lastActivatedAt: null,
+    activationReason: "onCommand",
+    hostKind: "isolated-process",
+    lifecycle: "inactive",
+    hasWebview: false,
+  };
+};
+
+beforeEach(() => {
+  electronMock.userDataPath = createTempDirectory("axon-extension-state-");
+  configureExtensionPreviewHost(null);
+  // runtimeHost loads extension entrypoints with CommonJS require because the
+  // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
+  // test-scoped require implementation for the fixture extension.
+  vi.stubGlobal("require", createRequire(path.resolve("package.json")));
+});
+
+afterEach(async () => {
+  // Always deactivate the fixture extension so a failed assertion cannot leave
+  // its command handler registered for the next test.
+  await deactivateRuntimeExtension(EXTENSION_ID);
+  configureExtensionPreviewHost(null);
+  vi.unstubAllGlobals();
+  for (const directoryPath of tempPaths.splice(0)) {
+    fs.rmSync(directoryPath, { recursive: true, force: true });
+  }
+});
+
+describe("runtime extension previews", () => {
+  it("routes preview requests to the renderer that invoked the command", async () => {
+    const extensionPath = createTempDirectory("axon-extension-source-");
+    fs.writeFileSync(
+      path.join(extensionPath, "extension.js"),
+      [
+        "exports.activate = (context, api) => {",
+        "  context.subscriptions.push(",
+        '    api.commands.registerCommand("test.preview", (request) => api.previews.open(request)),',
+        "  );",
+        "};",
+      ].join("\n"),
+    );
+    const extension = createExtension(extensionPath);
+    const sent: {
+      rendererId: number | null;
+      event: ExtensionPreviewOpenEvent | null;
+    } = { rendererId: null, event: null };
+    const host = createExtensionPreviewHost({
+      sendToRenderer: (rendererId, event) => {
+        sent.rendererId = rendererId;
+        sent.event = event;
+        // The renderer acknowledgement is asynchronous in the real app, so
+        // queue the result after the host has already returned the pending
+        // promise to the extension command.
+        queueMicrotask(() => {
+          host.handleResult(rendererId, {
+            requestId: event.requestId,
+            result: {
+              ok: true,
+              message: "Mounted markdown preview.",
+              previewId: event.previewId,
+            },
+          });
+        });
+        return true;
+      },
+    });
+    configureExtensionPreviewHost(host);
+
+    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+    const result = await executeRuntimeCommand(
+      "test.preview",
+      [{ kind: "markdown", content: "# Hosted preview" }],
+      RENDERER_ID,
+    );
+
+    expect(sent.rendererId).toBe(RENDERER_ID);
+    expect(sent.event?.request).toEqual({
+      kind: "markdown",
+      content: "# Hosted preview",
+      filePath: undefined,
+      folderPath: undefined,
+      title: undefined,
+    });
+    expect(result).toEqual({
+      ok: true,
+      message: "Mounted markdown preview.",
+      previewId: sent.event?.previewId,
+    });
+  });
+});

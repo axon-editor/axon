@@ -90,10 +90,14 @@ then the extension loader reads that installed snapshot on the next refresh.
 
 ## Runtime Status
 
-`src/runtime/runtime.ts` defines `ExtensionContext` and `AxonExtensionApi`. Runtime
-commands execute for trusted built-in extensions today. Terminal, debug, view,
-and workspace-index providers can register ownership and appear in runtime
+`src/runtime/runtime.ts` defines `ExtensionContext` and `AxonExtensionApi`.
+Runtime commands execute for trusted built-in extensions today. Terminal, debug,
+view, and workspace-index providers can register ownership and appear in runtime
 diagnostics, while their full provider execution paths are still being built.
+The `previews` handle is typed by `@axon/previews-api`; preview request types
+and host ownership live in that separate API package. See
+[`../../docs/EXTENSION_API.md`](../../docs/EXTENSION_API.md) for the Axon API
+inventory and the preview request flow.
 
 Executable user and workspace extensions are intentionally rejected. Running a
 third-party `main` module inside Electron's trusted main process would give it

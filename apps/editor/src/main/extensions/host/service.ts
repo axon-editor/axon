@@ -228,6 +228,7 @@ export class ExtensionHostService {
   async activate(
     event: string,
     folderPath?: string | null,
+    rendererId: number | null = null,
   ): Promise<ExtensionActionResult> {
     const state = await this.getState(folderPath);
     const activated = activateExtensionsForEvent(state.extensions, event);
@@ -239,7 +240,9 @@ export class ExtensionHostService {
       );
       if (!extension) continue;
       try {
-        await activateRuntimeExtension(extension, folderPath);
+        // Activation is triggered by one renderer request, so pass that window
+        // through to the runtime host for preview calls made during activate.
+        await activateRuntimeExtension(extension, folderPath, rendererId);
         markExtensionActivationActive(extension.id);
       } catch (err) {
         const message =
@@ -265,11 +268,13 @@ export class ExtensionHostService {
     commandId: string,
     args: unknown[],
     folderPath?: string | null,
+    rendererId: number | null = null,
   ): Promise<ExtensionCommandExecutionResult> {
     try {
       const activation = await this.activate(
         `onCommand:${commandId}`,
         folderPath,
+        rendererId,
       );
       if (!activation.ok) {
         return {
@@ -279,7 +284,7 @@ export class ExtensionHostService {
         };
       }
 
-      const result = await executeRuntimeCommand(commandId, args);
+      const result = await executeRuntimeCommand(commandId, args, rendererId);
       return {
         ok: true,
         message: `Executed ${commandId}.`,

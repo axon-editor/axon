@@ -29,6 +29,10 @@ import {
   getExtensionWebviewTabLabel,
   isExtensionWebviewTabPath,
 } from "@axon-editor/workbench/contrib/extensions/webview/lib/extensionWebviewTabs";
+import {
+  getExtensionPreviewTitle,
+  isExtensionPreviewTabPath,
+} from "@axon-editor/workbench/contrib/extensions/preview/model/previewTab";
 
 export function getTabFilePath(tabPath: string) {
   if (isHtmlPreviewTabPath(tabPath)) return getHtmlPreviewFilePath(tabPath);
@@ -51,6 +55,11 @@ export function getTabDisplayName(tabPath: string) {
   if (isCodeSnapshotTabPath(tabPath)) return "Code Snapshot";
   if (isSettingsTabPath(tabPath)) return "Settings";
   if (isPlanningBoardTabPath(tabPath)) return "Planning Board";
+  if (isExtensionPreviewTabPath(tabPath)) {
+    // The title is encoded in the virtual tab path, so the tab bar can label a
+    // host preview without asking the in-memory preview store for its payload.
+    return getExtensionPreviewTitle(tabPath);
+  }
   if (isExtensionWebviewTabPath(tabPath))
     return getExtensionWebviewTabLabel(tabPath);
 
@@ -84,6 +93,11 @@ export function getTabTooltipLabel(tabPath: string) {
   if (isPlanningBoardTabPath(tabPath)) {
     return "Planning board for this workspace";
   }
+  if (isExtensionPreviewTabPath(tabPath)) {
+    // Tooltips identify the host preview surface so it is not mistaken for a
+    // raw workspace file with the same title.
+    return `Extension preview: ${getExtensionPreviewTitle(tabPath)}`;
+  }
   if (isExtensionWebviewTabPath(tabPath)) {
     return `Extension view: ${
       getExtensionWebviewExtensionId(tabPath) ?? tabPath
@@ -107,6 +121,7 @@ export function isVirtualTabPath(tabPath: string) {
     isPlanningBoardTabPath(tabPath) ||
     isHtmlPreviewTabPath(tabPath) ||
     isMarkdownPreviewTabPath(tabPath) ||
+    isExtensionPreviewTabPath(tabPath) ||
     isExtensionWebviewTabPath(tabPath)
   );
 }

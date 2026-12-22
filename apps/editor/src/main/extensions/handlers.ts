@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import fs from "fs";
-import { ipcMain, shell } from "electron";
+import { ipcMain, shell, webContents } from "electron";
 import { EXTENSION_IPC_CHANNELS } from "@axon/ipc";
 import {
   type ExtensionActionResult,
@@ -15,12 +15,34 @@ import {
   type ExtensionState,
 } from "../../shared/extensions/extensions";
 import { extensionHostService } from "./host/service";
+import {
+  configureExtensionPreviewHost,
+  createExtensionPreviewHost,
+} from "./host/preview/previewHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
 export function registerExtensionHandlers(
   workspaceCapabilities: WorkspaceCapabilityRegistry,
 ) {
+  const previewHost = createExtensionPreviewHost({
+    sendToRenderer: (rendererId, event) => {
+      // webContents.fromId is safer than BrowserWindow.getFocusedWindow here
+      // because the preview belongs to the window that invoked the extension,
+      // even if another window has focus by the time the preview is requested.
+      const target = webContents.fromId(rendererId);
+      if (!target || target.isDestroyed()) return false;
+      target.send(EXTENSION_IPC_CHANNELS.previewOpen, event);
+      return true;
+    },
+  });
+  configureExtensionPreviewHost(previewHost);
+  ipcMain.on(EXTENSION_IPC_CHANNELS.previewOpenResult, (event, payload) => {
+    // The sender id lets the host reject an acknowledgement from a different
+    // window instead of resolving another window's pending preview request.
+    previewHost.handleResult(event.sender.id, payload);
+  });
+
   const authorizeFolder = (rendererId: number, folderPath?: string | null) =>
     folderPath
       ? workspaceCapabilities.assertRoot(rendererId, folderPath)
@@ -44,6 +66,7 @@ export function registerExtensionHandlers(
       return await extensionHostService.activate(
         activationEvent,
         authorizeFolder(event.sender.id, folderPath),
+        event.sender.id,
       );
     },
   );
@@ -60,6 +83,7 @@ export function registerExtensionHandlers(
         commandId,
         args,
         authorizeFolder(event.sender.id, folderPath),
+        event.sender.id,
       );
     },
   );

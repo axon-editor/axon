@@ -111,4 +111,4 @@ This means a theme package can start with a Zed-style file and still affect Axon
 
 ## Security
 
-The first extension system does not run extension code. Contributions are declarative and pass through main-process validation before the renderer sees them. Future executable extension APIs should run in a separate extension host with a restricted API surface.
+The first extension system does not run extension code. Contributions are declarative and pass through main-process validation before the renderer sees them. Future executable extension APIs should run in a separate extension host with a restricted API surface. See [Axon API Inventory and Previews Design](EXTENSION_API.md) for the existing API inventory and the host-owned previews contract.

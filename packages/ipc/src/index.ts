@@ -17,6 +17,8 @@ export const EXTENSION_IPC_CHANNELS = {
   getReadmeAssetUrls: "extensions:getReadmeAssetUrls",
   openFolder: "extensions:openFolder",
   executeCommand: "extensions:executeCommand",
+  previewOpen: "extensions:previewOpen",
+  previewOpenResult: "extensions:previewOpenResult",
 } as const;
 
 export type ExtensionIpcChannel =

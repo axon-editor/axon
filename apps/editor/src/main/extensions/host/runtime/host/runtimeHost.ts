@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { app } from "electron";
 import fs from "fs";
 import path from "path";
@@ -13,6 +14,17 @@ import {
   type ExtensionInfo,
 } from "@axon/extension-api";
 import { resolveExtensionPath } from "../../../paths";
+import { getExtensionPreviewHost } from "../../preview/previewHost";
+
+interface PreviewInvocationContext {
+  rendererId: number | null;
+}
+
+// Preview opens are routed to the window that invoked the extension command.
+// AsyncLocalStorage keeps that renderer id attached across awaited work, so two
+// windows running commands at once cannot deliver previews to each other.
+const previewInvocationContext =
+  new AsyncLocalStorage<PreviewInvocationContext>();
 
 interface RuntimeCommandRegistration {
   extensionId: string;
@@ -184,6 +196,23 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
         });
       },
     },
+    previews: {
+      async open(request) {
+        const previewHost = getExtensionPreviewHost();
+        if (!previewHost) {
+          return {
+            ok: false,
+            message: "The extension preview host is not configured.",
+          };
+        }
+        // The current invocation context carries the originating window. If an
+        // extension opens a preview outside a renderer-triggered activation or
+        // command, the host rejects it instead of guessing a window.
+        const rendererId =
+          previewInvocationContext.getStore()?.rendererId ?? null;
+        return previewHost.open(rendererId, request);
+      },
+    },
   };
 }
 
@@ -205,6 +234,7 @@ export function getRuntimeExtensionRecord(extensionId: string) {
 export async function activateRuntimeExtension(
   extension: ExtensionInfo,
   folderPath?: string | null,
+  rendererId: number | null = null,
 ) {
   if (extension.hostKind !== "isolated-process") return;
   const record = getRuntimeRecord(extension.id);
@@ -240,7 +270,11 @@ export async function activateRuntimeExtension(
     record.module = extensionModule;
 
     const api = createExtensionApi(record);
-    const activated = await extensionModule.activate?.(context, api);
+    // Activation can call previews.open before any command runs, so the
+    // originating renderer must be available during activate as well.
+    const activated = await previewInvocationContext.run({ rendererId }, () =>
+      extensionModule.activate?.(context, api),
+    );
     if (activated && typeof activated.dispose === "function") {
       record.subscriptions.push(activated);
     }
@@ -300,13 +334,18 @@ export async function deactivateRuntimeExtension(extensionId: string) {
 export async function executeRuntimeCommand(
   commandId: string,
   args: unknown[] = [],
+  rendererId: number | null = null,
 ) {
   const registration = commandHandlers.get(commandId);
   if (!registration) {
     throw new Error(`No runtime command is registered for "${commandId}".`);
   }
 
-  return registration.handler(...args);
+  // Command handlers may await preview opens, so run the whole handler inside
+  // the renderer context instead of only passing it as a plain argument.
+  return previewInvocationContext.run({ rendererId }, () =>
+    registration.handler(...args),
+  );
 }
 
 export function getRuntimeDiagnostics(extension: ExtensionInfo) {

@@ -53,6 +53,11 @@ import { isPdfFile } from "@axon-builtin-pdf-preview/lib/pdfFiles";
 import { isKnownBinaryFile } from "@axon-editor/shared/editor/documents/binaryFiles";
 import HtmlPreview from "@axon-builtin-html-preview/HtmlPreview";
 import ExtensionWebview from "@axon-editor/workbench/contrib/extensions/webview/ExtensionWebview";
+import ExtensionPreviewHost from "@axon-editor/workbench/contrib/extensions/preview/components/ExtensionPreviewHost";
+import {
+  getExtensionPreviewId,
+  isExtensionPreviewTabPath,
+} from "@axon-editor/workbench/contrib/extensions/preview/model/previewTab";
 import MarkdownPreviewTab from "@axon-builtin-markdown/MarkdownPreviewTab";
 import SingleEditor from "../surface/SingleEditor";
 import EmptyPane from "./EmptyPane";
@@ -395,6 +400,10 @@ export default function PaneInstance({
                   />
                 ) : isPlanningBoardTabPath(path) ? (
                   <PlanningBoardTab folderPath={folderPath} />
+                ) : isExtensionPreviewTabPath(path) ? (
+                  <ExtensionPreviewHost
+                    previewId={getExtensionPreviewId(path)}
+                  />
                 ) : isHtmlPreviewTabPath(path) ? (
                   <HtmlPreview
                     filePath={getHtmlPreviewFilePath(path)}

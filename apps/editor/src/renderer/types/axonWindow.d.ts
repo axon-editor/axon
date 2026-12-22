@@ -48,6 +48,10 @@ import type {
   HtmlPreviewConsoleEvent,
 } from "../../shared/extensions/htmlPreview";
 import type { ExtensionWebviewActionResult } from "../../shared/extensions/extensionWebview";
+import type {
+  ExtensionPreviewOpenEvent,
+  PreviewOpenResult,
+} from "../../shared/extensions/preview";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
   PlanningBoardItem,
@@ -563,6 +567,13 @@ declare global {
         args?: unknown[],
         folderPath?: string | null,
       ) => Promise<ExtensionCommandExecutionResult>;
+      onExtensionPreviewOpen: (
+        callback: (event: ExtensionPreviewOpenEvent) => void,
+      ) => () => void;
+      reportExtensionPreviewOpenResult: (
+        requestId: string,
+        result: PreviewOpenResult,
+      ) => void;
       setExtensionEnabled: (
         extensionId: string,
         enabled: boolean,

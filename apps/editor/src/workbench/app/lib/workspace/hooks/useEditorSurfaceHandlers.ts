@@ -15,6 +15,11 @@ import type {
 import type { EditorNavigationTarget } from "../../../../../renderer/features/editor/lib/layout/navigation/navigation";
 import { createHtmlPreviewTabPath } from "@axon-builtin-html-preview/lib/htmlPreviewTabs";
 import { createExtensionWebviewTabPath } from "@axon-editor/workbench/contrib/extensions/webview/lib/extensionWebviewTabs";
+import {
+  createExtensionPreviewTabPath,
+  getExtensionPreviewTabLabel,
+} from "@axon-editor/workbench/contrib/extensions/preview/model/previewTab";
+import { registerExtensionPreviewRequest } from "@axon-editor/workbench/contrib/extensions/preview/model/previewRequests";
 import type { WorkspaceSearchResult } from "../../../../../renderer/shared/lib/backend/api";
 import { AXON_OPEN_CODE_SNAPSHOT_EVENT } from "@axon-builtin-code-snapshot/lib/codeSnapshotTabs";
 import type {
@@ -70,6 +75,52 @@ export function useEditorSurfaceHandlers({
         openSnapshotTab,
       );
   }, [setBottomPanelOpen, setLayout, setTerminalOpen]);
+
+  useEffect(() => {
+    const cleanup = window.axon.onExtensionPreviewOpen((event) => {
+      const { previewId, request, requestId } = event;
+      // File-backed previews go through the same workspace trust gate as HTML
+      // preview. Markdown content supplied by the extension is host-sanitized
+      // and can still open before a workspace exists.
+      const needsWorkspaceTrust =
+        request.kind !== "markdown" || Boolean(request.filePath);
+      if (needsWorkspaceTrust && !requireTrustedWorkspace("Previews")) {
+        // Main is awaiting this result before resolving previews.open, so every
+        // early return has to acknowledge the failure explicitly.
+        window.axon.reportExtensionPreviewOpenResult(requestId, {
+          ok: false,
+          message: "Previews are disabled until this workspace is trusted.",
+        });
+        return;
+      }
+
+      // Register the payload before opening the tab so the first render of the
+      // host component already has the request in memory.
+      registerExtensionPreviewRequest(previewId, request);
+      const tabPath = createExtensionPreviewTabPath(
+        previewId,
+        getExtensionPreviewTabLabel(request),
+      );
+      // Preview is an editor surface and needs full height, matching how HTML
+      // preview and code snapshots close the bottom surfaces before opening.
+      setTerminalOpen(false);
+      setBottomPanelOpen(false);
+      setLayout((current) =>
+        openFileInPane(current, current.activePaneId, tabPath),
+      );
+      window.axon.reportExtensionPreviewOpenResult(requestId, {
+        ok: true,
+        message: `Opened ${request.kind} preview.`,
+        previewId,
+      });
+    });
+    return cleanup;
+  }, [
+    requireTrustedWorkspace,
+    setBottomPanelOpen,
+    setLayout,
+    setTerminalOpen,
+  ]);
 
   const handleOpenHtmlPreview = (filePath: string) => {
     if (!requireTrustedWorkspace("HTML preview")) return;
