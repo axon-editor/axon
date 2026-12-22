@@ -54,6 +54,26 @@ describe("PlanningBoard context menu", () => {
     });
   };
 
+  const press = (element: Element) => {
+    act(() => {
+      element.dispatchEvent(
+        new MouseEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+        }),
+      );
+      element.dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+        }),
+      );
+      (element as HTMLElement).click();
+    });
+  };
+
   const menuItem = (label: string) => {
     const item = [...document.body.querySelectorAll('[role="menuitem"]')].find(
       (element) => element.textContent?.trim() === label,
@@ -148,6 +168,22 @@ describe("PlanningBoard context menu", () => {
     container.remove();
   });
 
+  it("opens details from a right-clicked planning card", async () => {
+    act(() => root.render(<PlanningBoardTab folderPath={FOLDER_PATH} />));
+    await flush();
+
+    const card = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Plan"),
+    );
+    if (!card) throw new Error("Planning card not rendered");
+    rightClick(card);
+
+    press(menuItem("Open"));
+    await flush();
+
+    expect(container.textContent).toContain("Details");
+  });
+
   it("confirms before deleting a right-clicked planning card", async () => {
     act(() => root.render(<PlanningBoardTab folderPath={FOLDER_PATH} />));
     await flush();
@@ -159,12 +195,12 @@ describe("PlanningBoard context menu", () => {
     rightClick(card);
 
     expect(menuItem("Open").textContent).toContain("Open");
-    act(() => menuItem("Delete").click());
+    press(menuItem("Delete"));
 
     expect(document.body.textContent).toContain("Delete planning card?");
     expect(axon.deletePlanningDocument).not.toHaveBeenCalled();
 
-    act(() => buttonWithText("Delete card").click());
+    press(buttonWithText("Delete card"));
     await flush();
 
     expect(axon.deletePlanningDocument).toHaveBeenCalledWith(
@@ -181,13 +217,13 @@ describe("PlanningBoard context menu", () => {
     if (!item) throw new Error("Board item not rendered");
     rightClick(item);
 
-    act(() => menuItem("Delete").click());
+    press(menuItem("Delete"));
 
     expect(document.body.textContent).toContain("Delete board item?");
     expect(document.body.textContent).toContain("This sticky note");
     expect(axon.deleteBoardItem).not.toHaveBeenCalled();
 
-    act(() => buttonWithText("Delete item").click());
+    press(buttonWithText("Delete item"));
     await flush();
 
     expect(axon.deleteBoardItem).toHaveBeenCalledWith(FOLDER_PATH, "item-1");

@@ -32,7 +32,13 @@ const PlanningConfirmModal = ({
   return createPortal(
     <div
       className="axon-modal-overlay fixed inset-0 z-[120] flex items-center justify-center px-4"
-      onMouseDown={handleBackdropMouseDown}
+      onPointerDown={(event) => event.stopPropagation()}
+      onPointerUp={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      onMouseDown={(event) => {
+        event.stopPropagation();
+        handleBackdropMouseDown(event);
+      }}
       style={{ pointerEvents: "auto", WebkitAppRegion: "no-drag" } as any}
     >
       <div
