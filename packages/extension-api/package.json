@@ -15,7 +15,8 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@axon/previews-api": "file:../previews-api"
+    "@axon/previews-api": "file:../previews-api",
+    "@axon/tabs-api": "file:../tabs-api"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

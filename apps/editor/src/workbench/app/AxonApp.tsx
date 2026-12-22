@@ -22,7 +22,6 @@ import {
   createWelcomeLayout,
   createInitialLayout,
   openFileInPane,
-  closeTabInPane,
 } from "../../renderer/features/editor/lib/layout/manager/layoutManager";
 import { type Layout } from "../../renderer/features/editor/lib/layout/types";
 import {
@@ -57,11 +56,11 @@ import { useSaveFileAs } from "./lib/editing/useSaveFileAs";
 import { useGitStatusRefresh } from "./lib/workspace/hooks/useGitStatusRefresh";
 import { useAutoSave } from "./lib/editing/useAutoSave";
 import { useSaveFileFromModel } from "./lib/editing/useSaveFileFromModel";
+import { useTabsController } from "../contrib/tabs/hooks/useTabsController";
 import { type WorkspaceRoot } from "../../renderer/shared/lib/workspace/workspaceRoots";
 import { dispatchEditorSave } from "../../renderer/features/editor/lib/buffer/persistence/editorSave";
 import {
   AXON_OPEN_GIT_COMMIT_DIFF_EVENT,
-  releaseGitCommitDiffTab,
   type OpenGitCommitDiffDetail,
 } from "@axon-builtin-git/git/lib/gitGraphTab";
 import "../../renderer/App.css";
@@ -665,51 +664,15 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
       { announce: false },
     );
   }, [handleSettingsSave, settings]);
-  const requestCloseTab = useCallback(
-    async (paneId: string, filePath: string) => {
-      const pane = layout.panes.find((candidate) => candidate.id === paneId);
-      const isDirty = pane?.dirtyFiles[filePath] === true;
-      if (isDirty) {
-        // This is intentionally a close-time guard instead of a tab-button-only
-        // guard. Tabs can close from the keyboard, command palette, context menu,
-        // or pane logic, so every path has to pass through the same decision.
-        const shouldSave = window.confirm(
-          `Save changes to ${filePath.split(/[\\/]/).pop() ?? filePath} before closing?\n\nOK saves. Cancel closes without saving.`,
-        );
-        if (shouldSave) {
-          try {
-            const saved = await saveFileFromModel(filePath);
-            if (!saved) {
-              appendOutput(
-                "file",
-                "Could not find editor buffer to save.",
-                "error",
-              );
-              return;
-            }
-          } catch (err) {
-            console.error("failed to save before close:", err);
-            appendOutput("file", "Failed to save before closing.", "error");
-            return;
-          }
-        }
-      }
-      setLayout((prev) => {
-        const next = closeTabInPane(prev, paneId, filePath);
-        const tabStillOpen = next.panes.some((candidate) =>
-          candidate.openTabs.includes(filePath),
-        );
-        if (!tabStillOpen) releaseGitCommitDiffTab(filePath);
-        return next;
-      });
-    },
-    [appendOutput, layout.panes, saveFileFromModel],
-  );
-  const handleCloseActiveTab = () => {
-    const activeFile = activePane?.activeFile;
-    if (!activeFile) return;
-    void requestCloseTab(layout.activePaneId, activeFile);
-  };
+  const { requestCloseTab, handleCloseActiveTab } = useTabsController({
+    appendOutput,
+    folderPath,
+    handleOpenNavigationTarget,
+    layout,
+    requireTrustedWorkspace,
+    saveFileFromModel,
+    setLayout,
+  });
   const runEditorAction = useCallback(
     (action: EditorActionRequest) => {
       const activeFile = activePane?.activeFile;

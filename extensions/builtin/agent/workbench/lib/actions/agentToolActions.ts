@@ -5,6 +5,7 @@
 
 import { type AxonCommand } from "@axon-editor/shared/commands/commands";
 import { isPlanningToolName } from "@axon-editor/shared/ai/planningTools";
+import { resolveTabPath } from "@axon-editor/shared/tabs/paths";
 import { aiUiToolSpec } from "@axon-editor/shared/ai/uiTools";
 import { isPdfFile } from "@axon-builtin-pdf-preview/lib/pdfFiles";
 
@@ -22,15 +23,6 @@ export interface AgentUiToolDeps {
 
 // Absolute filesystem paths and URI-style tab paths (for example
 // axon://workbench/problems) must not be resolved against the workspace root.
-function isAbsolutePath(path: string) {
-  return /^([a-zA-Z]:[\\/]|\/|[a-zA-Z][a-zA-Z0-9+.-]*:\/\/)/.test(path);
-}
-
-function resolvePath(path: string, folderPath: string | null) {
-  if (isAbsolutePath(path) || !folderPath) return path;
-  return `${folderPath.replace(/[\\/]$/, "")}/${path}`;
-}
-
 // UI-only actions still run here because the renderer owns that state. File
 // writes return approval only; the main process persists them after the click,
 // so the tool loop never treats a renderer-local write as the source of truth.
@@ -58,7 +50,7 @@ export async function runAgentUiTool(
     if (!rawPath) {
       return { ok: false, message: "No file path was provided." };
     }
-    const resolvedPath = resolvePath(rawPath, deps.folderPath);
+    const resolvedPath = resolveTabPath(rawPath, deps.folderPath);
     deps.openFile(resolvedPath);
     return { ok: true, message: resolvedPath };
   }
@@ -68,7 +60,7 @@ export async function runAgentUiTool(
     if (!rawPath) {
       return { ok: false, message: "No PDF path was provided." };
     }
-    const resolvedPath = resolvePath(rawPath, deps.folderPath);
+    const resolvedPath = resolveTabPath(rawPath, deps.folderPath);
     if (!isPdfFile(resolvedPath)) {
       return {
         ok: false,
@@ -86,7 +78,7 @@ export async function runAgentUiTool(
     }
     // Folder creation follows the write_file approval shape: the renderer only
     // reports the user's decision, and the main process performs the mkdir.
-    return { ok: true, message: resolvePath(rawPath, deps.folderPath) };
+    return { ok: true, message: resolveTabPath(rawPath, deps.folderPath) };
   }
 
   if (spec.name === "write_file") {
@@ -103,7 +95,7 @@ export async function runAgentUiTool(
     // depends on renderer filesystem access. Returning the resolved path keeps
     // the card and the next model turn pointed at the same file the main
     // process is about to replace.
-    return { ok: true, message: resolvePath(rawPath, deps.folderPath) };
+    return { ok: true, message: resolveTabPath(rawPath, deps.folderPath) };
   }
 
   if (spec.name === "run_command") {
@@ -130,7 +122,7 @@ export async function runAgentUiTool(
     if (!rawPath) {
       return { ok: false, message: "No tab path was provided." };
     }
-    const resolvedPath = resolvePath(rawPath, deps.folderPath);
+    const resolvedPath = resolveTabPath(rawPath, deps.folderPath);
     if (!deps.closeFile(resolvedPath)) {
       return { ok: false, message: `No open tab matches ${resolvedPath}.` };
     }

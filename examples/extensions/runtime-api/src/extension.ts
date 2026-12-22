@@ -42,6 +42,17 @@ const extension: AxonExtensionModule = {
     );
 
     context.subscriptions.push(
+      api.commands.registerCommand("examples.runtime.openTab", (path) => {
+        if (typeof path !== "string" || path.trim().length === 0) {
+          return { ok: false, message: "No tab path was provided." };
+        }
+        // Tab operations are host-routed. The extension passes a path and Axon
+        // resolves the workspace root, trust check, and layout mutation.
+        return api.tabs.openFile({ path });
+      }),
+    );
+
+    context.subscriptions.push(
       api.terminals.registerTerminalProfile("examples.runtime.node", {
         createProfile() {
           return {

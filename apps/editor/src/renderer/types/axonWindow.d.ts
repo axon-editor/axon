@@ -52,6 +52,10 @@ import type {
   ExtensionPreviewOpenEvent,
   PreviewOpenResult,
 } from "../../shared/extensions/preview";
+import type {
+  TabsHostRequest,
+  TabsHostResult,
+} from "../../shared/tabs/tabs";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
   PlanningBoardItem,
@@ -573,6 +577,13 @@ declare global {
       reportExtensionPreviewOpenResult: (
         requestId: string,
         result: PreviewOpenResult,
+      ) => void;
+      onTabsHostRequest: (
+        callback: (request: TabsHostRequest) => void,
+      ) => () => void;
+      reportTabsHostResult: (
+        requestId: string,
+        result: TabsHostResult,
       ) => void;
       setExtensionEnabled: (
         extensionId: string,

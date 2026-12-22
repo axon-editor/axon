@@ -6,6 +6,7 @@
 /// <reference lib="es2022" />
 
 import { type PreviewRegistry } from "@axon/previews-api";
+import { type TabsRegistry } from "@axon/tabs-api";
 
 export interface Disposable {
   dispose(): void;
@@ -97,6 +98,9 @@ export interface AxonExtensionApi {
   // Previews are owned by @axon/previews-api; the extension API only exposes
   // the handle so extension code does not import renderer internals.
   previews: PreviewRegistry;
+  // Tabs are owned by @axon/tabs-api and routed to the renderer that invoked
+  // the extension command. Extensions never mutate layout state directly.
+  tabs: TabsRegistry;
 }
 
 export interface AxonExtensionModule {

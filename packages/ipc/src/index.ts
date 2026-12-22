@@ -23,3 +23,11 @@ export const EXTENSION_IPC_CHANNELS = {
 
 export type ExtensionIpcChannel =
   (typeof EXTENSION_IPC_CHANNELS)[keyof typeof EXTENSION_IPC_CHANNELS];
+
+export const TABS_IPC_CHANNELS = {
+  request: "tabs:request",
+  result: "tabs:result",
+} as const;
+
+export type TabsIpcChannel =
+  (typeof TABS_IPC_CHANNELS)[keyof typeof TABS_IPC_CHANNELS];

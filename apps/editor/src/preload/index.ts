@@ -41,6 +41,7 @@ import {
 import { type EditorDiagnostic } from "../shared/editor/language/diagnostics/diagnostics";
 import { planningApi } from "./api/planning";
 import { extensionPreviewBridge } from "./extensions/preview";
+import { tabsBridge } from "./tabs";
 import { type FolderChangeEvent } from "../shared/workspace/fs";
 import {
   type GitActionResult,
@@ -174,6 +175,7 @@ const EXTENSION_IPC_CHANNELS = {
 
 contextBridge.exposeInMainWorld("axon", {
   ...extensionPreviewBridge,
+  ...tabsBridge,
   platform: process.platform,
   isWindowFullScreen: (): Promise<boolean> =>
     ipcRenderer.invoke("window:isFullScreen"),

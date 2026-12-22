@@ -8,10 +8,8 @@ import type {
   PreviewOpenRequest,
   PreviewOpenResult,
 } from "@axon/previews-api";
-import type {
-  ExtensionPreviewOpenEvent,
-  ExtensionPreviewOpenResultMessage,
-} from "../../../../shared/extensions/preview";
+import type { ExtensionPreviewOpenEvent } from "../../../../shared/extensions/preview";
+import { createRendererRequestHost } from "../bridge/rendererRequestHost";
 
 const PREVIEW_OPEN_TIMEOUT_MS = 5000;
 const PREVIEW_KINDS = new Set([
@@ -21,12 +19,6 @@ const PREVIEW_KINDS = new Set([
   "pdf",
   "binary",
 ]);
-
-interface PendingPreviewRequest {
-  rendererId: number;
-  resolve: (result: PreviewOpenResult) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
 
 export interface ExtensionPreviewHostDependencies {
   sendToRenderer: (
@@ -143,17 +135,26 @@ export interface ExtensionPreviewHost {
 export const createExtensionPreviewHost = (
   deps: ExtensionPreviewHostDependencies,
 ): ExtensionPreviewHost => {
-  const pending = new Map<string, PendingPreviewRequest>();
-
-  const finish = (requestId: string, result: PreviewOpenResult) => {
-    const request = pending.get(requestId);
-    if (!request) return;
-    // Clear the timeout before resolving so a late timer cannot fire after the
-    // renderer already reported the real outcome.
-    clearTimeout(request.timer);
-    pending.delete(requestId);
-    request.resolve(result);
-  };
+  const bridge = createRendererRequestHost<
+    PreviewOpenRequest,
+    PreviewOpenResult
+  >({
+    timeoutMs: PREVIEW_OPEN_TIMEOUT_MS,
+    timeoutMessage: "The preview host did not respond in time.",
+    unavailableMessage: "No renderer window is available for previews.",
+    createRequestId: randomUUID,
+    createFailureResult: (message) => ({ ok: false, message }),
+    normalizeResult: normalizePreviewOpenResult,
+    send: (rendererId, requestId, request) => {
+      // requestId doubles as previewId because the renderer only needs one
+      // correlation token for both the tab identity and the acknowledgement.
+      return deps.sendToRenderer(rendererId, {
+        requestId,
+        previewId: requestId,
+        request,
+      });
+    },
+  });
 
   const open = async (
     rendererId: number | null,
@@ -163,55 +164,13 @@ export const createExtensionPreviewHost = (
     if (!normalized.ok) {
       return { ok: false, message: normalized.message };
     }
-    if (rendererId === null) {
-      return {
-        ok: false,
-        message: "No renderer window is available for previews.",
-      };
-    }
-
-    const previewId = randomUUID();
-    const requestId = previewId;
-    const resultPromise = new Promise<PreviewOpenResult>((resolve) => {
-      // The renderer has to mount the preview tab before this resolves, so a
-      // missing or untrusted window surfaces as a failed call instead of a
-      // silent success after the IPC send.
-      const timer = setTimeout(() => {
-        pending.delete(requestId);
-        resolve({
-          ok: false,
-          message: "The preview host did not respond in time.",
-        });
-      }, PREVIEW_OPEN_TIMEOUT_MS);
-      pending.set(requestId, { rendererId, resolve, timer });
-    });
-
-    const sent = deps.sendToRenderer(rendererId, {
-      requestId,
-      previewId,
-      request: normalized.request,
-    });
-    if (!sent) {
-      // The pending entry exists before send so a synchronous failure still
-      // resolves the same promise path as a renderer rejection.
-      finish(requestId, {
-        ok: false,
-        message: "No renderer window is available for previews.",
-      });
-    }
-
-    return resultPromise;
+    return bridge.request(rendererId, normalized.request);
   };
 
   const handleResult = (rendererId: number, payload: unknown) => {
-    if (!isRecord(payload) || typeof payload.requestId !== "string") return;
-    const request = pending.get(payload.requestId);
-    // A result from another window must not resolve this request. Window ids
-    // are part of the routing contract even though preview ids are random.
-    if (!request || request.rendererId !== rendererId) return;
-
-    const resultMessage = payload as Partial<ExtensionPreviewOpenResultMessage>;
-    finish(payload.requestId, normalizePreviewOpenResult(resultMessage.result));
+    // The preview result envelope already matches the shared bridge shape, so
+    // renderer matching and result validation stay in one implementation.
+    bridge.handleResult(rendererId, payload);
   };
 
   return { open, handleResult };

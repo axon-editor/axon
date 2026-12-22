@@ -5,7 +5,7 @@
 
 import fs from "fs";
 import { ipcMain, shell, webContents } from "electron";
-import { EXTENSION_IPC_CHANNELS } from "@axon/ipc";
+import { EXTENSION_IPC_CHANNELS, TABS_IPC_CHANNELS } from "@axon/ipc";
 import {
   type ExtensionActionResult,
   type ExtensionCommandExecutionResult,
@@ -19,6 +19,7 @@ import {
   configureExtensionPreviewHost,
   createExtensionPreviewHost,
 } from "./host/preview/previewHost";
+import { configureTabsHost, createTabsHost } from "../tabs/host/tabsHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -41,6 +42,23 @@ export function registerExtensionHandlers(
     // The sender id lets the host reject an acknowledgement from a different
     // window instead of resolving another window's pending preview request.
     previewHost.handleResult(event.sender.id, payload);
+  });
+
+  const tabsHost = createTabsHost({
+    sendToRenderer: (rendererId, request) => {
+      // Tabs are mutated only by the renderer that owns the layout, so route
+      // each request to the invoking window instead of broadcasting.
+      const target = webContents.fromId(rendererId);
+      if (!target || target.isDestroyed()) return false;
+      target.send(TABS_IPC_CHANNELS.request, request);
+      return true;
+    },
+  });
+  configureTabsHost(tabsHost);
+  ipcMain.on(TABS_IPC_CHANNELS.result, (event, payload) => {
+    // The same sender check protects against stale tab acknowledgements after
+    // a window reload or a concurrent request from another window.
+    tabsHost.handleResult(event.sender.id, payload);
   });
 
   const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

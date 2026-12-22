@@ -15,16 +15,18 @@ import {
 } from "@axon/extension-api";
 import { resolveExtensionPath } from "../../../paths";
 import { getExtensionPreviewHost } from "../../preview/previewHost";
+import { getTabsHost } from "../../../../tabs/host/tabsHost";
 
-interface PreviewInvocationContext {
+interface ExtensionInvocationContext {
   rendererId: number | null;
 }
 
-// Preview opens are routed to the window that invoked the extension command.
-// AsyncLocalStorage keeps that renderer id attached across awaited work, so two
-// windows running commands at once cannot deliver previews to each other.
-const previewInvocationContext =
-  new AsyncLocalStorage<PreviewInvocationContext>();
+// Capability requests are routed to the window that invoked the extension
+// command. AsyncLocalStorage keeps that renderer id attached across awaited
+// work, so two windows running commands at once cannot deliver previews or tab
+// operations to each other.
+const extensionInvocationContext =
+  new AsyncLocalStorage<ExtensionInvocationContext>();
 
 interface RuntimeCommandRegistration {
   extensionId: string;
@@ -209,8 +211,63 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
         // extension opens a preview outside a renderer-triggered activation or
         // command, the host rejects it instead of guessing a window.
         const rendererId =
-          previewInvocationContext.getStore()?.rendererId ?? null;
+          extensionInvocationContext.getStore()?.rendererId ?? null;
         return previewHost.open(rendererId, request);
+      },
+    },
+    tabs: {
+      async openFile(request) {
+        const tabsHost = getTabsHost();
+        if (!tabsHost) {
+          return {
+            ok: false,
+            message: "The tabs host is not configured.",
+          };
+        }
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return tabsHost.openFile(rendererId, request);
+      },
+      async close(request) {
+        const tabsHost = getTabsHost();
+        if (!tabsHost) {
+          return {
+            ok: false,
+            message: "The tabs host is not configured.",
+          };
+        }
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return tabsHost.close(rendererId, request);
+      },
+      async reveal(path) {
+        const tabsHost = getTabsHost();
+        if (!tabsHost) {
+          return {
+            ok: false,
+            message: "The tabs host is not configured.",
+          };
+        }
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return tabsHost.reveal(rendererId, path);
+      },
+      async list() {
+        const tabsHost = getTabsHost();
+        if (!tabsHost) return [];
+        // Query calls have no failure channel in the tabs contract, so a
+        // missing host or renderer returns an empty list.
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return tabsHost.list(rendererId);
+      },
+      async getActive() {
+        const tabsHost = getTabsHost();
+        if (!tabsHost) return null;
+        // Null is the contract value for no active tab and no reachable host.
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return tabsHost.getActive(rendererId);
       },
     },
   };
@@ -270,9 +327,9 @@ export async function activateRuntimeExtension(
     record.module = extensionModule;
 
     const api = createExtensionApi(record);
-    // Activation can call previews.open before any command runs, so the
-    // originating renderer must be available during activate as well.
-    const activated = await previewInvocationContext.run({ rendererId }, () =>
+    // Activation can call previews.open or tabs.openFile before any command
+    // runs, so the originating renderer must be available during activate too.
+    const activated = await extensionInvocationContext.run({ rendererId }, () =>
       extensionModule.activate?.(context, api),
     );
     if (activated && typeof activated.dispose === "function") {
@@ -341,9 +398,9 @@ export async function executeRuntimeCommand(
     throw new Error(`No runtime command is registered for "${commandId}".`);
   }
 
-  // Command handlers may await preview opens, so run the whole handler inside
-  // the renderer context instead of only passing it as a plain argument.
-  return previewInvocationContext.run({ rendererId }, () =>
+  // Command handlers may await capability requests, so run the whole handler
+  // inside the renderer context instead of only passing it as a plain argument.
+  return extensionInvocationContext.run({ rendererId }, () =>
     registration.handler(...args),
   );
 }

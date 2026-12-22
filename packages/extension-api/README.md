@@ -94,10 +94,10 @@ then the extension loader reads that installed snapshot on the next refresh.
 Runtime commands execute for trusted built-in extensions today. Terminal, debug,
 view, and workspace-index providers can register ownership and appear in runtime
 diagnostics, while their full provider execution paths are still being built.
-The `previews` handle is typed by `@axon/previews-api`; preview request types
-and host ownership live in that separate API package. See
-[`../../docs/EXTENSION_API.md`](../../docs/EXTENSION_API.md) for the Axon API
-inventory and the preview request flow.
+The `previews` and `tabs` handles are typed by `@axon/previews-api` and
+`@axon/tabs-api`; their request types and host ownership live in those separate
+API packages. See [`../../docs/EXTENSION_API.md`](../../docs/EXTENSION_API.md)
+for the Axon API inventory and the host request flows.
 
 Executable user and workspace extensions are intentionally rejected. Running a
 third-party `main` module inside Electron's trusted main process would give it

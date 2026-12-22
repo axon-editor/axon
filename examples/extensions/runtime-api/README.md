@@ -10,6 +10,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
 - command registration and command-to-command execution;
 - host-owned markdown preview requests through `api.previews.open`, typed by
   `@axon/previews-api`;
+- host-routed tab operations through `api.tabs.openFile`, typed by
+  `@axon/tabs-api`;
 - terminal profile registration;
 - debug configuration resolution;
 - cancellable workspace indexing registration;

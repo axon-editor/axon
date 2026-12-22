@@ -663,6 +663,7 @@
     "@axon/ipc": "file:../../packages/ipc",
     "@axon/previews-api": "file:../../packages/previews-api",
     "@axon/protocol": "file:../../packages/protocol",
+    "@axon/tabs-api": "file:../../packages/tabs-api",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",

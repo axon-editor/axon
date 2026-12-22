@@ -13,10 +13,15 @@ import {
 } from "@axon/extension-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionPreviewOpenEvent } from "../../../../../shared/extensions/preview";
+import type { TabsHostRequest } from "../../../../../shared/tabs/tabs";
 import {
   configureExtensionPreviewHost,
   createExtensionPreviewHost,
 } from "../../preview/previewHost";
+import {
+  configureTabsHost,
+  createTabsHost,
+} from "../../../../tabs/host/tabsHost";
 import {
   activateRuntimeExtension,
   deactivateRuntimeExtension,
@@ -76,6 +81,7 @@ const createExtension = (extensionPath: string): ExtensionInfo => {
 beforeEach(() => {
   electronMock.userDataPath = createTempDirectory("axon-extension-state-");
   configureExtensionPreviewHost(null);
+  configureTabsHost(null);
   // runtimeHost loads extension entrypoints with CommonJS require because the
   // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
   // test-scoped require implementation for the fixture extension.
@@ -87,6 +93,7 @@ afterEach(async () => {
   // its command handler registered for the next test.
   await deactivateRuntimeExtension(EXTENSION_ID);
   configureExtensionPreviewHost(null);
+  configureTabsHost(null);
   vi.unstubAllGlobals();
   for (const directoryPath of tempPaths.splice(0)) {
     fs.rmSync(directoryPath, { recursive: true, force: true });
@@ -152,6 +159,73 @@ describe("runtime extension previews", () => {
       ok: true,
       message: "Mounted markdown preview.",
       previewId: sent.event?.previewId,
+    });
+  });
+
+  it("routes tab requests through the tabs host with the same renderer id", async () => {
+    const extensionPath = createTempDirectory("axon-extension-tabs-");
+    fs.writeFileSync(
+      path.join(extensionPath, "extension.js"),
+      [
+        "exports.activate = (context, api) => {",
+        "  context.subscriptions.push(",
+        '    api.commands.registerCommand("test.tab", (request) => api.tabs.openFile(request)),',
+        "  );",
+        "};",
+      ].join("\n"),
+    );
+    const extension = createExtension(extensionPath);
+    const sent: {
+      rendererId: number | null;
+      request: TabsHostRequest | null;
+    } = { rendererId: null, request: null };
+    const tabsHost = createTabsHost({
+      sendToRenderer: (rendererId, request) => {
+        sent.rendererId = rendererId;
+        sent.request = request;
+        queueMicrotask(() => {
+          tabsHost.handleResult(rendererId, {
+            requestId: request.requestId,
+            result: {
+              ok: true,
+              message: "Opened tab.",
+              tab: {
+                path: "/workspace/src/app.ts",
+                filePath: "/workspace/src/app.ts",
+                title: "app.ts",
+                tooltip: "/workspace/src/app.ts",
+                active: true,
+                virtual: false,
+                fileBacked: true,
+                pinned: false,
+              },
+            },
+          });
+        });
+        return true;
+      },
+    });
+    configureTabsHost(tabsHost);
+
+    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+    const result = await executeRuntimeCommand(
+      "test.tab",
+      [{ path: "src/app.ts" }],
+      RENDERER_ID,
+    );
+
+    expect(sent.rendererId).toBe(RENDERER_ID);
+    expect(sent.request).toMatchObject({
+      operation: "openFile",
+      request: { path: "src/app.ts" },
+    });
+    expect(result).toEqual({
+      ok: true,
+      message: "Opened tab.",
+      tab: expect.objectContaining({
+        path: "/workspace/src/app.ts",
+        title: "app.ts",
+      }),
     });
   });
 });

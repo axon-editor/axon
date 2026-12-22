@@ -17,6 +17,7 @@ other capabilities are their own APIs or internal workbench layers.
 | --- | --- |
 | `@axon/extension-api` | Extension manifests, contributions, activation context, runtime capability contracts |
 | `@axon/previews-api` | Preview request, result, and registry contract |
+| `@axon/tabs-api` | Tab open, close, reveal, list, and active-tab contract |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -55,8 +56,8 @@ It currently covers:
 
 | API | Where it lives | What it does today |
 | --- | --- | --- |
-| Tabs and layout API | `layoutManager.ts`, `tabIdentity.ts`, `PaneInstance.tsx` | Open, close, split, move, pin, and replace tabs; resolve virtual tab paths, labels, and tooltips |
-| Agent tab tools | `AI_UI_TOOL_SPECS`, `runAgentUiTool` | `open_file`, `open_pdf`, and `close_file` let the agent operate tabs |
+| Tabs and layout API | `@axon/tabs-api`, `layoutManager.ts`, `tabIdentity.ts`, `useTabsController.ts` | Open, close, split, move, pin, and replace tabs; resolve virtual tab paths, labels, and tooltips; expose host-routed tab operations to extensions |
+| Agent tab tools | `AI_UI_TOOL_SPECS`, `runAgentUiTool` | `open_file`, `open_pdf`, and `close_file` let the agent operate tabs through shared path resolution |
 | Previews API | `MarkdownPreview`, `MarkdownPreviewTab`, `HtmlPreview`, `MediaPreview`, `PdfPreview`, `BinaryFilePreview` | Reusable preview renderers used by editor tabs, Git modals, Planning drawer, and Update modal |
 | HTML preview server | `HtmlPreviewServer` | Authenticated loopback server, static file serving, live reload events, console capture |
 | Agent API | `extensions/builtin/agent` | Chat sidebar, conversation persistence, tool cards, tool approval, UI tool execution, planning tools |
@@ -85,7 +86,7 @@ of defining every capability itself:
 | --- | --- | --- |
 | Extension API | `packages/extension-api` | Manifest, activation, lifecycle, capability registration |
 | Previews API | `packages/previews-api` | Preview requests, results, host contract, built-in preview kinds |
-| Tabs API | future `packages/tabs-api` | Open, close, reveal, inspect tabs and files |
+| Tabs API | `packages/tabs-api` | Open, close, reveal, inspect tabs and files |
 | Terminal API | future `packages/terminal-api` | Profiles, session creation, input, output, resize |
 | Agent API | future `packages/agent-api` | Agent registration, chat surface, tool invocation |
 | Workspace API | future `packages/workspace-api` | Files, search, roots, indexing, watchers |
@@ -99,8 +100,9 @@ of defining every capability itself:
 | Storage API | future `packages/storage-api` | Global and workspace extension storage |
 | Output API | future `packages/output-api` | Output entries and notifications |
 
-`AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`. The
-preview request types do not live in `@axon/extension-api`.
+`AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api` and
+`api.tabs` typed from `@axon/tabs-api`. Neither capability's request types live
+in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -221,3 +223,61 @@ future contract should keep the same host-owned boundary: an extension
 contributes a `previewProviders` entry and the isolated extension host returns
 serializable render data, or a sandboxed webview renders the custom surface.
 Third-party code should not be imported into the workbench renderer.
+
+## Host-Owned Tabs
+
+### Contract
+
+`@axon/tabs-api` exports:
+
+```ts
+export interface TabOpenFileRequest {
+  path: string;
+  line?: number;
+  column?: number;
+}
+
+export interface TabInfo {
+  path: string;
+  filePath: string | null;
+  title: string;
+  tooltip: string;
+  active: boolean;
+  virtual: boolean;
+  fileBacked: boolean;
+  pinned: boolean;
+}
+
+export interface TabsRegistry {
+  openFile(request: TabOpenFileRequest): Promise<TabOpenResult>;
+  close(request: TabCloseRequest): Promise<TabOpenResult>;
+  reveal(path: string): Promise<TabOpenResult>;
+  list(): Promise<TabInfo[]>;
+  getActive(): Promise<TabInfo | null>;
+}
+```
+
+### Request Flow
+
+1. An extension calls `api.tabs.openFile`, `close`, `reveal`, `list`, or
+   `getActive`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main tabs host.
+3. The main tabs host validates the operation, creates a request id, sends
+   `tabs:request` to that renderer, and waits for `tabs:result`.
+4. `useTabsController` resolves relative paths, checks workspace trust for
+   `openFile`, and mutates the layout through `layoutManager.ts`.
+5. The renderer reports serialized `TabInfo` or an operation failure back to
+   main, and the extension promise resolves.
+
+### Security and Behavior
+
+- `openFile` accepts workspace file paths only and rejects virtual tab URIs.
+- Relative paths resolve against the active workspace root.
+- File-backed opens require a trusted workspace.
+- Close operations reuse the same dirty-tab confirmation and save flow as the
+  tab bar, command palette, and pane close actions.
+- `list` and `getActive` return serialized metadata only. Extensions never
+  receive a `Layout` or `Pane` object.
+- Known virtual tabs can be revealed or closed by their existing tab path, but
+  extensions cannot invent arbitrary virtual tabs through `openFile`.
