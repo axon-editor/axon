@@ -38,6 +38,7 @@ import { usePanelHeightResize } from "./hooks/usePanelHeightResize";
 import { useTerminalSessionManager } from "./hooks/useTerminalSessionManager";
 import { useTerminalWindowBridge } from "./hooks/useTerminalWindowBridge";
 import { useZoomedPanelEscape } from "./hooks/useZoomedPanelEscape";
+import { useTerminalApiHost } from "./api/host/useTerminalApiHost";
 
 interface Props {
   open: boolean;
@@ -112,16 +113,76 @@ export default function Terminal({
   const terminalVisible = windowedMode
     ? true
     : open && activePanelTab === "terminal";
+  const terminalApiDecodersRef = useRef(new Map<string, TextDecoder>());
+  const showTerminal = useCallback(() => {
+    onActivePanelTabChange("terminal");
+  }, [onActivePanelTabChange]);
+  const handleTerminalSessionData = useCallback(
+    (sessionId: string, data: string | ArrayBuffer) => {
+      if (typeof data === "string") {
+        if (data.length > 0) {
+          window.axon.reportTerminalApiEvent({
+            event: "data",
+            sessionId,
+            data,
+          });
+        }
+        return;
+      }
+      // Binary frames can split a UTF-8 sequence across chunks. Keep one
+      // streaming decoder per session so extension listeners receive the same
+      // text that xterm parses instead of replacement characters at boundaries.
+      let decoder = terminalApiDecodersRef.current.get(sessionId);
+      if (!decoder) {
+        decoder = new TextDecoder();
+        terminalApiDecodersRef.current.set(sessionId, decoder);
+      }
+      const text = decoder.decode(new Uint8Array(data), { stream: true });
+      if (text.length > 0) {
+        window.axon.reportTerminalApiEvent({
+          event: "data",
+          sessionId,
+          data: text,
+        });
+      }
+    },
+    [],
+  );
+  const handleTerminalSessionExit = useCallback(
+    (sessionId: string, exitCode: number | null) => {
+      const decoder = terminalApiDecodersRef.current.get(sessionId);
+      if (decoder) {
+        // Flush any buffered UTF-8 tail before reporting exit so the final
+        // partial character is not lost from the extension event stream.
+        const tail = decoder.decode();
+        terminalApiDecodersRef.current.delete(sessionId);
+        if (tail.length > 0) {
+          window.axon.reportTerminalApiEvent({
+            event: "data",
+            sessionId,
+            data: tail,
+          });
+        }
+      }
+      window.axon.reportTerminalApiEvent({ event: "exit", sessionId, exitCode });
+    },
+    [],
+  );
   const {
     activeTabId,
     attachContainer,
     closeTab,
+    createExtensionSession,
     createTab,
     floating,
+    killExtensionSession,
+    listExtensionSessions,
     parkSessions,
     reorderTabs,
     resizeActiveTerminal,
+    resizeExtensionSession,
     resumeSessions,
+    sendExtensionInput,
     serializeWindowSnapshot,
     setActiveTabId,
     setFloating,
@@ -141,6 +202,18 @@ export default function Terminal({
     adoptHandoff,
     workingDirectory,
     onHide,
+    onSessionData: handleTerminalSessionData,
+    onSessionExit: handleTerminalSessionExit,
+  });
+
+  useTerminalApiHost({
+    folderPath: workingDirectory,
+    createSession: createExtensionSession,
+    sendInput: sendExtensionInput,
+    resize: resizeExtensionSession,
+    kill: killExtensionSession,
+    list: listExtensionSessions,
+    onShowTerminal: showTerminal,
   });
 
   useZoomedPanelEscape(zoomed, setZoomed);

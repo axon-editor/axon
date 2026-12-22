@@ -5,6 +5,7 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import type { TerminalSessionInfo } from "@axon/terminal-api";
 import {
   afterAll,
   afterEach,
@@ -235,6 +236,8 @@ interface TerminalHarnessProps {
   open?: boolean;
   red?: string;
   windowed?: boolean;
+  onSessionData?: (sessionId: string, data: string | ArrayBuffer) => void;
+  onSessionExit?: (sessionId: string, exitCode: number | null) => void;
 }
 
 // The panel tests need the manager itself, not only the mounted xterm nodes.
@@ -248,6 +251,8 @@ function TerminalHarness({
   open = true,
   red = "#cd3131",
   windowed = false,
+  onSessionData,
+  onSessionExit,
 }: TerminalHarnessProps) {
   const manager = useTerminalSessionManager({
     activePanelTab: "terminal",
@@ -273,6 +278,8 @@ function TerminalHarness({
     adoptHandoff,
     workingDirectory: "/workspace",
     onHide: vi.fn(),
+    onSessionData,
+    onSessionExit,
   });
   latestManager = manager;
 
@@ -824,5 +831,123 @@ describe("useTerminalSessionManager", () => {
     const snapshot = latestManager?.serializeWindowSnapshot();
 
     expect(snapshot?.tabs[0]?.cwdSynced).toBe(true);
+  });
+
+  it("creates and controls an extension-managed terminal session", async () => {
+    const dataEvents: Array<{ sessionId: string; data: string | ArrayBuffer }> =
+      [];
+    const exitEvents: Array<{ sessionId: string; exitCode: number | null }> = [];
+    await act(async () => {
+      root.render(
+        <TerminalHarness
+          open={false}
+          onSessionData={(sessionId, data) =>
+            dataEvents.push({ sessionId, data })
+          }
+          onSessionExit={(sessionId, exitCode) =>
+            exitEvents.push({ sessionId, exitCode })
+          }
+        />,
+      );
+    });
+
+    const createdSessions: TerminalSessionInfo[] = [];
+    await act(async () => {
+      const session = latestManager?.createExtensionSession({
+        cwd: "/workspace/sub",
+        profileId: "node",
+        title: "Node",
+        launchOptions: { command: "node", args: ["-i"] },
+        extensionOwnerId: "axon.test.terminal",
+      });
+      if (session) createdSessions.push(session);
+    });
+    const session = createdSessions[0];
+    if (!session) throw new Error("Expected an extension session.");
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(terminalBridgeMock.createTerminalTicket).toHaveBeenCalledWith(
+      "/workspace/sub",
+      { command: "node", args: ["-i"] },
+    );
+    const socket = FakeWebSocket.instances[0];
+    if (!socket) throw new Error("Expected an extension socket.");
+    await act(async () => {
+      socket.onopen?.();
+    });
+
+    expect(latestManager?.listExtensionSessions()).toEqual([
+      {
+        id: session.id,
+        title: "Node",
+        cwd: "/workspace/sub",
+        profileId: "node",
+      },
+    ]);
+
+    await act(async () => {
+      latestManager?.sendExtensionInput(session.id, "ls\n");
+      latestManager?.resizeExtensionSession(session.id, 120, 40);
+    });
+    expect(socket.sent).toContain("ls\n");
+    expect(socket.sent).toContain(
+      JSON.stringify({ type: "resize", cols: 120, rows: 40 }),
+    );
+
+    await act(async () => {
+      socket.onmessage?.({ data: "hello\n" } as MessageEvent);
+    });
+    expect(dataEvents).toEqual([
+      { sessionId: session.id, data: "hello\n" },
+    ]);
+
+    await act(async () => {
+      latestManager?.killExtensionSession(session.id);
+    });
+    expect(exitEvents).toEqual([{ sessionId: session.id, exitCode: null }]);
+    expect(latestManager?.tabs.map((tab) => tab.id)).not.toContain(session.id);
+  });
+
+  it("reports a natural shell exit with the exit code", async () => {
+    const exitEvents: Array<{ sessionId: string; exitCode: number | null }> = [];
+    await act(async () => {
+      root.render(
+        <TerminalHarness
+          open={false}
+          onSessionExit={(sessionId, exitCode) =>
+            exitEvents.push({ sessionId, exitCode })
+          }
+        />,
+      );
+    });
+    const createdSessions: TerminalSessionInfo[] = [];
+    await act(async () => {
+      const session = latestManager?.createExtensionSession({
+        extensionOwnerId: "axon.test.terminal",
+      });
+      if (session) createdSessions.push(session);
+    });
+    const session = createdSessions[0];
+    if (!session) throw new Error("Expected an extension session.");
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const socket = FakeWebSocket.instances[0];
+    if (!socket) throw new Error("Expected an extension socket.");
+    await act(async () => {
+      socket.onopen?.();
+      socket.onclose?.({
+        code: 1000,
+        reason: "terminal exited:7",
+      } as CloseEvent);
+    });
+    expect(exitEvents).toEqual([{ sessionId: session.id, exitCode: 7 }]);
+    // An extension-managed shell exit must not schedule a reconnect that would
+    // silently start a replacement process behind the extension's back.
+    expect(FakeWebSocket.instances).toHaveLength(1);
   });
 });

@@ -15,6 +15,8 @@ import { type AppGlassMode, type AxonSettings } from "../shared/core/settings";
 import { type ExtensionState } from "../shared/extensions/extensions";
 import { type TerminalWindowHandoff } from "../shared/terminal/terminalWindow";
 
+import { type TerminalLaunchOptions } from "../shared/terminal/terminalLaunch";
+
 contextBridge.exposeInMainWorld("axon", {
   surface: "terminal",
   platform: process.platform,
@@ -40,8 +42,13 @@ contextBridge.exposeInMainWorld("axon", {
   // getTerminalBackendUrl calls this for every reconnect. Main grants the
   // window's renderer a capability for the handed-off workspace root before it
   // loads, so the ticket's workspace check passes for inherited cwd paths.
-  createTerminalTicket: (workingDirectory: string | null): Promise<string> =>
-    ipcRenderer.invoke("core:createTerminalTicket", workingDirectory),
+  createTerminalTicket: (
+    workingDirectory: string | null,
+    launch?: TerminalLaunchOptions,
+  ): Promise<string> =>
+    launch
+      ? ipcRenderer.invoke("core:createTerminalTicket", workingDirectory, launch)
+      : ipcRenderer.invoke("core:createTerminalTicket", workingDirectory),
   setWindowGlass: (
     mode: AppGlassMode,
     opaqueBackground: string,

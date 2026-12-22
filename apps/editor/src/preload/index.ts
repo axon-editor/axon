@@ -41,7 +41,8 @@ import {
 import { type EditorDiagnostic } from "../shared/editor/language/diagnostics/diagnostics";
 import { planningApi } from "./api/planning";
 import { extensionPreviewBridge } from "./extensions/preview";
-import { tabsBridge } from "./tabs";
+import { tabsBridge } from "./api/tabs";
+import { terminalApiBridge } from "./api/terminalApi";
 import { type FolderChangeEvent } from "../shared/workspace/fs";
 import {
   type GitActionResult,
@@ -150,6 +151,7 @@ import type {
   SpotifyStatusResult,
   SpotifyTracksResult,
 } from "../shared/extensions/spotify";
+import { type TerminalLaunchOptions } from "../shared/terminal/terminalLaunch";
 
 const subscribeCliOpenPath = (channel: "cli:open-folder" | "cli:open-file", callback: (path: string) => void) => {
   const listener = (_: unknown, path: string) => callback(path);
@@ -176,6 +178,7 @@ const EXTENSION_IPC_CHANNELS = {
 contextBridge.exposeInMainWorld("axon", {
   ...extensionPreviewBridge,
   ...tabsBridge,
+  ...terminalApiBridge,
   platform: process.platform,
   isWindowFullScreen: (): Promise<boolean> =>
     ipcRenderer.invoke("window:isFullScreen"),
@@ -194,8 +197,13 @@ contextBridge.exposeInMainWorld("axon", {
     ipcRenderer.invoke("core:request", request),
   cancelCoreRequest: (requestId: string): Promise<boolean> =>
     ipcRenderer.invoke("core:cancelRequest", requestId),
-  createTerminalTicket: (workingDirectory: string | null): Promise<string> =>
-    ipcRenderer.invoke("core:createTerminalTicket", workingDirectory),
+  createTerminalTicket: (
+    workingDirectory: string | null,
+    launch?: TerminalLaunchOptions,
+  ): Promise<string> =>
+    launch
+      ? ipcRenderer.invoke("core:createTerminalTicket", workingDirectory, launch)
+      : ipcRenderer.invoke("core:createTerminalTicket", workingDirectory),
   getTerminalCommandHistory: (): Promise<string[]> =>
     ipcRenderer.invoke("terminal:getCommandHistory"),
   openTerminalWindow: (handoff: TerminalWindowHandoff): Promise<void> =>

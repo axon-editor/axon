@@ -12,8 +12,9 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   `@axon/previews-api`;
 - host-routed tab operations through `api.tabs.openFile`, typed by
   `@axon/tabs-api`;
-- terminal profile registration;
-- debug configuration resolution;
+- host-managed terminal sessions through `api.terminals`, typed by
+  `@axon/terminal-api`;
+- terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.
 

@@ -10,6 +10,7 @@ package terminal
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -56,6 +57,8 @@ type terminalSession struct {
 	totalBytes        int64
 	replayProtections []terminalReplayProtection
 	closed            bool
+	exitCode          int
+	exitCodeKnown     bool
 	createdAt         time.Time
 	lastOutputAt      time.Time
 	detachedClients   int64
@@ -147,12 +150,12 @@ func resolveWorkingDirectory(requested string) string {
 
 var errTerminalWorkspaceMismatch = errors.New("terminal session belongs to another workspace")
 
-func createSession(id string, cwd string, workspaceRoot string) (*terminalSession, error) {
+func createSession(id string, cwd string, workspaceRoot string, options LaunchOptions) (*terminalSession, error) {
 	if id == "" {
 		id = createTerminalSessionID()
 	}
 
-	cmd := createShellCommand(cwd)
+	cmd := createShellCommand(cwd, options)
 
 	ptmx, err := pty.Start(cmd)
 	if err != nil {
@@ -202,7 +205,7 @@ func createTerminalSessionID() string {
 	return "terminal-" + time.Now().Format("20060102150405.000000000")
 }
 
-func getOrCreateSession(id string, cwd string, workspaceRoot string) (*terminalSession, error) {
+func getOrCreateSession(id string, cwd string, workspaceRoot string, options LaunchOptions) (*terminalSession, error) {
 	terminalSessions.Lock()
 	if session := terminalSessions.items[id]; session != nil {
 		terminalSessions.Unlock()
@@ -219,7 +222,7 @@ func getOrCreateSession(id string, cwd string, workspaceRoot string) (*terminalS
 	// lock through PTY creation makes one shell the unambiguous owner. The reader
 	// starts only after registration so an immediately exiting shell can also
 	// remove itself from the registry correctly.
-	session, err := createSession(id, cwd, workspaceRoot)
+	session, err := createSession(id, cwd, workspaceRoot, options)
 	if err != nil {
 		terminalSessions.Unlock()
 		return nil, err
@@ -438,7 +441,7 @@ func (session *terminalSession) acknowledge(client *terminalClient, offset int64
 		return
 	}
 	if closeAfterDrain {
-		client.closeAfterDrain()
+		client.closeAfterDrain(session.closeReason())
 	}
 }
 
@@ -480,7 +483,7 @@ func (client *terminalClient) close() {
 	})
 }
 
-func (client *terminalClient) closeAfterDrain() {
+func (client *terminalClient) closeAfterDrain(reason string) {
 	client.drainCloseOnce.Do(func() {
 		go func() {
 			deadline := time.Now().Add(websocketWriteWait)
@@ -497,7 +500,7 @@ func (client *terminalClient) closeAfterDrain() {
 					// drained so a successful shell exit cannot eat the output tail.
 					_ = client.ws.WriteControl(
 						websocket.CloseMessage,
-						websocket.FormatCloseMessage(websocket.CloseNormalClosure, "terminal exited"),
+						websocket.FormatCloseMessage(websocket.CloseNormalClosure, reason),
 						time.Now().Add(websocketWriteWait),
 					)
 					client.close()
@@ -728,10 +731,33 @@ func (session *terminalSession) finish() {
 	if session.cmd.Process != nil && session.cmd.ProcessState == nil {
 		_ = session.cmd.Process.Kill()
 	}
-	_ = session.cmd.Wait()
-	for _, client := range clientsToClose {
-		client.closeAfterDrain()
+	waitErr := session.cmd.Wait()
+	exitCode := -1
+	if session.cmd.ProcessState != nil {
+		exitCode = session.cmd.ProcessState.ExitCode()
+	} else if waitErr == nil {
+		exitCode = 0
 	}
+	session.mu.Lock()
+	session.exitCode = exitCode
+	session.exitCodeKnown = true
+	session.mu.Unlock()
+	closeReason := session.closeReason()
+	for _, client := range clientsToClose {
+		client.closeAfterDrain(closeReason)
+	}
+}
+
+func (session *terminalSession) closeReason() string {
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	if !session.exitCodeKnown {
+		return "terminal exited"
+	}
+	// The renderer parses this suffix into an exit code for extension exit
+	// listeners. Keep the prefix stable because older renderer paths already
+	// treat the plain "terminal exited" reason as a normal shell exit.
+	return fmt.Sprintf("terminal exited:%d", session.exitCode)
 }
 
 func (session *terminalSession) terminate() {
@@ -789,6 +815,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		r.URL.Query().Get("sessionId"),
 		r.URL.Query().Get("cwd"),
 		r.URL.Query().Get("workspaceRoot"),
+		launchOptionsFromContext(r.Context()),
 	)
 	if err != nil {
 		log.Println("pty start error:", err)
@@ -811,7 +838,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	closeAfterReplay := session.closed && scheduled >= session.totalBytes
 	session.mu.Unlock()
 	if closeAfterReplay {
-		client.closeAfterDrain()
+		client.closeAfterDrain(session.closeReason())
 	}
 	defer session.removeClient(client)
 

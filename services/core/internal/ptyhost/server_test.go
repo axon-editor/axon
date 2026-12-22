@@ -108,6 +108,19 @@ func TestTerminalTicketRejectsChangedWorkspace(t *testing.T) {
 	}
 }
 
+func TestTerminalTicketLaunchOptionsValidation(t *testing.T) {
+	if _, err := normalizeLaunchOptions("node", nil, map[string]string{"BAD=KEY": "value"}); err == nil {
+		t.Fatal("expected invalid env key to be rejected")
+	}
+	options, err := normalizeLaunchOptions("  node  ", []string{"-i"}, map[string]string{"NODE_ENV": "test"})
+	if err != nil {
+		t.Fatalf("expected valid launch options, got %v", err)
+	}
+	if options.Command != "node" || len(options.Args) != 1 || options.Args[0] != "-i" || options.Env["NODE_ENV"] != "test" {
+		t.Fatalf("unexpected normalized launch options: %+v", options)
+	}
+}
+
 func TestTerminalRouteRejectsReusableTokenInQuery(t *testing.T) {
 	host := New(testToken)
 	request := httptest.NewRequest(

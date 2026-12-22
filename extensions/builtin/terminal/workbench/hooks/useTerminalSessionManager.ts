@@ -13,6 +13,7 @@ import {
   getTerminalTicketReconnectDelay,
   getFolderName,
   getTerminalBackendUrl,
+  parseTerminalExitReason,
   sendTerminalAck,
   sendTerminate,
   TERMINAL_SCROLLBACK_LINES,
@@ -20,6 +21,11 @@ import {
 } from "@axon-editor/platform/terminal/protocol/terminalProtocol";
 import { type getTerminalOptions } from "@axon-editor/platform/terminal/theme/terminalTheme";
 import { type TerminalGpuAcceleration } from "@axon-editor/shared/core/settings";
+import {
+  createTerminalSessionShell,
+  type TerminalTab,
+} from "../api/host/terminalSessionShell";
+import { useTerminalExtensionSessions } from "../api/host/useTerminalExtensionSessions";
 import {
   flushQueuedTerminalInput,
   hasPendingTerminalOutput,
@@ -41,11 +47,6 @@ import type {
   TerminalWindowHandoff,
 } from "@axon-editor/shared/terminal/terminalWindow";
 
-export interface TerminalTab {
-  id: string;
-  title: string;
-}
-
 interface UseTerminalSessionManagerOptions {
   activePanelTab: string;
   commandSuggestions: boolean;
@@ -59,42 +60,8 @@ interface UseTerminalSessionManagerOptions {
   adoptHandoff?: TerminalWindowHandoff | null;
   workingDirectory: string | null;
   onHide: () => void;
-}
-
-// The session record is created in two places (a fresh tab and an adopted tab
-// that was born in the floating window), so its shape lives in one factory to
-// stop the two paths from drifting apart.
-function createTerminalSessionShell(
-  workingDirectory: string | null,
-  cwdSynced = false,
-): TerminalSession {
-  return {
-    container: null,
-    term: null,
-    fitAddon: null,
-    rendererController: null,
-    suggestionController: null,
-    ws: null,
-    reconnectTimer: null,
-    connectionFailureCount: 0,
-    resizeDebounceTimer: null,
-    resizeObserver: null,
-    dataDisposable: null,
-    multilineDisposable: null,
-    workingDirectory,
-    cwdSynced,
-    receivedBytes: 0,
-    lastAckedBytes: 0,
-    ackTimer: null,
-    pendingXtermWriteBytes: 0,
-    inputQueue: [],
-    queuedInputBytes: 0,
-    lastResizeCols: null,
-    lastResizeRows: null,
-    disposed: false,
-    terminating: false,
-    parked: false,
-  };
+  onSessionData?: (sessionId: string, data: string | ArrayBuffer) => void;
+  onSessionExit?: (sessionId: string, exitCode: number | null) => void;
 }
 
 export function useTerminalSessionManager({
@@ -109,6 +76,8 @@ export function useTerminalSessionManager({
   adoptHandoff,
   workingDirectory,
   onHide,
+  onSessionData,
+  onSessionExit,
 }: UseTerminalSessionManagerOptions) {
   const [tabs, setTabs] = useState<TerminalTab[]>(() => {
     if (!windowed || !adoptHandoff) return [];
@@ -135,6 +104,10 @@ export function useTerminalSessionManager({
   });
   const sessionsRef = useRef<Record<string, TerminalSession>>(seededSessions);
   const connectionAbortRef = useRef<Record<string, AbortController>>({});
+  const sessionDataCallbackRef = useRef(onSessionData);
+  sessionDataCallbackRef.current = onSessionData;
+  const sessionExitCallbackRef = useRef(onSessionExit);
+  sessionExitCallbackRef.current = onSessionExit;
   const lastCreateNonceRef = useRef(createNonce);
   const suppressAutoCreateRef = useRef(false);
   const previousOpenRef = useRef(open);
@@ -204,6 +177,17 @@ export function useTerminalSessionManager({
     [],
   );
 
+  const reportExtensionExit = useCallback(
+    (id: string, session: TerminalSession, exitCode: number | null) => {
+      // Only sessions created through the Terminal API have an owner id, and
+      // the flag prevents a kill path plus websocket close from double-reporting.
+      if (!session.extensionOwnerId || session.extensionExitReported) return;
+      session.extensionExitReported = true;
+      sessionExitCallbackRef.current?.(id, exitCode);
+    },
+    [],
+  );
+
   const disposeSession = useCallback((id: string, terminate = true) => {
     const session = sessionsRef.current[id];
 
@@ -229,6 +213,9 @@ export function useTerminalSessionManager({
     if (session) {
       session.disposed = true;
       session.terminating = terminate;
+      // Closing an extension-managed tab or killing its session is an exit from
+      // the extension's point of view even when the websocket is already gone.
+      reportExtensionExit(id, session, null);
     }
     if (session?.ws) {
       if (terminate) {
@@ -248,7 +235,7 @@ export function useTerminalSessionManager({
       console.error("failed to dispose terminal session cleanly:", err);
     }
     delete sessionsRef.current[id];
-  }, []);
+  }, [reportExtensionExit]);
 
   const disposeAllSessions = useCallback(() => {
     for (const id of Object.keys(sessionsRef.current)) {
@@ -358,6 +345,22 @@ export function useTerminalSessionManager({
     [disposeSession, onHide],
   );
 
+  const {
+    createExtensionSession,
+    sendExtensionInput,
+    resizeExtensionSession,
+    killExtensionSession,
+    listExtensionSessions,
+  } = useTerminalExtensionSessions({
+    closeTab,
+    sessionsRef,
+    setActiveTabId,
+    setTabs,
+    suppressAutoCreateRef,
+    tabs,
+    workingDirectory,
+  });
+
   const reorderTabs = useCallback((orderedIds: string[]) => {
     // Reordering is presentation only. Every tab keeps its own PTY, WebSocket,
     // and scrollback, so the drag must move nothing but the order of the ids
@@ -399,6 +402,7 @@ export function useTerminalSessionManager({
             currentSession.workingDirectory,
             id,
             currentSession.receivedBytes,
+            currentSession.launchOptions,
           );
         } catch (error) {
           if (abortController.signal.aborted) return;
@@ -437,6 +441,22 @@ export function useTerminalSessionManager({
           if (latestSession.ws !== ws) return;
           sendResize(id);
           sendWorkspaceCd(latestSession);
+          if (latestSession.pendingResize) {
+            // Extension resizes can arrive before the socket opens. Apply the
+            // requested dimensions after the fit resize so the host ends up
+            // with the dimensions the extension asked for.
+            const { cols, rows } = latestSession.pendingResize;
+            latestSession.lastResizeCols = cols;
+            latestSession.lastResizeRows = rows;
+            ws.send(
+              JSON.stringify({
+                type: TERMINAL_PROTOCOL.control.resize,
+                cols,
+                rows,
+              }),
+            );
+            latestSession.pendingResize = null;
+          }
           flushQueuedTerminalInput(latestSession);
           sendTerminalAck(latestSession, true);
         };
@@ -451,19 +471,39 @@ export function useTerminalSessionManager({
           // frame directly to xterm avoids an asynchronous Blob conversion that
           // could let a later frame overtake an earlier one.
           writeTerminalOutput(latestSession, event.data);
+          if (latestSession.extensionOwnerId) {
+            // Extension listeners receive the raw frame; the renderer API host
+            // decodes it with a streaming TextDecoder so split UTF-8 bytes stay
+            // intact across frames.
+            sessionDataCallbackRef.current?.(
+              id,
+              event.data as string | ArrayBuffer,
+            );
+          }
         };
 
-        ws.onclose = () => {
+        ws.onclose = (event) => {
           const latestSession = sessionsRef.current[id];
+          if (!latestSession || latestSession.ws !== ws) return;
+          const exitCode = parseTerminalExitReason(event.reason);
+          if (exitCode !== undefined) {
+            reportExtensionExit(id, latestSession, exitCode);
+            if (latestSession.extensionOwnerId) {
+              // Do not reconnect an extension-managed shell after exit. A
+              // reconnect with the same id would silently spawn a new process
+              // after the extension already received its exit event.
+              latestSession.terminating = true;
+              latestSession.ws = null;
+              return;
+            }
+          }
           if (
-            !latestSession ||
             latestSession.disposed ||
             latestSession.terminating ||
             latestSession.parked
           ) {
             return;
           }
-          if (latestSession.ws !== ws) return;
 
           latestSession.ws = null;
           const reconnectWhenOutputIsSettled = () => {
@@ -501,7 +541,7 @@ export function useTerminalSessionManager({
         };
       })();
     },
-    [scheduleReconnect, sendResize],
+    [reportExtensionExit, scheduleReconnect, sendResize],
   );
 
   // resumeSessions lives after connectSession on purpose: its callback closes
@@ -877,12 +917,17 @@ export function useTerminalSessionManager({
     activeTabId,
     attachContainer,
     closeTab,
+    createExtensionSession,
     createTab,
     floating,
+    killExtensionSession,
+    listExtensionSessions,
     parkSessions,
     reorderTabs,
     resizeActiveTerminal,
+    resizeExtensionSession,
     resumeSessions,
+    sendExtensionInput,
     serializeWindowSnapshot,
     setActiveTabId,
     setFloating,

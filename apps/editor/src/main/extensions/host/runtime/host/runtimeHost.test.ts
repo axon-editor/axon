@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionPreviewOpenEvent } from "../../../../../shared/extensions/preview";
 import type { TabsHostRequest } from "../../../../../shared/tabs/tabs";
+import type { TerminalApiHostRequest } from "../../../../../shared/terminal/terminalApi";
 import {
   configureExtensionPreviewHost,
   createExtensionPreviewHost,
@@ -22,6 +23,10 @@ import {
   configureTabsHost,
   createTabsHost,
 } from "../../../../tabs/host/tabsHost";
+import {
+  configureTerminalHost,
+  createTerminalHost,
+} from "../../../../terminal/api/host/terminalHost";
 import {
   activateRuntimeExtension,
   deactivateRuntimeExtension,
@@ -82,6 +87,7 @@ beforeEach(() => {
   electronMock.userDataPath = createTempDirectory("axon-extension-state-");
   configureExtensionPreviewHost(null);
   configureTabsHost(null);
+  configureTerminalHost(null);
   // runtimeHost loads extension entrypoints with CommonJS require because the
   // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
   // test-scoped require implementation for the fixture extension.
@@ -94,6 +100,7 @@ afterEach(async () => {
   await deactivateRuntimeExtension(EXTENSION_ID);
   configureExtensionPreviewHost(null);
   configureTabsHost(null);
+  configureTerminalHost(null);
   vi.unstubAllGlobals();
   for (const directoryPath of tempPaths.splice(0)) {
     fs.rmSync(directoryPath, { recursive: true, force: true });
@@ -226,6 +233,69 @@ describe("runtime extension previews", () => {
         path: "/workspace/src/app.ts",
         title: "app.ts",
       }),
+    });
+  });
+
+  it("routes terminal session requests through the terminal host", async () => {
+    const extensionPath = createTempDirectory("axon-extension-terminal-");
+    fs.writeFileSync(
+      path.join(extensionPath, "extension.js"),
+      [
+        "exports.activate = (context, api) => {",
+        "  context.subscriptions.push(",
+        '    api.commands.registerCommand("test.terminal", (request) => api.terminals.createSession(request)),',
+        "  );",
+        "};",
+      ].join("\n"),
+    );
+    const extension = createExtension(extensionPath);
+    const sent: {
+      rendererId: number | null;
+      request: TerminalApiHostRequest | null;
+    } = { rendererId: null, request: null };
+    const terminalHost = createTerminalHost({
+      sendToRenderer: (rendererId, request) => {
+        sent.rendererId = rendererId;
+        sent.request = request;
+        queueMicrotask(() => {
+          terminalHost.handleResult(rendererId, {
+            requestId: request.requestId,
+            result: {
+              ok: true,
+              message: "Created terminal.",
+              session: {
+                id: "terminal-1",
+                title: "workspace",
+                cwd: "/workspace",
+              },
+            },
+          });
+        });
+        return true;
+      },
+    });
+    configureTerminalHost(terminalHost);
+
+    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+    const result = await executeRuntimeCommand(
+      "test.terminal",
+      [{ cwd: "/workspace" }],
+      RENDERER_ID,
+    );
+
+    expect(sent.rendererId).toBe(RENDERER_ID);
+    expect(sent.request).toMatchObject({
+      operation: "createSession",
+      payload: { extensionId: EXTENSION_ID, cwd: "/workspace" },
+    });
+    expect(result).toEqual({
+      ok: true,
+      message: "Created terminal.",
+      session: {
+        id: "terminal-1",
+        title: "workspace",
+        cwd: "/workspace",
+      },
     });
   });
 });

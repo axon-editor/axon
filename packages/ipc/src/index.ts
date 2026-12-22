@@ -31,3 +31,12 @@ export const TABS_IPC_CHANNELS = {
 
 export type TabsIpcChannel =
   (typeof TABS_IPC_CHANNELS)[keyof typeof TABS_IPC_CHANNELS];
+
+export const TERMINAL_API_IPC_CHANNELS = {
+  request: "terminal-api:request",
+  result: "terminal-api:result",
+  event: "terminal-api:event",
+} as const;
+
+export type TerminalApiIpcChannel =
+  (typeof TERMINAL_API_IPC_CHANNELS)[keyof typeof TERMINAL_API_IPC_CHANNELS];

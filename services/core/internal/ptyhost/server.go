@@ -29,7 +29,17 @@ type terminalTicket struct {
 	expiresAt     time.Time
 	cwd           string
 	workspaceRoot string
+	launch        terminal.LaunchOptions
 }
+
+const (
+	maxTerminalLaunchCommandLength = 1024
+	maxTerminalLaunchArgs          = 64
+	maxTerminalLaunchArgLength     = 4096
+	maxTerminalLaunchEnvEntries    = 128
+	maxTerminalLaunchEnvKeyLength  = 256
+	maxTerminalLaunchEnvValueLen   = 8192
+)
 
 // Server owns short-lived terminal capabilities for one Axon launch.
 type Server struct {
@@ -80,30 +90,48 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
-func (s *Server) consumeTicket(ticket string, requestedCwd string, requestedRoot string) bool {
+func (s *Server) consumeTicket(ticket string, requestedCwd string, requestedRoot string) (terminalTicket, bool) {
 	if ticket == "" {
-		return false
+		return terminalTicket{}, false
 	}
 	s.ticketMu.Lock()
 	capability, exists := s.tickets[ticket]
 	delete(s.tickets, ticket)
 	s.ticketMu.Unlock()
 	if !exists || !time.Now().Before(capability.expiresAt) {
-		return false
+		return terminalTicket{}, false
 	}
-	return sameFilesystemPath(capability.cwd, requestedCwd) &&
-		sameFilesystemPath(capability.workspaceRoot, requestedRoot)
+	if !sameFilesystemPath(capability.cwd, requestedCwd) ||
+		!sameFilesystemPath(capability.workspaceRoot, requestedRoot) {
+		return terminalTicket{}, false
+	}
+	return capability, true
 }
 
-func (s *Server) authenticated(r *http.Request) bool {
+func (s *Server) authorizeRequest(r *http.Request) (*http.Request, bool) {
 	if r.URL.Path == "/terminal" {
-		return s.consumeTicket(
+		capability, ok := s.consumeTicket(
 			strings.TrimSpace(r.URL.Query().Get("ticket")),
 			r.URL.Query().Get("cwd"),
 			r.URL.Query().Get("workspaceRoot"),
 		)
+		if !ok {
+			return r, false
+		}
+		// The ticket carries validated launch options from main. Attach them to
+		// the request context so the terminal handler can create the requested
+		// profile command or environment without trusting query parameters.
+		authorized := r.WithContext(
+			terminal.WithLaunchOptions(r.Context(), capability.launch),
+		)
+		return authorized, true
 	}
-	return s.authenticatedBearer(r)
+	return r, s.authenticatedBearer(r)
+}
+
+func (s *Server) authenticated(r *http.Request) bool {
+	_, ok := s.authorizeRequest(r)
+	return ok
 }
 
 func (s *Server) authenticatedBearer(r *http.Request) bool {
@@ -129,14 +157,15 @@ func (s *Server) requireBearerAuthentication(next http.Handler) http.Handler {
 
 func (s *Server) requireAuthentication(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.authenticated(r) {
+		authorizedRequest, ok := s.authorizeRequest(r)
+		if !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{
 				"status": "error",
 				"error":  "Axon PTY host authentication failed",
 			})
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, authorizedRequest)
 	})
 }
 
@@ -152,18 +181,58 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func normalizeLaunchOptions(command string, args []string, env map[string]string) (terminal.LaunchOptions, error) {
+	trimmedCommand := strings.TrimSpace(command)
+	if len(trimmedCommand) > maxTerminalLaunchCommandLength || strings.ContainsRune(trimmedCommand, '\x00') {
+		return terminal.LaunchOptions{}, os.ErrInvalid
+	}
+	if len(args) > maxTerminalLaunchArgs {
+		return terminal.LaunchOptions{}, os.ErrInvalid
+	}
+	for _, arg := range args {
+		if len(arg) > maxTerminalLaunchArgLength || strings.ContainsRune(arg, '\x00') {
+			return terminal.LaunchOptions{}, os.ErrInvalid
+		}
+	}
+	if len(env) > maxTerminalLaunchEnvEntries {
+		return terminal.LaunchOptions{}, os.ErrInvalid
+	}
+	normalizedEnv := make(map[string]string, len(env))
+	for key, value := range env {
+		if key == "" || len(key) > maxTerminalLaunchEnvKeyLength ||
+			strings.ContainsAny(key, "=\x00") || len(value) > maxTerminalLaunchEnvValueLen ||
+			strings.ContainsRune(value, '\x00') {
+			return terminal.LaunchOptions{}, os.ErrInvalid
+		}
+		normalizedEnv[key] = value
+	}
+	return terminal.LaunchOptions{
+		Command: trimmedCommand,
+		Args:    append([]string(nil), args...),
+		Env:     normalizedEnv,
+	}, nil
+}
+
 func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"status": "error", "error": "method not allowed"})
 		return
 	}
 	var body struct {
-		Cwd           string `json:"cwd"`
-		WorkspaceRoot string `json:"workspaceRoot"`
+		Cwd           string            `json:"cwd"`
+		WorkspaceRoot string            `json:"workspaceRoot"`
+		Command       string            `json:"command"`
+		Args          []string          `json:"args"`
+		Env           map[string]string `json:"env"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Cwd == "" || body.WorkspaceRoot == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"status": "error", "error": "terminal workspace and working directory are required"})
+		return
+	}
+	launch, launchErr := normalizeLaunchOptions(body.Command, body.Args, body.Env)
+	if launchErr != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"status": "error", "error": launchErr.Error()})
 		return
 	}
 	rootInfo, rootErr := os.Stat(body.WorkspaceRoot)
@@ -196,6 +265,7 @@ func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
 		expiresAt:     now.Add(15 * time.Second),
 		cwd:           resolvedCwd,
 		workspaceRoot: resolvedRoot,
+		launch:        launch,
 	}
 	s.ticketMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{

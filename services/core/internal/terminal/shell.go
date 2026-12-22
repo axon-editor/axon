@@ -4,6 +4,7 @@
 package terminal
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -11,6 +12,27 @@ import (
 	"path/filepath"
 	"strings"
 )
+
+// LaunchOptions describes the optional command and environment override for a
+// terminal session. The PTY host keeps ownership of the process; callers only
+// supply serializable launch data that was already validated at the ticket
+// boundary.
+type LaunchOptions struct {
+	Command string
+	Args    []string
+	Env     map[string]string
+}
+
+type launchOptionsContextKey struct{}
+
+func WithLaunchOptions(ctx context.Context, options LaunchOptions) context.Context {
+	return context.WithValue(ctx, launchOptionsContextKey{}, options)
+}
+
+func launchOptionsFromContext(ctx context.Context) LaunchOptions {
+	options, _ := ctx.Value(launchOptionsContextKey{}).(LaunchOptions)
+	return options
+}
 
 // ResolveShellPath reports the shell the terminal would actually start.
 //
@@ -31,11 +53,28 @@ func ResolveShellPath() string {
 	return shell
 }
 
-func createShellCommand(cwd string) *exec.Cmd {
-	shell := ResolveShellPath()
-
-	cmd := exec.Command(shell, shellStartupArgs(shell)...)
-	cmd.Env = terminalEnvironment()
+func createShellCommand(cwd string, options LaunchOptions) *exec.Cmd {
+	var cmd *exec.Cmd
+	if options.Command != "" {
+		// A registered profile can launch its own process instead of the user's
+		// interactive shell. Args stay separate from the command string so the
+		// host never has to parse a shell command line.
+		cmd = exec.Command(options.Command, options.Args...)
+	} else {
+		shell := ResolveShellPath()
+		cmd = exec.Command(shell, shellStartupArgs(shell)...)
+	}
+	env := terminalEnvironment()
+	for key, value := range options.Env {
+		if key == "" || strings.ContainsAny(key, "=\x00") || strings.ContainsRune(value, '\x00') {
+			continue
+		}
+		env = upsertEnvironmentValue(env, key, value)
+	}
+	// Extension env overrides are applied after the base environment, so strip
+	// private Axon service keys again here to keep them out of child processes.
+	env = removePrivateTerminalEnvironment(env)
+	cmd.Env = env
 	cmd.Dir = resolveWorkingDirectory(cwd)
 	return cmd
 }
@@ -131,22 +170,7 @@ func terminalEnvironment() []string {
 	// below. I deliberately do not set FORCE_COLOR because commands that are
 	// writing machine-readable output must still be allowed to disable styling.
 	env = removeEnvironmentValue(env, "NO_COLOR")
-	// The PTY host needs these values to authenticate Electron and monitor its
-	// owner, but commands launched inside the terminal are outside that trust
-	// boundary. Removing the private service identity prevents `npm run dev` or
-	// a nested packaged Axon launched from this shell from reusing, unlinking, or
-	// impersonating the host that owns the current terminal session.
-	for _, privateKey := range []string{
-		"AXON_CORE_PORT",
-		"AXON_CORE_TOKEN",
-		"AXON_PTY_CONTROL",
-		"AXON_PTY_LOG_PATH",
-		"AXON_PTY_OWNER_STDIN",
-		"AXON_PTY_PORT",
-		"AXON_PTY_TOKEN",
-	} {
-		env = removeEnvironmentValue(env, privateKey)
-	}
+	env = removePrivateTerminalEnvironment(env)
 	env = upsertEnvironmentValue(env, "PATH", nextPath)
 	env = upsertEnvironmentValue(env, "TERM", "xterm-256color")
 	env = upsertEnvironmentValue(env, "COLORTERM", "truecolor")
@@ -154,6 +178,28 @@ func terminalEnvironment() []string {
 	env = upsertEnvironmentValue(env, "TERM_PROGRAM", "Axon")
 	env = upsertEnvironmentValue(env, "AXON_TERM", "true")
 
+	return env
+}
+
+// The PTY host needs these values to authenticate Electron and monitor its
+// owner, but commands launched inside the terminal are outside that trust
+// boundary. Removing the private service identity prevents `npm run dev` or a
+// nested packaged Axon launched from this shell from reusing, unlinking, or
+// impersonating the host that owns the current terminal session.
+var privateTerminalEnvironmentKeys = []string{
+	"AXON_CORE_PORT",
+	"AXON_CORE_TOKEN",
+	"AXON_PTY_CONTROL",
+	"AXON_PTY_LOG_PATH",
+	"AXON_PTY_OWNER_STDIN",
+	"AXON_PTY_PORT",
+	"AXON_PTY_TOKEN",
+}
+
+func removePrivateTerminalEnvironment(env []string) []string {
+	for _, privateKey := range privateTerminalEnvironmentKeys {
+		env = removeEnvironmentValue(env, privateKey)
+	}
 	return env
 }
 

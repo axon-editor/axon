@@ -56,6 +56,12 @@ import type {
   TabsHostRequest,
   TabsHostResult,
 } from "../../shared/tabs/tabs";
+import type {
+  TerminalApiEvent,
+  TerminalApiHostRequest,
+  TerminalApiHostResult,
+} from "../../shared/terminal/terminalApi";
+import type { TerminalLaunchOptions } from "../../shared/terminal/terminalLaunch";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
   PlanningBoardItem,
@@ -185,6 +191,7 @@ declare global {
       cancelCoreRequest: (requestId: string) => Promise<boolean>;
       createTerminalTicket: (
         workingDirectory: string | null,
+        launch?: TerminalLaunchOptions,
       ) => Promise<string>;
       getTerminalCommandHistory: () => Promise<string[]>;
       openTerminalWindow: (handoff: TerminalWindowHandoff) => Promise<void>;
@@ -585,6 +592,14 @@ declare global {
         requestId: string,
         result: TabsHostResult,
       ) => void;
+      onTerminalApiRequest: (
+        callback: (request: TerminalApiHostRequest) => void,
+      ) => () => void;
+      reportTerminalApiResult: (
+        requestId: string,
+        result: TerminalApiHostResult,
+      ) => void;
+      reportTerminalApiEvent: (event: TerminalApiEvent) => void;
       setExtensionEnabled: (
         extensionId: string,
         enabled: boolean,

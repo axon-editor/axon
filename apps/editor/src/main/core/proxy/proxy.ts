@@ -7,6 +7,7 @@ import { app, ipcMain } from "electron";
 import http from "node:http";
 
 import type { CoreRequest, CoreResponse } from "../../../shared/core/app";
+import { normalizeTerminalLaunchOptions } from "../../terminal/launch/launchOptions";
 
 interface CoreProxyDependencies {
   axonCorePort: string;
@@ -229,7 +230,11 @@ export function registerCoreProxyHandlers({
 
   ipcMain.handle(
     "core:createTerminalTicket",
-    async (event, workingDirectory: string | null) => {
+    async (
+      event,
+      workingDirectory: string | null,
+      rawLaunch?: unknown,
+    ) => {
       // Empty editor windows have no workspace capability yet, but users still
       // expect File > New Window to provide a usable shell. Main chooses the
       // home directory itself for that case; the renderer never receives a
@@ -241,6 +246,11 @@ export function registerCoreProxyHandlers({
       const workspaceRoot = workingDirectory
         ? resolveWorkspaceRoot(event.sender.id, cwd)
         : cwd;
+      const normalizedLaunch = normalizeTerminalLaunchOptions(rawLaunch);
+      if (!normalizedLaunch.ok) {
+        throw new Error(normalizedLaunch.message);
+      }
+      const launch = normalizedLaunch.launch;
 
       // The renderer can request a terminal while the packaged PTY host is
       // still starting, or immediately after an unexpected host exit. Waiting
@@ -249,7 +259,13 @@ export function registerCoreProxyHandlers({
       // restored tabs do not retry ECONNREFUSED forever after a folder switch.
       await ensureTerminalHostReady?.();
       const response = await requestTerminalTicket({
-        body: JSON.stringify({ cwd, workspaceRoot }),
+        body: JSON.stringify({
+          cwd,
+          workspaceRoot,
+          command: launch.command ?? "",
+          args: launch.args ?? [],
+          env: launch.env ?? {},
+        }),
         controlPath: axonPtyControlPath,
         port: axonPtyPort,
         token: axonPtyToken,

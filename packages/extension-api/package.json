@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "@axon/previews-api": "file:../previews-api",
-    "@axon/tabs-api": "file:../tabs-api"
+    "@axon/tabs-api": "file:../tabs-api",
+    "@axon/terminal-api": "file:../terminal-api"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

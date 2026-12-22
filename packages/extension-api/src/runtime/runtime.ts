@@ -7,6 +7,7 @@
 
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type TabsRegistry } from "@axon/tabs-api";
+import { type TerminalRegistry } from "@axon/terminal-api";
 
 export interface Disposable {
   dispose(): void;
@@ -42,24 +43,6 @@ export interface ExtensionViewSurface {
   unmount(): void;
 }
 
-export interface TerminalRegistry {
-  registerTerminalProfile(
-    profileId: string,
-    provider: ExtensionTerminalProfileProvider,
-  ): Disposable;
-}
-
-export interface ExtensionTerminalProfileProvider {
-  createProfile(): ExtensionTerminalProfile | Promise<ExtensionTerminalProfile>;
-}
-
-export interface ExtensionTerminalProfile {
-  command: string;
-  args?: string[];
-  cwd?: string;
-  env?: Record<string, string>;
-}
-
 export interface DebugRegistry {
   registerDebugProvider(
     debugType: string,
@@ -92,6 +75,8 @@ export interface ExtensionWorkspaceIndexRequest {
 export interface AxonExtensionApi {
   commands: CommandRegistry;
   views: ViewRegistry;
+  // Terminals are owned by @axon/terminal-api and routed to the renderer that
+  // invoked the extension command.
   terminals: TerminalRegistry;
   debug: DebugRegistry;
   workspace: WorkspaceIndexRegistry;

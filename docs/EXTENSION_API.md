@@ -18,6 +18,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/extension-api` | Extension manifests, contributions, activation context, runtime capability contracts |
 | `@axon/previews-api` | Preview request, result, and registry contract |
 | `@axon/tabs-api` | Tab open, close, reveal, list, and active-tab contract |
+| `@axon/terminal-api` | Terminal profiles, sessions, input, resize, exit, and event contract |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -61,7 +62,7 @@ It currently covers:
 | Previews API | `MarkdownPreview`, `MarkdownPreviewTab`, `HtmlPreview`, `MediaPreview`, `PdfPreview`, `BinaryFilePreview` | Reusable preview renderers used by editor tabs, Git modals, Planning drawer, and Update modal |
 | HTML preview server | `HtmlPreviewServer` | Authenticated loopback server, static file serving, live reload events, console capture |
 | Agent API | `extensions/builtin/agent` | Chat sidebar, conversation persistence, tool cards, tool approval, UI tool execution, planning tools |
-| Terminal API | Terminal workbench, `platform/terminal`, PTY host | Terminal tabs, profiles, xterm rendering, websocket transport, replay and acknowledgements |
+| Terminal API | `@axon/terminal-api`, terminal workbench, `platform/terminal`, PTY host | Terminal tabs, profiles, host-managed extension sessions, xterm rendering, websocket transport, replay and acknowledgements |
 | Workspace API | Sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
@@ -87,7 +88,7 @@ of defining every capability itself:
 | Extension API | `packages/extension-api` | Manifest, activation, lifecycle, capability registration |
 | Previews API | `packages/previews-api` | Preview requests, results, host contract, built-in preview kinds |
 | Tabs API | `packages/tabs-api` | Open, close, reveal, inspect tabs and files |
-| Terminal API | future `packages/terminal-api` | Profiles, session creation, input, output, resize |
+| Terminal API | `packages/terminal-api` | Profiles, session creation, input, resize, kill, events |
 | Agent API | future `packages/agent-api` | Agent registration, chat surface, tool invocation |
 | Workspace API | future `packages/workspace-api` | Files, search, roots, indexing, watchers |
 | Git API | future `packages/git-api` | Status, diff, history, branches, actions |
@@ -100,9 +101,10 @@ of defining every capability itself:
 | Storage API | future `packages/storage-api` | Global and workspace extension storage |
 | Output API | future `packages/output-api` | Output entries and notifications |
 
-`AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api` and
-`api.tabs` typed from `@axon/tabs-api`. Neither capability's request types live
-in `@axon/extension-api`.
+`AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
+`api.tabs` typed from `@axon/tabs-api`, and `api.terminals` typed from
+`@axon/terminal-api`. None of those capability request types live in
+`@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -281,3 +283,70 @@ export interface TabsRegistry {
   receive a `Layout` or `Pane` object.
 - Known virtual tabs can be revealed or closed by their existing tab path, but
   extensions cannot invent arbitrary virtual tabs through `openFile`.
+
+## Host-Owned Terminals
+
+### Contract
+
+`@axon/terminal-api` exports:
+
+```ts
+export interface TerminalProfile {
+  title?: string;
+  command: string;
+  args?: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
+export interface TerminalRegistry {
+  registerTerminalProfile(
+    profileId: string,
+    provider: TerminalProfileProvider,
+  ): TerminalDisposable;
+  createSession(
+    request: TerminalCreateSessionRequest,
+  ): Promise<TerminalSessionResult>;
+  sendInput(sessionId: string, data: string): Promise<TerminalActionResult>;
+  resize(
+    sessionId: string,
+    cols: number,
+    rows: number,
+  ): Promise<TerminalActionResult>;
+  killSession(sessionId: string): Promise<TerminalActionResult>;
+  listSessions(): Promise<TerminalSessionInfo[]>;
+  onData(listener: (event: TerminalDataEvent) => void): TerminalDisposable;
+  onExit(listener: (event: TerminalExitEvent) => void): TerminalDisposable;
+}
+```
+
+### Request Flow
+
+1. An extension registers a profile provider or calls `createSession`,
+   `sendInput`, `resize`, `killSession`, `listSessions`, `onData`, or `onExit`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main terminal host.
+3. The terminal host validates the request, resolves the profile provider,
+   merges profile and request environment values, and sends
+   `terminal-api:request` to the renderer that owns the terminal panel.
+4. `useTerminalApiHost` creates or controls the tab through the existing
+   terminal session manager, which reuses the normal websocket and PTY path.
+5. The renderer acknowledges `terminal-api:result`. Extension-managed sessions
+   report `terminal-api:event` data and exit frames back to main.
+6. Main checks session ownership before notifying listeners for that extension.
+
+### Security and Behavior
+
+- Extensions can only read, write, resize, list, or terminate sessions they
+  created. User terminal tabs and other extensions' sessions stay inaccessible.
+- Relative `cwd` values resolve against the active workspace root, and ticket
+  creation still enforces workspace path containment.
+- Profile commands, args, and env values are validated in main and again at the
+  PTY host ticket boundary. Private Axon service environment keys are stripped
+  even when an extension supplies overrides.
+- Extension sessions appear in the normal terminal panel and use the same
+  xterm, websocket, replay, and acknowledgement path as user terminals.
+- Extension sessions do not reconnect after a shell exit; the extension receives
+  one exit event with the reported exit code when available.
+- `onData` and `onExit` subscriptions return disposables, and deactivation
+  removes profile providers and listeners.

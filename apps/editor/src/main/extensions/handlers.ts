@@ -5,7 +5,11 @@
 
 import fs from "fs";
 import { ipcMain, shell, webContents } from "electron";
-import { EXTENSION_IPC_CHANNELS, TABS_IPC_CHANNELS } from "@axon/ipc";
+import {
+  EXTENSION_IPC_CHANNELS,
+  TABS_IPC_CHANNELS,
+  TERMINAL_API_IPC_CHANNELS,
+} from "@axon/ipc";
 import {
   type ExtensionActionResult,
   type ExtensionCommandExecutionResult,
@@ -20,6 +24,10 @@ import {
   createExtensionPreviewHost,
 } from "./host/preview/previewHost";
 import { configureTabsHost, createTabsHost } from "../tabs/host/tabsHost";
+import {
+  configureTerminalHost,
+  createTerminalHost,
+} from "../terminal/api/host/terminalHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -59,6 +67,28 @@ export function registerExtensionHandlers(
     // The same sender check protects against stale tab acknowledgements after
     // a window reload or a concurrent request from another window.
     tabsHost.handleResult(event.sender.id, payload);
+  });
+
+  const terminalHost = createTerminalHost({
+    sendToRenderer: (rendererId, request) => {
+      // Terminal sessions live in the renderer that owns the terminal tab, so
+      // each request is addressed to that window instead of broadcast.
+      const target = webContents.fromId(rendererId);
+      if (!target || target.isDestroyed()) return false;
+      target.send(TERMINAL_API_IPC_CHANNELS.request, request);
+      return true;
+    },
+  });
+  configureTerminalHost(terminalHost);
+  ipcMain.on(TERMINAL_API_IPC_CHANNELS.result, (event, payload) => {
+    // The sender id keeps a stale renderer from resolving another window's
+    // pending terminal operation.
+    terminalHost.handleResult(event.sender.id, payload);
+  });
+  ipcMain.on(TERMINAL_API_IPC_CHANNELS.event, (event, payload) => {
+    // Data and exit events are accepted only from the renderer that owns the
+    // session according to the host's ownership map.
+    terminalHost.handleEvent(event.sender.id, payload);
   });
 
   const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

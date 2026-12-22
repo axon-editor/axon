@@ -319,9 +319,39 @@ func TestTerminalReconnectRejectsAnotherWorkspace(t *testing.T) {
 		sessionID,
 		os.TempDir(),
 		filepath.Join(string(os.PathSeparator), "workspace-b"),
+		LaunchOptions{},
 	)
 	if !errors.Is(err, errTerminalWorkspaceMismatch) {
 		t.Fatalf("expected workspace mismatch, got %v", err)
+	}
+}
+
+func TestCreateShellCommandAppliesLaunchOptions(t *testing.T) {
+	cmd := createShellCommand(os.TempDir(), LaunchOptions{
+		Command: "/bin/echo",
+		Args:    []string{"hello"},
+		Env: map[string]string{
+			"CUSTOM_VALUE":   "present",
+			"AXON_PTY_TOKEN": "must-not-leak",
+		},
+	})
+	if filepath.Base(cmd.Path) != "echo" {
+		t.Fatalf("expected launch command to own the process, got %q", cmd.Path)
+	}
+	if len(cmd.Args) != 2 || cmd.Args[0] != "/bin/echo" || cmd.Args[1] != "hello" {
+		t.Fatalf("unexpected launch args: %+v", cmd.Args)
+	}
+	hasCustom := false
+	for _, entry := range cmd.Env {
+		if entry == "CUSTOM_VALUE=present" {
+			hasCustom = true
+		}
+		if strings.HasPrefix(entry, "AXON_PTY_TOKEN=") {
+			t.Fatalf("private Axon token leaked through launch env: %q", entry)
+		}
+	}
+	if !hasCustom {
+		t.Fatal("expected launch env override to be present")
 	}
 }
 

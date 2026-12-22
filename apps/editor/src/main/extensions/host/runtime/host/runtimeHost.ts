@@ -16,6 +16,7 @@ import {
 import { resolveExtensionPath } from "../../../paths";
 import { getExtensionPreviewHost } from "../../preview/previewHost";
 import { getTabsHost } from "../../../../tabs/host/tabsHost";
+import { getTerminalHost } from "../../../../terminal/api/host/terminalHost";
 
 interface ExtensionInvocationContext {
   rendererId: number | null;
@@ -153,15 +154,92 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
       },
     },
     terminals: {
-      registerTerminalProfile(profileId) {
+      registerTerminalProfile(profileId, provider) {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) {
+          throw new Error("The terminal host is not configured.");
+        }
+        // The host stores the provider per extension, while the runtime record
+        // still tracks ids for activation diagnostics and deactivation cleanup.
+        const registration = terminalHost.registerProfile(
+          record.extensionId,
+          profileId,
+          provider,
+        );
         if (!record.terminalProfiles.includes(profileId)) {
           record.terminalProfiles.push(profileId);
         }
         return createDisposable(() => {
+          registration.dispose();
           record.terminalProfiles = record.terminalProfiles.filter(
             (id) => id !== profileId,
           );
         });
+      },
+      async createSession(request) {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) {
+          return {
+            ok: false,
+            message: "The terminal host is not configured.",
+          };
+        }
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return terminalHost.createSession(record.extensionId, rendererId, request);
+      },
+      async sendInput(sessionId, data) {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) {
+          return {
+            ok: false,
+            message: "The terminal host is not configured.",
+          };
+        }
+        return terminalHost.sendInput(record.extensionId, sessionId, data);
+      },
+      async resize(sessionId, cols, rows) {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) {
+          return {
+            ok: false,
+            message: "The terminal host is not configured.",
+          };
+        }
+        return terminalHost.resize(record.extensionId, sessionId, cols, rows);
+      },
+      async killSession(sessionId) {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) {
+          return {
+            ok: false,
+            message: "The terminal host is not configured.",
+          };
+        }
+        return terminalHost.killSession(record.extensionId, sessionId);
+      },
+      async listSessions() {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) return [];
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return terminalHost.listSessions(record.extensionId, rendererId);
+      },
+      onData(listener) {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) {
+          throw new Error("The terminal host is not configured.");
+        }
+        const subscription = terminalHost.onData(record.extensionId, listener);
+        return createDisposable(() => subscription.dispose());
+      },
+      onExit(listener) {
+        const terminalHost = getTerminalHost();
+        if (!terminalHost) {
+          throw new Error("The terminal host is not configured.");
+        }
+        const subscription = terminalHost.onExit(record.extensionId, listener);
+        return createDisposable(() => subscription.dispose());
       },
     },
     debug: {
@@ -373,6 +451,10 @@ export async function deactivateRuntimeExtension(extensionId: string) {
       commandHandlers.delete(commandId);
     }
   }
+
+  // Drop terminal profile providers and event listeners even if the extension
+  // forgot to dispose its own subscriptions before deactivation.
+  getTerminalHost()?.releaseExtension(extensionId);
 
   runtimeRecords.set(extensionId, {
     extensionId,

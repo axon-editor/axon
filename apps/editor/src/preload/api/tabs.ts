@@ -9,7 +9,7 @@ import type {
   TabsHostRequest,
   TabsHostResponse,
   TabsHostResult,
-} from "../shared/tabs/tabs";
+} from "../../shared/tabs/tabs";
 
 export const tabsBridge = {
   onTabsHostRequest: (callback: (request: TabsHostRequest) => void) => {

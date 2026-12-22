@@ -11,6 +11,7 @@ const npmExecPath = process.env.npm_execpath;
 const packageBuilds = [
   ["@axon/previews-api", "previews API"],
   ["@axon/tabs-api", "tabs API"],
+  ["@axon/terminal-api", "terminal API"],
   ["@axon/extension-api", "extension API"],
   ["@axon/protocol", "shared protocol"],
   ["@axon/ipc", "shared IPC channels"],

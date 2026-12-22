@@ -7,6 +7,7 @@ import type { Terminal as XTerm } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
 import { TERMINAL_PROTOCOL, TERMINAL_REPLAY } from "@axon/protocol";
 import type { TerminalGpuAcceleration } from "../../../shared/core/settings";
+import { type TerminalLaunchOptions } from "../../../shared/terminal/terminalLaunch";
 import { getCoreWebSocketUrl } from "../../../renderer/shared/lib/backend/coreBackend";
 
 export interface TerminalRendererController {
@@ -55,6 +56,13 @@ export interface TerminalSession {
   // A parked session must never schedule its own reconnect: ownership of the
   // PTY lives in the window until main confirms the handoff back.
   parked: boolean;
+  // Extension-managed sessions carry their owner so data and exit events can
+  // be routed only for sessions created through the Terminal API.
+  extensionOwnerId?: string | null;
+  extensionProfileId?: string | null;
+  launchOptions?: TerminalLaunchOptions;
+  pendingResize?: { cols: number; rows: number } | null;
+  extensionExitReported?: boolean;
 }
 
 export const DEFAULT_TERMINAL_HEIGHT = 280;
@@ -91,10 +99,12 @@ export async function getTerminalBackendUrl(
   workingDirectory: string | null,
   sessionId: string,
   replayFrom = 0,
+  launchOptions?: TerminalLaunchOptions,
 ) {
   const backendUrl = await getCoreWebSocketUrl(
     TERMINAL_PROTOCOL.endpoint,
     workingDirectory,
+    launchOptions,
   );
   backendUrl.searchParams.set(TERMINAL_PROTOCOL.query.sessionId, sessionId);
   backendUrl.searchParams.set(
@@ -110,6 +120,8 @@ export async function getTerminalBackendUrl(
 export function quoteShellPath(path: string) {
   return `'${path.replaceAll("'", "'\\''")}'`;
 }
+
+const TERMINAL_EXIT_REASON_PREFIX = "terminal exited";
 
 export function sendTerminate(ws: WebSocket) {
   if (ws.readyState !== WebSocket.OPEN) return;
@@ -148,6 +160,16 @@ export function sendTerminalAck(session: TerminalSession, force = false) {
     }),
   );
   session.lastAckedBytes = session.receivedBytes;
+}
+
+export function parseTerminalExitReason(reason: string) {
+  // Undefined means this close was a transport drop, not a shell exit. Null
+  // means the shell exited but the host did not report a numeric exit code.
+  if (!reason.startsWith(TERMINAL_EXIT_REASON_PREFIX)) return undefined;
+  const separatorIndex = reason.indexOf(":");
+  if (separatorIndex < 0) return null;
+  const exitCode = Number.parseInt(reason.slice(separatorIndex + 1), 10);
+  return Number.isInteger(exitCode) && exitCode >= 0 ? exitCode : null;
 }
 
 export function getOutputByteLength(data: unknown) {

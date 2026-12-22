@@ -10,6 +10,17 @@ import type { AxonExtensionModule } from "@axon/extension-api" with {
 const extension: AxonExtensionModule = {
   activate(context, api) {
     context.subscriptions.push(
+      api.commands.registerCommand("examples.runtime.openTerminal", (cwd) => {
+        // Terminal sessions are host-owned. The extension supplies the profile
+        // and optional cwd, while Axon creates the tab, PTY, and websocket.
+        return api.terminals.createSession({
+          profileId: "examples.runtime.node",
+          cwd: typeof cwd === "string" ? cwd : undefined,
+        });
+      }),
+    );
+
+    context.subscriptions.push(
       api.commands.registerCommand("examples.runtime.hello", async (value) => {
         const requestedName = typeof value === "string" ? value.trim() : "";
         const name = requestedName || "Axon";

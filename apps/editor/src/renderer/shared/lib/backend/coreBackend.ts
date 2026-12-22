@@ -3,6 +3,8 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { type TerminalLaunchOptions } from "../../../../shared/terminal/terminalLaunch";
+
 export async function authenticatedCoreFetch(
   path: string,
   options: RequestInit = {},
@@ -36,10 +38,14 @@ export async function authenticatedCoreFetch(
 export async function getCoreWebSocketUrl(
   path: string,
   workingDirectory: string | null,
+  launch?: TerminalLaunchOptions,
 ) {
-  const baseUrl = new URL(
-    await window.axon.createTerminalTicket(workingDirectory),
-  );
+  // Preserve the one-argument bridge call for ordinary terminal tabs so older
+  // preload/test doubles and user shell sessions stay unchanged.
+  const ticket = launch
+    ? await window.axon.createTerminalTicket(workingDirectory, launch)
+    : await window.axon.createTerminalTicket(workingDirectory);
+  const baseUrl = new URL(ticket);
   baseUrl.pathname = path.startsWith("/") ? path : `/${path}`;
   return baseUrl;
 }
