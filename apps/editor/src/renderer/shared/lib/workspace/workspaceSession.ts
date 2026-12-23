@@ -5,7 +5,16 @@
 
 import { type FileNode } from "../backend/api";
 import { createInitialLayout } from "../../../features/editor/lib/layout/manager/layoutManager";
-import { type Layout } from "../../../features/editor/lib/layout/types";
+import {
+  createFlatTree,
+  flattenPaneIds,
+  orderPanesByTree,
+  sanitizeLayoutNode,
+} from "../../../features/editor/lib/layout/tree/layoutTree";
+import {
+  type Layout,
+  type SplitOrientation,
+} from "../../../features/editor/lib/layout/types";
 import {
   getTabFilePath,
   isVirtualTabPath,
@@ -180,14 +189,51 @@ export function sanitizeRestoredLayout(
     };
   });
 
-  const activePaneId = panes.some((pane) => pane.id === layout.activePaneId)
+  // Older sessions stored a flat pane row plus one splitDirection. Reading
+  // that field only as migration input keeps current layouts on the tree model
+  // without forcing users to discard their saved tabs after upgrading.
+  const rawLayout = layout as unknown as Record<string, unknown>;
+  const fallbackOrientation: SplitOrientation =
+    rawLayout.splitDirection === "vertical" ? "vertical" : "horizontal";
+  const validPaneIds = new Set(panes.map((pane) => pane.id));
+  // Shared across the recursive walk so a tree containing the same pane leaf
+  // twice cannot pass validation and render duplicate pane ids.
+  const seenPaneIds = new Set<string>();
+  const sanitizedRoot = sanitizeLayoutNode(
+    rawLayout.root,
+    validPaneIds,
+    seenPaneIds,
+  );
+  const sanitizedPaneIds = sanitizedRoot
+    ? flattenPaneIds(sanitizedRoot)
+    : [];
+  // Pre-tree sessions saved only splitDirection and a flat pane list. Rebuild
+  // their single split row or column, and also rebuild if a damaged tree lost
+  // one of the restored panes so no tabs silently disappear.
+  const root =
+    sanitizedRoot && sanitizedPaneIds.length === panes.length
+      ? sanitizedRoot
+      : createFlatTree(
+          panes.map((pane) => pane.id),
+          fallbackOrientation,
+        );
+  const orderedPanes = orderPanesByTree(panes, root);
+  const activePaneId = orderedPanes.some(
+    (pane) => pane.id === layout.activePaneId,
+  )
     ? layout.activePaneId
-    : panes[0].id;
+    : orderedPanes[0].id;
+  const maximizedPaneId =
+    orderedPanes.length > 1 &&
+    typeof rawLayout.maximizedPaneId === "string" &&
+    orderedPanes.some((pane) => pane.id === rawLayout.maximizedPaneId)
+      ? rawLayout.maximizedPaneId
+      : null;
 
   return {
-    panes,
+    panes: orderedPanes,
     activePaneId,
-    splitDirection:
-      layout.splitDirection === "vertical" ? "vertical" : "horizontal",
+    root,
+    maximizedPaneId,
   };
 }

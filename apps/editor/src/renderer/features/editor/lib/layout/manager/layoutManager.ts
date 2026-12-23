@@ -5,8 +5,24 @@
 
 // Pure functions for manipulating the editor layout state.
 // All functions take the current layout and return a new layout.
-// No side effects, state updates happen in App via setState.
-import { type Layout, type Pane, type SplitDirection } from "../types";
+// The split tree controls visual geometry; pane tab data stays in a flat array
+// because tabs, autosave, and extension APIs all address panes by id, not by
+// tree position. Ordering that array from the tree after structural changes is
+// what keeps visual navigation consistent with the rendered layout.
+import {
+  type Layout,
+  type Pane,
+  type SplitDirection,
+} from "../types";
+import {
+  createLayoutId,
+  createPaneNode,
+  flattenPaneIds,
+  insertPaneIntoTree,
+  orderPanesByTree,
+  removePaneFromTree,
+  updateSplitSizesInTree,
+} from "../tree/layoutTree";
 import {
   createHtmlPreviewTabPath,
   isHtmlPreviewTabPath,
@@ -21,66 +37,66 @@ import {
 } from "@axon-editor/renderer/features/onboarding/lib/welcomeTab";
 import { getTabFilePath } from "../navigation/tabIdentity";
 
-const MAX_PANES = 5;
-
-// generateId creates a simple unique pane ID
-function generateId(): string {
-  return `pane-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-}
+// Splitting beyond five panes makes each Monaco instance too narrow to be
+// useful and amplifies layout churn during divider drags.
+export const MAX_PANES = 5;
 
 // createPane creates a new empty pane with optional initial file
-export function createPane(activeFile?: string): Pane {
-  return {
-    id: generateId(),
-    openTabs: activeFile ? [activeFile] : [],
-    activeFile: activeFile ?? null,
-    dirtyFiles: {},
-    pinnedTabs: [],
-  };
-}
+export const createPane = (activeFile?: string): Pane => ({
+  id: createLayoutId("pane"),
+  openTabs: activeFile ? [activeFile] : [],
+  activeFile: activeFile ?? null,
+  dirtyFiles: {},
+  pinnedTabs: [],
+});
 
 // createInitialLayout creates the normal empty editor layout. This must not
 // open onboarding by default because workspace switching, CLI folder opens, and
 // invalid session recovery all use the initial layout as a safe fallback. If
 // onboarding lived here, every new workspace would feel like a first-run app
 // launch instead of a normal project switch.
-export function createInitialLayout(): Layout {
+export const createInitialLayout = (): Layout => {
   const pane = createPane();
   return {
     panes: [pane],
     activePaneId: pane.id,
-    splitDirection: "horizontal",
+    root: createPaneNode(pane.id),
+    maximizedPaneId: null,
   };
-}
+};
 
 // createWelcomeLayout is the explicit first-run/onboarding layout. Keeping it
 // separate from createInitialLayout makes the product rule clear: welcome is a
 // deliberate app-level experience, not the default state for every workspace
 // that has no restored tabs yet.
-export function createWelcomeLayout(): Layout {
+export const createWelcomeLayout = (): Layout => {
   const pane = createPane(AXON_WELCOME_TAB_PATH);
   return {
     panes: [pane],
     activePaneId: pane.id,
-    splitDirection: "horizontal",
+    root: createPaneNode(pane.id),
+    maximizedPaneId: null,
   };
-}
+};
 
-// splitPane adds a new pane to the layout in the given direction.
-// The new pane opens with the same active file as the source pane.
-// Returns the same layout if MAX_PANES is already reached.
-export function splitPane(
+// splitPane inserts a new pane beside the target pane in the requested
+// direction. Splitting horizontally inside an existing horizontal split keeps
+// that row intact instead of reorienting unrelated panes.
+export const splitPane = (
   layout: Layout,
   sourcePaneId: string,
   direction: SplitDirection,
   fileToOpen?: string,
-): Layout {
+): Layout => {
   if (layout.panes.length >= MAX_PANES) return layout;
 
-  const sourcePane = layout.panes.find((p) => p.id === sourcePaneId);
+  const sourcePane = layout.panes.find((pane) => pane.id === sourcePaneId);
   if (!sourcePane) return layout;
 
   const fileForNewPane = fileToOpen ?? sourcePane.activeFile ?? undefined;
+  // Splitting an empty pane has no visible document to duplicate, so opening
+  // the requested file in place is less surprising than creating a second empty
+  // editor next to it.
   if (!fileForNewPane) return layout;
 
   if (sourcePane.openTabs.length === 0) {
@@ -88,73 +104,129 @@ export function splitPane(
   }
 
   const newPane = createPane(fileForNewPane);
+  const inserted = insertPaneIntoTree(
+    layout.root,
+    sourcePaneId,
+    direction,
+    newPane.id,
+  );
+  if (!inserted.changed) return layout;
 
-  // horizontal split = panes side by side (left/right)
-  // vertical split = panes stacked (up/down)
-  const splitDirection =
-    direction === "left" || direction === "right" ? "horizontal" : "vertical";
-
-  const sourceIndex = layout.panes.findIndex((p) => p.id === sourcePaneId);
-  const newPanes = [...layout.panes];
-
-  if (direction === "right" || direction === "down") {
-    newPanes.splice(sourceIndex + 1, 0, newPane);
-  } else {
-    newPanes.splice(sourceIndex, 0, newPane);
-  }
-
+  // Re-derive flat pane order from the tree after insertion. Tab bars, next
+  // pane commands, and active pane fallback all assume this array follows
+  // visual order, so skipping this step would make navigation disagree with
+  // what the user sees on screen.
+  const panes = orderPanesByTree([...layout.panes, newPane], inserted.root);
+  // A new split must be visible immediately, so leave any maximized pane view
+  // instead of hiding the pane that was just created.
   return {
     ...layout,
-    panes: newPanes,
+    panes,
     activePaneId: newPane.id,
-    splitDirection,
+    root: inserted.root,
+    maximizedPaneId: null,
   };
-}
+};
 
-/// closePane removes a pane from the layout.
-// If the closed pane was active, focus shifts to the nearest remaining pane.
-// If it's the last pane, resets it to empty instead of blocking the close.
-export function closePane(layout: Layout, paneId: string): Layout {
+// closePane removes a pane from the layout tree and collapses splits that no
+// longer have more than one child. Closing the last pane clears its contents
+// instead of leaving the workbench without an editor region.
+export const closePane = (layout: Layout, paneId: string): Layout => {
+  if (!layout.panes.some((pane) => pane.id === paneId)) return layout;
+
   if (layout.panes.length <= 1) {
-    // reset the last pane to empty rather than blocking
     return {
       ...layout,
-      panes: layout.panes.map((p) =>
-        p.id === paneId
+      panes: layout.panes.map((pane) =>
+        pane.id === paneId
           ? {
-              ...p,
+              ...pane,
               openTabs: [],
               activeFile: null,
               dirtyFiles: {},
               pinnedTabs: [],
             }
-          : p,
+          : pane,
       ),
+      root: createPaneNode(paneId),
+      maximizedPaneId: null,
     };
   }
 
-  const index = layout.panes.findIndex((p) => p.id === paneId);
-  const newPanes = layout.panes.filter((p) => p.id !== paneId);
+  const previousOrder = flattenPaneIds(layout.root);
+  const closedIndex = previousOrder.indexOf(paneId);
+  const newRoot = removePaneFromTree(layout.root, paneId);
+  // The root can only become null if the removed pane was the last leaf. This
+  // branch already handled that above, so a null result means the tree and pane
+  // list were out of sync and leaving the layout untouched is safer.
+  if (!newRoot) return layout;
 
+  const newPanes = layout.panes.filter((pane) => pane.id !== paneId);
   let newActivePaneId = layout.activePaneId;
   if (layout.activePaneId === paneId) {
-    const nextIndex = Math.min(index, newPanes.length - 1);
-    newActivePaneId = newPanes[nextIndex].id;
+    // Focus moves to the pane that slid into the closed pane's visual slot,
+    // falling back to the previous pane when the last pane was closed. Using
+    // tree order rather than array index matters for nested horizontal and
+    // vertical splits where the next index is not always visually adjacent.
+    const remainingOrder = previousOrder.filter((id) => id !== paneId);
+    const nextIndex = Math.min(
+      Math.max(closedIndex, 0),
+      remainingOrder.length - 1,
+    );
+    newActivePaneId =
+      remainingOrder[nextIndex] ?? newPanes[newPanes.length - 1]?.id ?? paneId;
   }
 
   return {
     ...layout,
-    panes: newPanes,
+    panes: orderPanesByTree(newPanes, newRoot),
     activePaneId: newActivePaneId,
+    root: newRoot,
+    maximizedPaneId:
+      layout.maximizedPaneId === paneId ? null : layout.maximizedPaneId,
   };
-}
+};
+
+// setSplitSizes stores divider drag results on the split node itself so the
+// workspace session restores the exact side by side proportions on reload.
+export const setSplitSizes = (
+  layout: Layout,
+  splitId: string,
+  sizes: number[],
+): Layout => {
+  const result = updateSplitSizesInTree(layout.root, splitId, sizes);
+  // No-op commits must preserve layout identity so React can skip reconciling
+  // every pane when a keyboard nudge hit the minimum size guard.
+  if (!result.changed) return layout;
+  return { ...layout, root: result.node };
+};
+
+// toggleMaximizedPane expands one pane over the editor area without deleting
+// the surrounding split tree. The layout stays intact so the next toggle
+// restores the exact previous arrangement.
+export const toggleMaximizedPane = (
+  layout: Layout,
+  paneId: string,
+): Layout => {
+  if (!layout.panes.some((pane) => pane.id === paneId)) return layout;
+  // Maximizing a single pane is intentionally a no-op. It would hide the tab
+  // strip affordance while showing the same geometry, which only adds state to
+  // persist and restore without changing what the user sees.
+  if (layout.panes.length <= 1) return layout;
+
+  if (layout.maximizedPaneId === paneId) {
+    return { ...layout, maximizedPaneId: null };
+  }
+  return { ...layout, activePaneId: paneId, maximizedPaneId: paneId };
+};
+
 // openFileInPane opens a file in a specific pane.
 // Adds to tabs if not already open, sets as active.
-export function openFileInPane(
+export const openFileInPane = (
   layout: Layout,
   paneId: string,
   filePath: string,
-): Layout {
+): Layout => {
   const targetPane = layout.panes.find((pane) => pane.id === paneId);
   if (
     targetPane?.activeFile === filePath &&
@@ -171,31 +243,31 @@ export function openFileInPane(
   return {
     ...layout,
     activePaneId: paneId,
-    panes: layout.panes.map((p) => {
-      if (p.id !== paneId) return p;
-      const openTabs = p.openTabs.includes(filePath)
-        ? p.openTabs
-        : [...p.openTabs, filePath];
-      return { ...p, openTabs, activeFile: filePath };
+    panes: layout.panes.map((pane) => {
+      if (pane.id !== paneId) return pane;
+      const openTabs = pane.openTabs.includes(filePath)
+        ? pane.openTabs
+        : [...pane.openTabs, filePath];
+      return { ...pane, openTabs, activeFile: filePath };
     }),
   };
-}
+};
 
 // closeTabInPane removes a tab from a pane.
 // If it was the active tab, focuses the nearest remaining tab.
 // If no tabs remain, leaves the pane empty rather than closing it.
 // Only closes the pane if there are multiple panes, a single pane
 // always stays open even when empty.
-export function closeTabInPane(
+export const closeTabInPane = (
   layout: Layout,
   paneId: string,
   filePath: string,
-): Layout {
-  const pane = layout.panes.find((p) => p.id === paneId);
+): Layout => {
+  const pane = layout.panes.find((pane) => pane.id === paneId);
   if (!pane) return layout;
 
   const index = pane.openTabs.indexOf(filePath);
-  const newTabs = pane.openTabs.filter((t) => t !== filePath);
+  const newTabs = pane.openTabs.filter((tab) => tab !== filePath);
 
   // if no tabs remain close the pane entirely.
   // closePane handles the last pane case by resetting to empty instead of removing it.
@@ -224,7 +296,7 @@ export function closeTabInPane(
       };
     }),
   };
-}
+};
 
 // reorderTabsInPane updates tab order after a drag reorder
 export function reorderTabsInPane(
@@ -282,18 +354,61 @@ export function setDirtyInPane(
 
 // moveTabBetweenPanes moves a tab from one pane to another.
 // If the source pane has no tabs left after the move, it gets closed.
-export function moveTabBetweenPanes(
+export const moveTabBetweenPanes = (
   layout: Layout,
   sourcePaneId: string,
   targetPaneId: string,
   filePath: string,
-): Layout {
+): Layout => {
   if (sourcePaneId === targetPaneId) return layout;
 
   let newLayout = closeTabInPane(layout, sourcePaneId, filePath);
   newLayout = openFileInPane(newLayout, targetPaneId, filePath);
   return { ...newLayout, activePaneId: targetPaneId };
-}
+};
+
+// moveTabToSplit creates a new pane beside the target pane and puts the
+// dragged tab there. Moving within the source pane keeps the original tab so
+// dragging to an edge behaves like duplicating the file into a split.
+export const moveTabToSplit = (
+  layout: Layout,
+  sourcePaneId: string,
+  targetPaneId: string,
+  direction: SplitDirection,
+  filePath: string,
+): Layout => {
+  if (sourcePaneId === targetPaneId) {
+    return splitPane(layout, targetPaneId, direction, filePath);
+  }
+  if (layout.panes.length >= MAX_PANES) {
+    return moveTabBetweenPanes(layout, sourcePaneId, targetPaneId, filePath);
+  }
+
+  const splitLayout = splitPane(layout, targetPaneId, direction, filePath);
+  if (splitLayout === layout) return layout;
+
+  // Split first so the target pane still exists while the new pane is placed.
+  // Removing the dragged tab afterwards closes the source pane only when that
+  // tab was its last one, matching normal cross-pane movement. Doing it in the
+  // other order would delete the source pane before the new tree insertion has
+  // a stable target id.
+  return closeTabInPane(splitLayout, sourcePaneId, filePath);
+};
+
+// moveTabToNextPane moves a tab to the next pane in visual order and wraps
+// around. A single-pane layout has nowhere to move the tab, so it is a no-op.
+export const moveTabToNextPane = (
+  layout: Layout,
+  sourcePaneId: string,
+  filePath: string,
+): Layout => {
+  const paneIds = flattenPaneIds(layout.root);
+  if (paneIds.length <= 1) return layout;
+  const sourceIndex = paneIds.indexOf(sourcePaneId);
+  if (sourceIndex < 0) return layout;
+  const targetPaneId = paneIds[(sourceIndex + 1) % paneIds.length];
+  return moveTabBetweenPanes(layout, sourcePaneId, targetPaneId, filePath);
+};
 
 function getComparableTabPath(tabPath: string) {
   return getTabFilePath(tabPath);

@@ -1176,6 +1176,25 @@ html.axon-native-glass .axon-tooltip {
 /* Tab sizing animates in both directions because the zen class disappears the
  * moment the exit starts. Keep the existing hover color transition in the
  * property list; the component's transition-colors utility is narrower. */
+/* Split panes are one continuous editor card, so focus and drop feedback use a
+ * quiet inset ring tinted from the active syntax accent instead of the old
+ * hard-coded dark outline. This keeps the seam visible without turning every
+ * pane into a separate framed window. */
+.axon-pane-active {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--axon-syntax-function) 24%, transparent);
+}
+
+.axon-pane-drop-target {
+  outline: 1px solid color-mix(in srgb, var(--axon-syntax-function) 55%, transparent);
+  outline-offset: -1px;
+}
+
+.axon-pane-drop-preview {
+  border: 1px solid color-mix(in srgb, var(--axon-syntax-function) 45%, transparent);
+  background: color-mix(in srgb, var(--axon-syntax-function) 12%, transparent);
+}
+
 .axon-app-root .axon-tab-strip {
   transition: height var(--axon-zen-duration) var(--axon-zen-ease);
 }

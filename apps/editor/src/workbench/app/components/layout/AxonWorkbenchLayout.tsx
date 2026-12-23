@@ -13,14 +13,20 @@ import AppMenuButton from "../../chrome/AppMenuButton";
 import {
   closePane,
   moveTabBetweenPanes,
+  moveTabToNextPane,
+  moveTabToSplit,
   openFileInPane,
   removePathFromLayout,
   reorderTabsInPane,
   replacePathInLayout,
   setDirtyInPane,
   setPinnedInPane,
+  setSplitSizes,
+  splitPane,
+  toggleMaximizedPane,
 } from "../../../../renderer/features/editor/lib/layout/manager/layoutManager";
 import { activatePane } from "../../../../renderer/features/editor/lib/layout/navigation/paneActivation";
+import { clearPaneEditorViewStates } from "../../../../renderer/features/editor/lib/buffer/viewState/editorViewState";
 import { getFileBackedTabPath } from "../../../../renderer/features/editor/lib/layout/navigation/tabIdentity";
 import { detectLanguage } from "../../../../renderer/features/editor/lib/buffer/loading/monacoModels";
 import { fontStack } from "../../../../renderer/shared/lib/fonts/fonts";
@@ -541,8 +547,39 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                 onMoveTabBetweenPanes={(f, src, tgt) =>
                   setLayout((prev) => moveTabBetweenPanes(prev, src, tgt, f))
                 }
-                onClosePane={(paneId) =>
-                  setLayout((prev) => closePane(prev, paneId))
+                onClosePane={(paneId) => {
+                  // Drop per-pane viewport snapshots once the pane leaves the
+                  // layout. The file fallback remains so reopening the same
+                  // file in another pane still restores the last position.
+                  clearPaneEditorViewStates(paneId);
+                  setLayout((prev) => closePane(prev, paneId));
+                }}
+                onResizeSplit={(splitId, sizes) =>
+                  setLayout((prev) => setSplitSizes(prev, splitId, sizes))
+                }
+                onMoveTabToSplit={(filePath, sourcePaneId, targetPaneId, direction) =>
+                  setLayout((prev) =>
+                    moveTabToSplit(
+                      prev,
+                      sourcePaneId,
+                      targetPaneId,
+                      direction,
+                      filePath,
+                    ),
+                  )
+                }
+                onSplitFileAtPane={(paneId, direction, filePath) =>
+                  setLayout((prev) =>
+                    splitPane(prev, paneId, direction, filePath),
+                  )
+                }
+                onMoveTabToNextPane={(paneId, filePath) =>
+                  setLayout((prev) =>
+                    moveTabToNextPane(prev, paneId, filePath),
+                  )
+                }
+                onTogglePaneMaximize={(paneId) =>
+                  setLayout((prev) => toggleMaximizedPane(prev, paneId))
                 }
                 onOpenAgent={() => runCommand(AXON_COMMANDS.ASK_AXON)}
                 onOpenTabInTerminal={handleOpenTabInTerminal}

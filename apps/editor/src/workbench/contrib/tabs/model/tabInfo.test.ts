@@ -7,11 +7,19 @@ import { describe, expect, it } from "vitest";
 import { AXON_PLANNING_BOARD_TAB_PATH } from "@axon-builtin-planning/boardTab/model/boardTabPath";
 import { createHtmlPreviewTabPath } from "@axon-builtin-html-preview/lib/htmlPreviewTabs";
 import type { Layout } from "@axon-editor/renderer/features/editor/lib/layout/types";
+import {
+  createPaneNode,
+  createSplitNode,
+} from "@axon-editor/renderer/features/editor/lib/layout/tree/layoutTree";
 import { findPaneForTab, getTabInfo, listTabInfos } from "./tabInfo";
 
 const createLayout = (): Layout => ({
   activePaneId: "pane-main",
-  splitDirection: "horizontal",
+  root: createSplitNode("horizontal", [
+    createPaneNode("pane-main"),
+    createPaneNode("pane-side"),
+  ]),
+  maximizedPaneId: null,
   panes: [
     {
       id: "pane-main",

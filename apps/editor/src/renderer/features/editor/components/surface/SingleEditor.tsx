@@ -52,6 +52,10 @@ import { useAxonBufferDocument } from "../../lib/buffer/loading/useAxonBufferDoc
 import { useEditorSave } from "../../lib/hooks/persistence/useEditorSave";
 import { useEditorBreakpoints } from "../../lib/hooks/debugging/useEditorBreakpoints";
 import {
+  rememberEditorViewState,
+  restoreEditorViewState,
+} from "../../lib/buffer/viewState/editorViewState";
+import {
   AXON_EDITOR_SAVE_EVENT,
   type EditorSaveEventDetail,
 } from "../../lib/buffer/persistence/editorSave";
@@ -59,7 +63,13 @@ import { EditorErrorState, EditorLoadingState } from "./EditorDocumentState";
 import { useLocalAssetUrl } from "../../../../shared/hooks/useLocalAssetUrl";
 import Tooltip from "@axon-editor/renderer/shared/components/primitives/Tooltip";
 import { Eye } from "lucide-react";
+// A short delay avoids cloning Monaco's view state on every scroll event while
+// still keeping the file fallback fresh enough for a split created right after
+// the user scrolled.
+const VIEW_STATE_SAVE_DELAY_MS = 120;
+
 interface Props {
+  paneId: string;
   filePath: string;
   folderPath: string | null;
   visible: boolean;
@@ -79,6 +89,7 @@ interface Props {
 }
 
 export default function SingleEditor({
+  paneId,
   filePath,
   folderPath,
   visible,
@@ -115,8 +126,33 @@ export default function SingleEditor({
   const semanticDecorationsRef =
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
   const editorOpenerRef = useRef<monaco.IDisposable | null>(null);
+  const modelChangeDisposableRef = useRef<monaco.IDisposable | null>(null);
+  const editorListenerDisposablesRef = useRef<monaco.IDisposable[]>([]);
+  const restoredViewModelRef = useRef<monaco.editor.ITextModel | null>(null);
+  const viewStateSaveTimerRef = useRef<number | null>(null);
   const filePathRef = useRef(filePath);
   const refreshEditorTokensRef = useRef<() => void>(() => undefined);
+  // Save view state before the existing unmount cleanup nulls editorRef. This
+  // effect is intentionally declared before the other editor cleanup effects so
+  // it still sees the live widget during unmount.
+  useEffect(() => {
+    return () => {
+      if (viewStateSaveTimerRef.current !== null) {
+        window.clearTimeout(viewStateSaveTimerRef.current);
+        viewStateSaveTimerRef.current = null;
+      }
+      const editor = editorRef.current;
+      if (editor) rememberEditorViewState(paneId, filePath, editor);
+      modelChangeDisposableRef.current?.dispose();
+      modelChangeDisposableRef.current = null;
+      editorListenerDisposablesRef.current.forEach((listener) =>
+        listener.dispose(),
+      );
+      editorListenerDisposablesRef.current = [];
+      restoredViewModelRef.current = null;
+    };
+  }, [filePath, paneId]);
+
   const {
     isModelDirty,
     recordLoadedDiskContent,
@@ -538,6 +574,17 @@ export default function SingleEditor({
     visible,
   ]);
 
+  useEffect(() => {
+    if (!visible || loading) return;
+    // Activating a pane by clicking its tab should behave like clicking into
+    // that editor. Waiting one frame lets pane activation state settle before
+    // Monaco claims focus, avoiding a focus fight with the tab pointer event.
+    const frame = window.requestAnimationFrame(() => {
+      editorRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [filePath, loading, visible]);
+
   useEditorIndentationSettings(
     editorRef,
     editorSettings,
@@ -624,11 +671,56 @@ export default function SingleEditor({
       window.removeEventListener(AXON_EDITOR_SAVE_EVENT, handleMenuSave);
   }, [handleSave, visible]);
 
+  // Restore only once per attached model. The same handler runs from the
+  // mount path and from Monaco's model change event because the buffer loader
+  // may attach a model asynchronously after the editor widget mounts.
+  const restoreViewStateForModel = useCallback(
+    (editor: monaco.editor.IStandaloneCodeEditor) => {
+      const model = editor.getModel();
+      if (!model || model.isDisposed()) return;
+      if (restoredViewModelRef.current === model) return;
+      restoredViewModelRef.current = model;
+      restoreEditorViewState(paneId, filePath, editor);
+    },
+    [filePath, paneId],
+  );
+
+  const scheduleViewStateSave = useCallback(
+    (editor: monaco.editor.IStandaloneCodeEditor) => {
+      if (viewStateSaveTimerRef.current !== null) {
+        window.clearTimeout(viewStateSaveTimerRef.current);
+      }
+      viewStateSaveTimerRef.current = window.setTimeout(() => {
+        viewStateSaveTimerRef.current = null;
+        if (editorRef.current !== editor) return;
+        rememberEditorViewState(paneId, filePath, editor);
+      }, VIEW_STATE_SAVE_DELAY_MS);
+    },
+    [filePath, paneId],
+  );
+
   const handleEditorMount: OnMount = (editor) => {
     editorRef.current = editor;
     setEditorReadyNonce((nonce) => nonce + 1);
     markEditorMounted(filePath);
     trackEditorZoomViewport(editor);
+
+    // Re-restore when the buffer loader swaps in a newly acquired model. The
+    // frame boundary lets the setModel call finish before Monaco measures the
+    // restored scroll position.
+    modelChangeDisposableRef.current?.dispose();
+    modelChangeDisposableRef.current = editor.onDidChangeModel(() => {
+      restoredViewModelRef.current = null;
+      window.requestAnimationFrame(() => {
+        if (editorRef.current === editor) restoreViewStateForModel(editor);
+      });
+    });
+    editorListenerDisposablesRef.current.forEach((listener) =>
+      listener.dispose(),
+    );
+    editorListenerDisposablesRef.current = [
+      editor.onDidScrollChange(() => scheduleViewStateSave(editor)),
+    ];
 
     registerAxonTheme(
       monaco,
@@ -645,6 +737,7 @@ export default function SingleEditor({
     if (model && !model.isDisposed()) {
       editor.setModel(model);
     }
+    restoreViewStateForModel(editor);
 
     editorOpenerRef.current?.dispose();
     editorOpenerRef.current = monaco.editor.registerEditorOpener({
@@ -802,6 +895,7 @@ export default function SingleEditor({
         line: e.position.lineNumber,
         column: e.position.column,
       });
+      scheduleViewStateSave(editor);
       if (visible) {
         onCursorChange(e.position.lineNumber, e.position.column);
       }

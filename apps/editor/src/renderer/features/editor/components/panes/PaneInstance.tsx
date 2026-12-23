@@ -27,7 +27,7 @@ import {
 import { type EditorNavigationTarget } from "../../lib/layout/navigation/navigation";
 import { type ResolvedThemeTokens } from "@axon-editor/renderer/shared/lib/theme/themeTokens";
 import { editorFontStack } from "@axon-editor/renderer/shared/lib/fonts/fonts";
-import { type Pane } from "../../lib/layout/types";
+import { type Pane, type SplitDirection } from "../../lib/layout/types";
 import TabBar, { getPaneDropId, type PaneDropData } from "../tabs/TabBar";
 import {
   getHtmlPreviewFilePath,
@@ -61,6 +61,8 @@ import {
 import MarkdownPreviewTab from "@axon-builtin-markdown/MarkdownPreviewTab";
 import SingleEditor from "../surface/SingleEditor";
 import EmptyPane from "./EmptyPane";
+import PaneDropPreview from "./drop/PaneDropPreview";
+import { resolvePaneDropDirection } from "./drop/paneDropTarget";
 import WorkspaceBlankPane from "./WorkspaceBlankPane";
 import WelcomeTab, {
   type WelcomeThemeItem,
@@ -88,11 +90,19 @@ interface Props {
   settings: AxonSettings;
   folderPath: string | null;
   isActive: boolean;
+  showActiveBorder?: boolean;
+  dropPreviewDirection?: SplitDirection | null;
+  isMaximized?: boolean;
+  hasMultiplePanes?: boolean;
   onActivate: () => void;
   onSelectFile: (filePath: string) => void;
   onCloseTab: (filePath: string) => void;
   onPinTab: (filePath: string, pinned: boolean) => void;
   onCloseEmptyPane?: () => void;
+  onTogglePaneMaximize?: () => void;
+  onSplitTab?: (direction: SplitDirection, filePath: string) => void;
+  onMoveTabToNextPane?: (filePath: string) => void;
+  onSplitFileAtPane?: (direction: SplitDirection, filePath: string) => void;
   onOpenAgent: () => void;
   onOpenTabInTerminal?: (filePath: string) => void;
   onOpenFile?: (filePath: string) => void;
@@ -137,11 +147,19 @@ export default function PaneInstance({
   settings,
   folderPath,
   isActive,
+  showActiveBorder = false,
+  dropPreviewDirection = null,
+  isMaximized = false,
+  hasMultiplePanes = false,
   onActivate,
   onSelectFile,
   onCloseTab,
   onPinTab,
   onCloseEmptyPane,
+  onTogglePaneMaximize,
+  onSplitTab,
+  onMoveTabToNextPane,
+  onSplitFileAtPane,
   onOpenAgent,
   onOpenTabInTerminal,
   onOpenFile,
@@ -173,6 +191,8 @@ export default function PaneInstance({
   nativeControlInset,
 }: Props) {
   const [fileDragOver, setFileDragOver] = useState(false);
+  const [fileDropDirection, setFileDropDirection] =
+    useState<SplitDirection | null>(null);
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(
     () => new Set(pane.activeFile ? [pane.activeFile] : []),
   );
@@ -232,12 +252,26 @@ export default function PaneInstance({
   const hasPaneDropPayload = (event: React.DragEvent) =>
     hasFileTreePayload(event) || hasExternalFilePayload(event);
 
+  // Native explorer drags do not use dnd-kit, so direction is measured against
+  // this pane element at drag time. The top strip is ignored to avoid turning a
+  // tab-like drop near the header into an accidental vertical split.
+  const getFileDropDirection = (event: React.DragEvent) => {
+    const element = event.currentTarget as HTMLElement;
+    return resolvePaneDropDirection(
+      element.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
+      true,
+    );
+  };
+
   const handleNativeDragEnter = (event: React.DragEvent) => {
     if (!hasPaneDropPayload(event)) return;
     event.preventDefault();
     event.stopPropagation();
     nativeDragDepth.current++;
     setFileDragOver(true);
+    setFileDropDirection(getFileDropDirection(event));
   };
 
   const handleNativeDragOver = (event: React.DragEvent) => {
@@ -246,21 +280,29 @@ export default function PaneInstance({
     event.stopPropagation();
     event.dataTransfer.dropEffect = "copy";
     setFileDragOver(true);
+    setFileDropDirection(getFileDropDirection(event));
   };
 
   const handleNativeDragLeave = (event: React.DragEvent) => {
     if (!hasPaneDropPayload(event)) return;
     event.stopPropagation();
     nativeDragDepth.current = Math.max(0, nativeDragDepth.current - 1);
-    if (nativeDragDepth.current === 0) setFileDragOver(false);
+    if (nativeDragDepth.current === 0) {
+      setFileDragOver(false);
+      setFileDropDirection(null);
+    }
   };
 
   const handleNativeDrop = (event: React.DragEvent) => {
     if (!hasPaneDropPayload(event)) return;
     event.preventDefault();
     event.stopPropagation();
+    // Capture the direction before clearing drag state. The async file
+    // authorization below still needs the target edge after the preview hides.
+    const dropDirection = getFileDropDirection(event);
     nativeDragDepth.current = 0;
     setFileDragOver(false);
+    setFileDropDirection(null);
 
     const droppedFiles = Array.from(event.dataTransfer.files);
     if (droppedFiles.length > 0) {
@@ -273,7 +315,13 @@ export default function PaneInstance({
         .then((authorizedPaths) => {
           const firstFile = authorizedPaths[0];
           if (!firstFile) return;
-          onSelectFile(firstFile);
+          // Edge drops create a split beside this pane; center drops keep the
+          // existing open-in-pane behavior and rely on tab identity for reuse.
+          if (dropDirection && onSplitFileAtPane) {
+            onSplitFileAtPane(dropDirection, firstFile);
+          } else {
+            onSelectFile(firstFile);
+          }
           onActivate();
         })
         .catch((err) => {
@@ -290,22 +338,32 @@ export default function PaneInstance({
     // that pane, not move it on disk. The tree still uses the same drag gesture
     // for file moves, so the pane consumes only the structured Axon payload and
     // leaves folder/file tree drops to the sidebar.
-    onSelectFile(payload.path);
+    if (dropDirection && onSplitFileAtPane) {
+      onSplitFileAtPane(dropDirection, payload.path);
+    } else {
+      onSelectFile(payload.path);
+    }
     onActivate();
   };
+
+  // Closing a pane with unsaved tabs would bypass the per-tab save prompt and
+  // drop those tabs from the layout. Only expose the pane action while every
+  // tab in the pane is clean; dirty panes still close one tab at a time.
+  const canClosePaneFromMenu = !Object.values(pane.dirtyFiles).some(Boolean);
 
   return (
     <div
       ref={setNodeRef}
-      className={`flex flex-col flex-1 overflow-hidden min-w-0 min-h-0
-        ${isActive ? "ring-1 ring-[#222838] ring-inset" : ""}
-        ${isOver || fileDragOver ? "outline outline-1 outline-[#80c8e0] outline-inset" : ""}`}
+      className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden
+        ${showActiveBorder ? "axon-pane-active" : ""}
+        ${isOver || fileDragOver ? "axon-pane-drop-target" : ""}`}
       onClick={onActivate}
       onDragEnterCapture={handleNativeDragEnter}
       onDragOverCapture={handleNativeDragOver}
       onDragLeaveCapture={handleNativeDragLeave}
       onDropCapture={handleNativeDrop}
     >
+      <PaneDropPreview direction={dropPreviewDirection ?? fileDropDirection} />
       <TabBar
         openTabs={pane.openTabs}
         activeFile={pane.activeFile}
@@ -318,6 +376,12 @@ export default function PaneInstance({
         paneId={pane.id}
         pinnedTabs={pane.pinnedTabs ?? []}
         nativeControlInset={nativeControlInset}
+        isMaximized={isMaximized}
+        hasMultiplePanes={hasMultiplePanes}
+        onTogglePaneMaximize={onTogglePaneMaximize}
+        onSplitTab={onSplitTab}
+        onMoveTabToNextPane={onMoveTabToNextPane}
+        onClosePane={canClosePaneFromMenu ? onCloseEmptyPane : undefined}
       />
 
       <div className="flex-1 overflow-hidden relative">
@@ -436,6 +500,7 @@ export default function PaneInstance({
                   <BinaryFilePreview filePath={path} />
                 ) : (
                   <SingleEditor
+                    paneId={pane.id}
                     filePath={path}
                     folderPath={folderPath}
                     visible={path === pane.activeFile && isActive}

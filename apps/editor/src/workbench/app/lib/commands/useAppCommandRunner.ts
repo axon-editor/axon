@@ -15,6 +15,7 @@ import {
 import type { ExtensionState } from "../../../../shared/extensions/extensions";
 import type { FolderPickerIntent } from "../../../../shared/core/app";
 import type { BottomPanelTab } from "../../../../platform/panel/bottomPanel";
+import type { SplitDirection } from "../../../../renderer/features/editor/lib/layout/types";
 import type {
   AgentActionRequest,
   AppendOutput,
@@ -36,6 +37,8 @@ interface AppCommandRunnerOptions {
   handleOpenHtmlPreview: (filePath: string) => void;
   handleOpenSettingsJson: () => Promise<void>;
   handleOpenSettingsTab: () => void;
+  handleSplitEditor: (direction: SplitDirection) => void;
+  handleTogglePaneMaximize: () => void;
   navigateHistory: (direction: -1 | 1) => void;
   handleSaveActiveFile: () => void;
   handleSaveActiveFileAs: () => Promise<void>;
@@ -88,6 +91,8 @@ export function useAppCommandRunner({
   handleOpenHtmlPreview,
   handleOpenSettingsJson,
   handleOpenSettingsTab,
+  handleSplitEditor,
+  handleTogglePaneMaximize,
   navigateHistory,
   handleSaveActiveFile,
   handleSaveActiveFileAs,
@@ -302,6 +307,17 @@ export function useAppCommandRunner({
           break;
         case AXON_COMMANDS.CLOSE_TAB:
           handleCloseActiveTab();
+          break;
+        case AXON_COMMANDS.SPLIT_EDITOR_RIGHT:
+          if (!activeFilePath) break;
+          handleSplitEditor("right");
+          break;
+        case AXON_COMMANDS.SPLIT_EDITOR_DOWN:
+          if (!activeFilePath) break;
+          handleSplitEditor("down");
+          break;
+        case AXON_COMMANDS.TOGGLE_PANE_MAXIMIZE:
+          handleTogglePaneMaximize();
           break;
         case AXON_COMMANDS.OPEN_COMMAND_PALETTE:
           setPaletteOpen((prev: boolean) => !prev);
@@ -544,9 +560,11 @@ export function useAppCommandRunner({
       handleOpenHtmlPreview,
       handleOpenSettingsJson,
       handleOpenSettingsTab,
+      handleSplitEditor,
       handleSaveActiveFile,
       handleSaveActiveFileAs,
       handleToggleAutoSave,
+      handleTogglePaneMaximize,
       folderPath,
       navigateDiagnostic,
       navigateHistory,

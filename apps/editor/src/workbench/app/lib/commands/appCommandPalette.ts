@@ -10,6 +10,7 @@ import {
   isVirtualTabPath,
 } from "../../../../renderer/features/editor/lib/layout/navigation/tabIdentity";
 import { type CommandPaletteCommand } from "@axon-builtin-search/lib/types";
+import { MAX_PANES } from "../../../../renderer/features/editor/lib/layout/manager/layoutManager";
 import {
   type ExtensionCommandContribution,
   type ExtensionContributionRecord,
@@ -31,6 +32,8 @@ interface BuildAppPaletteCommandsOptions {
   folderPath: string | null;
   gitChangeCount: number;
   language: string;
+  paneCount: number;
+  paneMaximized: boolean;
   settings: AxonSettings;
   terminalOpen: boolean;
   updateInfo: UpdateInfo | null;
@@ -47,6 +50,8 @@ export function buildAppPaletteCommands({
   folderPath,
   gitChangeCount,
   language,
+  paneCount,
+  paneMaximized,
   settings,
   terminalOpen,
   updateInfo,
@@ -443,6 +448,48 @@ export function buildAppPaletteCommands({
       subtitle: activeFilePath ? "Close the current tab" : "No active file",
       keywords: ["remove"],
       disabled: !activeFilePath,
+    },
+    {
+      id: AXON_COMMANDS.SPLIT_EDITOR_RIGHT,
+      title: "Split Editor Right",
+      group: "Editor",
+      shortcut: "Cmd \\",
+      subtitle:
+        activeFilePath && paneCount < MAX_PANES
+          ? "Open the active file in a side by side pane"
+          : paneCount >= MAX_PANES
+            ? "Close a pane before splitting again"
+            : "Select a file first",
+      keywords: ["split", "pane", "side by side", "column"],
+      disabled: !activeFilePath || paneCount >= MAX_PANES,
+    },
+    {
+      id: AXON_COMMANDS.SPLIT_EDITOR_DOWN,
+      title: "Split Editor Down",
+      group: "Editor",
+      shortcut: "Cmd Shift \\",
+      subtitle:
+        activeFilePath && paneCount < MAX_PANES
+          ? "Open the active file in a stacked pane"
+          : paneCount >= MAX_PANES
+            ? "Close a pane before splitting again"
+            : "Select a file first",
+      keywords: ["split", "pane", "stacked", "row"],
+      disabled: !activeFilePath || paneCount >= MAX_PANES,
+    },
+    {
+      id: AXON_COMMANDS.TOGGLE_PANE_MAXIMIZE,
+      title: paneMaximized ? "Restore Active Pane" : "Maximize Active Pane",
+      group: "Editor",
+      shortcut: "Cmd Shift Enter",
+      subtitle:
+        paneCount > 1
+          ? paneMaximized
+            ? "Bring back the surrounding split panes"
+            : "Expand the active pane without closing other panes"
+          : "Split the editor before maximizing a pane",
+      keywords: ["maximize", "pane", "focus", "split", "restore"],
+      disabled: paneCount <= 1,
     },
     {
       id: AXON_COMMANDS.ASK_AXON,

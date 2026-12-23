@@ -94,6 +94,32 @@ export function useGlobalEditorShortcuts({
         return;
       }
 
+      // Match the physical Backslash key instead of event.key because Shift
+      // changes the produced character on many layouts. Cmd/Ctrl+\ opens a
+      // right split and adding Shift opens a stacked split below the pane.
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.code === "Backslash"
+      ) {
+        event.preventDefault();
+        runCommand(
+          event.shiftKey
+            ? AXON_COMMANDS.SPLIT_EDITOR_DOWN
+            : AXON_COMMANDS.SPLIT_EDITOR_RIGHT,
+        );
+        return;
+      }
+      if (
+        isZenShortcut(event) &&
+        event.shiftKey &&
+        event.key === "Enter"
+      ) {
+        event.preventDefault();
+        runCommand(AXON_COMMANDS.TOGGLE_PANE_MAXIMIZE);
+        return;
+      }
+
       if (event.key === "F12" && !event.shiftKey) {
         event.preventDefault();
         runCommand(AXON_COMMANDS.GO_TO_DEFINITION);

@@ -16,6 +16,7 @@ import {
   vi,
 } from "vitest";
 import type { Layout } from "@axon-editor/renderer/features/editor/lib/layout/types";
+import { createPaneNode } from "@axon-editor/renderer/features/editor/lib/layout/tree/layoutTree";
 import type {
   TabsHostRequest,
   TabsHostResult,
@@ -28,7 +29,8 @@ const reactTestEnvironment = globalThis as typeof globalThis & {
 
 const createLayout = (): Layout => ({
   activePaneId: "pane-main",
-  splitDirection: "horizontal",
+  root: createPaneNode("pane-main"),
+  maximizedPaneId: null,
   panes: [
     {
       id: "pane-main",

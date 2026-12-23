@@ -16,10 +16,15 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  ArrowRight,
+  Columns2,
   Copy,
+  Maximize2,
+  Minimize2,
   PanelRightClose,
   Pin,
   PinOff,
+  Rows2,
   Terminal as TerminalIcon,
   X,
 } from "lucide-react";
@@ -30,6 +35,7 @@ import {
   getTabTooltipLabel,
   isVirtualTabPath,
 } from "../../lib/layout/navigation/tabIdentity";
+import { type SplitDirection } from "../../lib/layout/types";
 
 export interface DragTabData {
   type: "tab";
@@ -65,6 +71,12 @@ interface Props {
     start: number;
     end: number;
   };
+  isMaximized?: boolean;
+  hasMultiplePanes?: boolean;
+  onTogglePaneMaximize?: () => void;
+  onSplitTab?: (direction: SplitDirection, filePath: string) => void;
+  onMoveTabToNextPane?: (filePath: string) => void;
+  onClosePane?: () => void;
 }
 
 interface ContextMenuState {
@@ -150,6 +162,9 @@ function SortableTab({
   );
 }
 
+// Tab actions live in a portal so the menu is not clipped by a narrow split
+// pane or the horizontal tab scroller. Split and move actions are optional so
+// terminal tabs can reuse the same shell without exposing editor pane controls.
 function ContextMenu({
   menu,
   openTabs,
@@ -158,6 +173,12 @@ function ContextMenu({
   pinnedTabs,
   onPinTab,
   onOpenInTerminal,
+  isMaximized,
+  hasMultiplePanes,
+  onTogglePaneMaximize,
+  onSplitTab,
+  onMoveTabToNextPane,
+  onClosePane,
 }: {
   menu: ContextMenuState;
   openTabs: string[];
@@ -166,6 +187,12 @@ function ContextMenu({
   pinnedTabs: string[];
   onPinTab: (path: string, pinned: boolean) => void;
   onOpenInTerminal?: (path: string) => void;
+  isMaximized?: boolean;
+  hasMultiplePanes?: boolean;
+  onTogglePaneMaximize?: () => void;
+  onSplitTab?: (direction: SplitDirection, filePath: string) => void;
+  onMoveTabToNextPane?: (filePath: string) => void;
+  onClosePane?: () => void;
 }) {
   const tabIndex = openTabs.indexOf(menu.path);
   const canCloseRight = tabIndex >= 0 && tabIndex < openTabs.length - 1;
@@ -200,6 +227,56 @@ function ContextMenu({
         <X size={13} />
         <span>Close</span>
       </button>
+      {onClosePane ? (
+        <button
+          type="button"
+          className={menuItemClass}
+          onClick={() => runAction(onClosePane)}
+        >
+          <PanelRightClose size={13} />
+          <span>Close pane</span>
+        </button>
+      ) : null}
+      {onSplitTab ? (
+        <>
+          <button
+            type="button"
+            className={menuItemClass}
+            onClick={() => runAction(() => onSplitTab("right", menu.path))}
+          >
+            <Columns2 size={13} />
+            <span>Split right</span>
+          </button>
+          <button
+            type="button"
+            className={menuItemClass}
+            onClick={() => runAction(() => onSplitTab("down", menu.path))}
+          >
+            <Rows2 size={13} />
+            <span>Split down</span>
+          </button>
+        </>
+      ) : null}
+      {onMoveTabToNextPane && hasMultiplePanes ? (
+        <button
+          type="button"
+          className={menuItemClass}
+          onClick={() => runAction(() => onMoveTabToNextPane(menu.path))}
+        >
+          <ArrowRight size={13} />
+          <span>Move to next pane</span>
+        </button>
+      ) : null}
+      {onTogglePaneMaximize && hasMultiplePanes ? (
+        <button
+          type="button"
+          className={menuItemClass}
+          onClick={() => runAction(onTogglePaneMaximize)}
+        >
+          {isMaximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          <span>{isMaximized ? "Restore pane" : "Maximize pane"}</span>
+        </button>
+      ) : null}
       <button
         type="button"
         className={menuItemClass}
@@ -291,6 +368,12 @@ export default function TabBar({
   onOpenInTerminal,
   paneId,
   nativeControlInset = { start: 0, end: 0 },
+  isMaximized = false,
+  hasMultiplePanes = false,
+  onTogglePaneMaximize,
+  onSplitTab,
+  onMoveTabToNextPane,
+  onClosePane,
 }: Props) {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
@@ -339,6 +422,10 @@ export default function TabBar({
     >
       <div
         className="axon-tab-strip flex h-9 items-stretch overflow-x-auto border-b border-[var(--axon-panel-border)] bg-[var(--axon-toolbar-background)]"
+        onDoubleClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          onTogglePaneMaximize?.();
+        }}
         style={
           {
             paddingLeft: nativeControlInset.start || undefined,
@@ -375,6 +462,12 @@ export default function TabBar({
             pinnedTabs={pinnedTabs}
             onPinTab={onPinTab}
             onOpenInTerminal={onOpenInTerminal}
+            isMaximized={isMaximized}
+            hasMultiplePanes={hasMultiplePanes}
+            onTogglePaneMaximize={onTogglePaneMaximize}
+            onSplitTab={onSplitTab}
+            onMoveTabToNextPane={onMoveTabToNextPane}
+            onClosePane={onClosePane}
           />
         ) : null}
       </div>

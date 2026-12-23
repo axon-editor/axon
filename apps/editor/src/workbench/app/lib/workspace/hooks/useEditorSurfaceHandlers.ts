@@ -3,10 +3,11 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import {
   openFileInPane,
   splitPane,
+  toggleMaximizedPane,
 } from "../../../../../renderer/features/editor/lib/layout/manager/layoutManager";
 import type {
   Layout,
@@ -175,11 +176,24 @@ export function useEditorSurfaceHandlers({
     });
   };
 
-  const handleSplit = (direction: SplitDirection, filePath?: string) => {
-    setLayout((prev) =>
-      splitPane(prev, prev.activePaneId, direction, filePath),
-    );
-  };
+  // Both handlers are forwarded into the command runner, which memoizes its
+  // dispatcher by callback identity. Wrapping them keeps unrelated workbench
+  // re-renders from tearing down the native menu command subscription.
+  const handleSplit = useCallback(
+    (direction: SplitDirection, filePath?: string) => {
+      setLayout((prev) =>
+        splitPane(prev, prev.activePaneId, direction, filePath),
+      );
+    },
+    [setLayout],
+  );
+
+  // Maximizing is intentionally scoped to the active pane here. Tab context
+  // actions can target any pane directly, while commands and shortcuts only
+  // know about the currently focused editor.
+  const handleTogglePaneMaximize = useCallback(() => {
+    setLayout((prev) => toggleMaximizedPane(prev, prev.activePaneId));
+  }, [setLayout]);
 
   const handleNewTerminal = () => {
     if (!requireTrustedWorkspace("Terminal")) return;
@@ -228,6 +242,7 @@ export function useEditorSurfaceHandlers({
     handleOpenPathInTerminal,
     handleOpenTabInTerminal,
     handleSplit,
+    handleTogglePaneMaximize,
     handleWorkspaceSearchResult,
   };
 }
