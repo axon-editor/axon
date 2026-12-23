@@ -14,6 +14,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   `@axon/tabs-api`;
 - host-managed terminal sessions through `api.terminals`, typed by
   `@axon/terminal-api`;
+- host agent prompts and registered extension tools through `api.agents`, typed
+  by `@axon/agent-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

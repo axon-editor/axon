@@ -6,6 +6,7 @@
 import fs from "fs";
 import { ipcMain, shell, webContents } from "electron";
 import {
+  AGENT_API_IPC_CHANNELS,
   EXTENSION_IPC_CHANNELS,
   TABS_IPC_CHANNELS,
   TERMINAL_API_IPC_CHANNELS,
@@ -28,6 +29,7 @@ import {
   configureTerminalHost,
   createTerminalHost,
 } from "../terminal/api/host/terminalHost";
+import { configureAgentHost, createAgentHost } from "../agent/api/host/agentHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -89,6 +91,39 @@ export function registerExtensionHandlers(
     // Data and exit events are accepted only from the renderer that owns the
     // session according to the host's ownership map.
     terminalHost.handleEvent(event.sender.id, payload);
+  });
+
+  const agentHost = createAgentHost({
+    sendToRenderer: (rendererId, request) => {
+      // Agent surface state lives in the renderer that owns the sidebar, so
+      // open, send, cancel, and conversation queries route to that window.
+      const target = webContents.fromId(rendererId);
+      if (!target || target.isDestroyed()) return false;
+      target.send(AGENT_API_IPC_CHANNELS.request, request);
+      return true;
+    },
+    listAgents: async () => {
+      const state = await extensionHostService.getState();
+      return state.extensions.flatMap((extension) =>
+        extension.contributes.agents.map((agent) => ({
+          id: agent.id,
+          title: agent.title,
+          description: agent.description,
+          view: agent.view,
+        })),
+      );
+    },
+  });
+  configureAgentHost(agentHost);
+  ipcMain.on(AGENT_API_IPC_CHANNELS.result, (event, payload) => {
+    // Sender matching prevents a stale agent response from resolving another
+    // window's pending request.
+    agentHost.handleResult(event.sender.id, payload);
+  });
+  ipcMain.on(AGENT_API_IPC_CHANNELS.event, (event, payload) => {
+    // Agent events are forwarded only when the host ownership map matches the
+    // renderer and extension that started the run.
+    agentHost.handleEvent(event.sender.id, payload);
   });
 
   const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

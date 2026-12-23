@@ -24,6 +24,7 @@ import AgentSidebarMessages from "../../conversation/components/AgentSidebarMess
 import { useAgentConversationSession } from "../../conversation/hooks/useAgentConversationSession";
 import AgentUsageBar from "../../usage/components/AgentUsageBar";
 import { useAgentSendMessage } from "../../conversation/hooks/useAgentSendMessage";
+import { useAgentSidebarController } from "../hooks/useAgentSidebarController";
 import AgentSidebarHeader from "../../header/components/AgentSidebarHeader";
 import { useAgentToolActions } from "../../tools/hooks/useAgentToolActions";
 import "../../../styles/agentPopups.css";
@@ -145,6 +146,13 @@ export default function AxonAgentSidebar(props: Props) {
     setBusy,
     setMessages,
     setPrompt,
+  });
+
+  useAgentSidebarController({
+    activeStreamId,
+    cancelActiveStream,
+    runAgent,
+    session,
   });
 
   useEffect(() => {

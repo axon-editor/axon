@@ -40,9 +40,7 @@ import {
 } from "../shared/ai/agentConversations";
 import { type EditorDiagnostic } from "../shared/editor/language/diagnostics/diagnostics";
 import { planningApi } from "./api/planning";
-import { extensionPreviewBridge } from "./extensions/preview";
-import { tabsBridge } from "./api/tabs";
-import { terminalApiBridge } from "./api/terminalApi";
+import { capabilityBridges } from "./bridges";
 import { type FolderChangeEvent } from "../shared/workspace/fs";
 import {
   type GitActionResult,
@@ -176,9 +174,7 @@ const EXTENSION_IPC_CHANNELS = {
 } as const;
 
 contextBridge.exposeInMainWorld("axon", {
-  ...extensionPreviewBridge,
-  ...tabsBridge,
-  ...terminalApiBridge,
+  ...capabilityBridges,
   platform: process.platform,
   isWindowFullScreen: (): Promise<boolean> =>
     ipcRenderer.invoke("window:isFullScreen"),

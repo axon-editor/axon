@@ -19,6 +19,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/previews-api` | Preview request, result, and registry contract |
 | `@axon/tabs-api` | Tab open, close, reveal, list, and active-tab contract |
 | `@axon/terminal-api` | Terminal profiles, sessions, input, resize, exit, and event contract |
+| `@axon/agent-api` | Host agent open, message, cancel, conversation metadata, tool, and event contract |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -61,7 +62,7 @@ It currently covers:
 | Agent tab tools | `AI_UI_TOOL_SPECS`, `runAgentUiTool` | `open_file`, `open_pdf`, and `close_file` let the agent operate tabs through shared path resolution |
 | Previews API | `MarkdownPreview`, `MarkdownPreviewTab`, `HtmlPreview`, `MediaPreview`, `PdfPreview`, `BinaryFilePreview` | Reusable preview renderers used by editor tabs, Git modals, Planning drawer, and Update modal |
 | HTML preview server | `HtmlPreviewServer` | Authenticated loopback server, static file serving, live reload events, console capture |
-| Agent API | `extensions/builtin/agent` | Chat sidebar, conversation persistence, tool cards, tool approval, UI tool execution, planning tools |
+| Agent API | `@axon/agent-api`, `extensions/builtin/agent`, main AI handlers | Chat sidebar, conversation persistence, tool cards, tool approval, extension tools, UI tool execution, planning tools |
 | Terminal API | `@axon/terminal-api`, terminal workbench, `platform/terminal`, PTY host | Terminal tabs, profiles, host-managed extension sessions, xterm rendering, websocket transport, replay and acknowledgements |
 | Workspace API | Sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
@@ -89,7 +90,7 @@ of defining every capability itself:
 | Previews API | `packages/previews-api` | Preview requests, results, host contract, built-in preview kinds |
 | Tabs API | `packages/tabs-api` | Open, close, reveal, inspect tabs and files |
 | Terminal API | `packages/terminal-api` | Profiles, session creation, input, resize, kill, events |
-| Agent API | future `packages/agent-api` | Agent registration, chat surface, tool invocation |
+| Agent API | `packages/agent-api` | Agent open, prompts, cancellation, conversation metadata, extension tools, events |
 | Workspace API | future `packages/workspace-api` | Files, search, roots, indexing, watchers |
 | Git API | future `packages/git-api` | Status, diff, history, branches, actions |
 | Settings API | future `packages/settings-api` | Read, update, preview settings |
@@ -102,9 +103,9 @@ of defining every capability itself:
 | Output API | future `packages/output-api` | Output entries and notifications |
 
 `AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
-`api.tabs` typed from `@axon/tabs-api`, and `api.terminals` typed from
-`@axon/terminal-api`. None of those capability request types live in
-`@axon/extension-api`.
+`api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
+`@axon/terminal-api`, and `api.agents` typed from `@axon/agent-api`. None of
+those capability request types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -350,3 +351,61 @@ export interface TerminalRegistry {
   one exit event with the reported exit code when available.
 - `onData` and `onExit` subscriptions return disposables, and deactivation
   removes profile providers and listeners.
+
+## Host-Owned Agent
+
+### Contract
+
+`@axon/agent-api` exports `AgentRegistry`:
+
+```ts
+export interface AgentRegistry {
+  listAgents(): Promise<AgentInfo[]>;
+  open(request?: AgentOpenRequest): Promise<AgentOpenResult>;
+  sendMessage(
+    request: AgentSendMessageRequest,
+  ): Promise<AgentSendMessageResult>;
+  cancel(request?: AgentCancelRequest): Promise<AgentActionResult>;
+  listConversations(): Promise<AgentConversationInfo[]>;
+  getActiveConversation(): Promise<AgentConversationInfo | null>;
+  registerTool(
+    definition: AgentToolDefinition,
+    handler: AgentToolHandler,
+  ): AgentDisposable;
+  onEvent(listener: (event: AgentEvent) => void): AgentDisposable;
+}
+```
+
+### Request Flow
+
+1. An extension calls `api.agents.open`, `sendMessage`, `cancel`,
+   `listConversations`, or `getActiveConversation`.
+2. `runtimeHost` attaches the originating renderer id and calls the main Agent
+   host.
+3. The main Agent host validates the request, sends `agent-api:request` to the
+   renderer, and waits for `agent-api:result`.
+4. `useAgentApiHost` opens the sidebar when needed and delegates to the sidebar
+   controller registered by `AxonAgentSidebar`.
+5. The sidebar starts or cancels runs through the existing host chat stream and
+   returns `conversationId` and `runId`.
+6. Extension-started runs forward scoped events through `agent-api:event`.
+7. Main checks run ownership before notifying that extension's event listeners.
+
+### Tools
+
+- `registerTool` stores a validated tool definition and handler through the main
+  agent tool registry.
+- Host tools keep reserved names such as planning, editor, and UI tool names.
+- The local agent loop and OpenCode MCP bridge both include registered extension
+  tools in their model tool catalog and route calls back through the registry.
+- Deactivation removes registered tools and event listeners.
+
+### Security and Scope
+
+- Extensions can cancel only runs they started and list only conversation
+  metadata for conversations created through the Agent API.
+- Events are scoped to runs started by the calling extension.
+- Extensions receive serializable events and tool results, never chat
+  components, provider clients, or `window.axon`.
+- Model provider selection, OpenCode session control, raw conversation message
+  mutation, and approval policy stay host-owned and out of this API pass.

@@ -658,6 +658,7 @@
   },
   "dependencies": {
     "@astrojs/language-server": "^2.16.10",
+    "@axon/agent-api": "file:../../packages/agent-api",
     "@axon/config": "file:../../packages/config",
     "@axon/extension-api": "file:../../packages/extension-api",
     "@axon/ipc": "file:../../packages/ipc",

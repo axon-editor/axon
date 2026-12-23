@@ -17,6 +17,7 @@ import { resolveExtensionPath } from "../../../paths";
 import { getExtensionPreviewHost } from "../../preview/previewHost";
 import { getTabsHost } from "../../../../tabs/host/tabsHost";
 import { getTerminalHost } from "../../../../terminal/api/host/terminalHost";
+import { getAgentHost } from "../../../../agent/api/host/agentHost";
 
 interface ExtensionInvocationContext {
   rendererId: number | null;
@@ -348,6 +349,79 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
         return tabsHost.getActive(rendererId);
       },
     },
+    agents: {
+      async listAgents() {
+        const agentHost = getAgentHost();
+        if (!agentHost) return [];
+        // Agent metadata comes from extension contributions, so a missing host
+        // behaves like an empty registry rather than failing discovery.
+        return agentHost.listAgents();
+      },
+      async open(request) {
+        const agentHost = getAgentHost();
+        if (!agentHost) {
+          return {
+            ok: false,
+            message: "The agent host is not configured.",
+          };
+        }
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return agentHost.open(record.extensionId, rendererId, request);
+      },
+      async sendMessage(request) {
+        const agentHost = getAgentHost();
+        if (!agentHost) {
+          return {
+            ok: false,
+            message: "The agent host is not configured.",
+          };
+        }
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return agentHost.sendMessage(record.extensionId, rendererId, request);
+      },
+      async cancel(request) {
+        const agentHost = getAgentHost();
+        if (!agentHost) {
+          return {
+            ok: false,
+            message: "The agent host is not configured.",
+          };
+        }
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return agentHost.cancel(record.extensionId, rendererId, request);
+      },
+      async listConversations() {
+        const agentHost = getAgentHost();
+        if (!agentHost) return [];
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return agentHost.listConversations(record.extensionId, rendererId);
+      },
+      async getActiveConversation() {
+        const agentHost = getAgentHost();
+        if (!agentHost) return null;
+        const rendererId =
+          extensionInvocationContext.getStore()?.rendererId ?? null;
+        return agentHost.getActiveConversation(record.extensionId, rendererId);
+      },
+      registerTool(definition, handler) {
+        const agentHost = getAgentHost();
+        if (!agentHost) {
+          throw new Error("The agent host is not configured.");
+        }
+        return agentHost.registerTool(record.extensionId, definition, handler);
+      },
+      onEvent(listener) {
+        const agentHost = getAgentHost();
+        if (!agentHost) {
+          throw new Error("The agent host is not configured.");
+        }
+        return agentHost.onEvent(record.extensionId, listener);
+      },
+    },
   };
 }
 
@@ -452,9 +526,10 @@ export async function deactivateRuntimeExtension(extensionId: string) {
     }
   }
 
-  // Drop terminal profile providers and event listeners even if the extension
-  // forgot to dispose its own subscriptions before deactivation.
+  // Drop terminal profile providers, agent tools, and event listeners even if
+  // the extension forgot to dispose its own subscriptions before deactivation.
   getTerminalHost()?.releaseExtension(extensionId);
+  getAgentHost()?.releaseExtension(extensionId);
 
   runtimeRecords.set(extensionId, {
     extensionId,

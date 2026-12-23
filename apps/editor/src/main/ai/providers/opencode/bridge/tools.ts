@@ -15,6 +15,7 @@ import { type EditorDiagnostic } from "../../../../../shared/editor/language/dia
 import { type AgentCommandController } from "../../../agent/agentCommandController";
 import { executeToolCall } from "../../../agent/agentLoop";
 import { type AgentPlanningAccess } from "../../../agent/planningAccess";
+import { listAgentToolDefinitions } from "../../../../agent/tools/registry";
 
 // OpenCode owns its own server loop, so Axon tools cross over through an MCP
 // server configured on the managed child. The bridge reuses the same executor
@@ -58,6 +59,7 @@ export function listOpenCodeMcpTools(): OpenCodeMcpTool[] {
     ...planningToolDefinitions(),
     ...AI_UI_TOOL_SPECS.map(aiUiToolDefinition),
     ...AI_EDITOR_TOOL_SPECS.map(aiEditorToolDefinition),
+    ...listAgentToolDefinitions(),
   ];
   return definitions.map(toMcpTool);
 }

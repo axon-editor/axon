@@ -62,6 +62,11 @@ import type {
   TerminalApiHostResult,
 } from "../../shared/terminal/terminalApi";
 import type { TerminalLaunchOptions } from "../../shared/terminal/terminalLaunch";
+import type {
+  AgentApiEventMessage,
+  AgentApiHostRequest,
+  AgentApiHostResult,
+} from "../../shared/agent/agentApi";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
   PlanningBoardItem,
@@ -600,6 +605,14 @@ declare global {
         result: TerminalApiHostResult,
       ) => void;
       reportTerminalApiEvent: (event: TerminalApiEvent) => void;
+      onAgentApiRequest: (
+        callback: (request: AgentApiHostRequest) => void,
+      ) => () => void;
+      reportAgentApiResult: (
+        requestId: string,
+        result: AgentApiHostResult,
+      ) => void;
+      reportAgentApiEvent: (message: AgentApiEventMessage) => void;
       setExtensionEnabled: (
         extensionId: string,
         enabled: boolean,

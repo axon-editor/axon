@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionPreviewOpenEvent } from "../../../../../shared/extensions/preview";
 import type { TabsHostRequest } from "../../../../../shared/tabs/tabs";
 import type { TerminalApiHostRequest } from "../../../../../shared/terminal/terminalApi";
+import type { AgentApiHostRequest } from "../../../../../shared/agent/agentApi";
 import {
   configureExtensionPreviewHost,
   createExtensionPreviewHost,
@@ -27,6 +28,10 @@ import {
   configureTerminalHost,
   createTerminalHost,
 } from "../../../../terminal/api/host/terminalHost";
+import {
+  configureAgentHost,
+  createAgentHost,
+} from "../../../../agent/api/host/agentHost";
 import {
   activateRuntimeExtension,
   deactivateRuntimeExtension,
@@ -88,6 +93,7 @@ beforeEach(() => {
   configureExtensionPreviewHost(null);
   configureTabsHost(null);
   configureTerminalHost(null);
+  configureAgentHost(null);
   // runtimeHost loads extension entrypoints with CommonJS require because the
   // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
   // test-scoped require implementation for the fixture extension.
@@ -101,6 +107,7 @@ afterEach(async () => {
   configureExtensionPreviewHost(null);
   configureTabsHost(null);
   configureTerminalHost(null);
+  configureAgentHost(null);
   vi.unstubAllGlobals();
   for (const directoryPath of tempPaths.splice(0)) {
     fs.rmSync(directoryPath, { recursive: true, force: true });
@@ -296,6 +303,65 @@ describe("runtime extension previews", () => {
         title: "workspace",
         cwd: "/workspace",
       },
+    });
+  });
+
+  it("routes agent message requests through the agent host", async () => {
+    const extensionPath = createTempDirectory("axon-extension-agent-");
+    fs.writeFileSync(
+      path.join(extensionPath, "extension.js"),
+      [
+        "exports.activate = (context, api) => {",
+        "  context.subscriptions.push(",
+        '    api.commands.registerCommand("test.agent", (request) => api.agents.sendMessage(request)),',
+        "  );",
+        "};",
+      ].join("\n"),
+    );
+    const extension = createExtension(extensionPath);
+    const sent: {
+      rendererId: number | null;
+      request: AgentApiHostRequest | null;
+    } = { rendererId: null, request: null };
+    const agentHost = createAgentHost({
+      sendToRenderer: (rendererId, request) => {
+        sent.rendererId = rendererId;
+        sent.request = request;
+        queueMicrotask(() => {
+          agentHost.handleResult(rendererId, {
+            requestId: request.requestId,
+            result: {
+              ok: true,
+              message: "Started agent run.",
+              conversationId: "conversation-1",
+              runId: "run-1",
+            },
+          });
+        });
+        return true;
+      },
+      listAgents: async () => [],
+    });
+    configureAgentHost(agentHost);
+
+    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+    const result = await executeRuntimeCommand(
+      "test.agent",
+      [{ prompt: "Explain this file" }],
+      RENDERER_ID,
+    );
+
+    expect(sent.rendererId).toBe(RENDERER_ID);
+    expect(sent.request).toMatchObject({
+      operation: "sendMessage",
+      extensionId: EXTENSION_ID,
+      request: { prompt: "Explain this file" },
+    });
+    expect(result).toEqual({
+      ok: true,
+      message: "Started agent run.",
+      conversationId: "conversation-1",
+      runId: "run-1",
     });
   });
 });

@@ -5,6 +5,7 @@
 
 /// <reference lib="es2022" />
 
+import { type AgentRegistry } from "@axon/agent-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type TabsRegistry } from "@axon/tabs-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
@@ -86,6 +87,9 @@ export interface AxonExtensionApi {
   // Tabs are owned by @axon/tabs-api and routed to the renderer that invoked
   // the extension command. Extensions never mutate layout state directly.
   tabs: TabsRegistry;
+  // Agents are owned by @axon/agent-api; the host owns chat UI, conversations,
+  // tool approvals, and provider routing.
+  agents: AgentRegistry;
 }
 
 export interface AxonExtensionModule {

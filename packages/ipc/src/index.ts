@@ -40,3 +40,12 @@ export const TERMINAL_API_IPC_CHANNELS = {
 
 export type TerminalApiIpcChannel =
   (typeof TERMINAL_API_IPC_CHANNELS)[keyof typeof TERMINAL_API_IPC_CHANNELS];
+
+export const AGENT_API_IPC_CHANNELS = {
+  request: "agent-api:request",
+  result: "agent-api:result",
+  event: "agent-api:event",
+} as const;
+
+export type AgentApiIpcChannel =
+  (typeof AGENT_API_IPC_CHANNELS)[keyof typeof AGENT_API_IPC_CHANNELS];

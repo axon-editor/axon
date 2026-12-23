@@ -55,6 +55,13 @@ interface Params {
   setPrompt: Dispatch<SetStateAction<string>>;
 }
 
+export interface AgentSendMessageOutcome {
+  ok: boolean;
+  message: string;
+  conversationId?: string;
+  runId?: string;
+}
+
 // Sending owns the message ids, the greeting shortcut, the Git diff context,
 // and the stream handshake. Keeping it out of the sidebar component means the
 // surface only wires state to UI instead of also implementing the send flow.
@@ -79,9 +86,18 @@ export function useAgentSendMessage({
   setMessages,
   setPrompt,
 }: Params) {
-  return async (nextAction = action, nextPrompt = prompt) => {
+  return async (
+    nextAction = action,
+    nextPrompt = prompt,
+  ): Promise<AgentSendMessageOutcome> => {
     const finalPrompt = nextPrompt.trim() || defaultPromptForAction(nextAction);
-    if (!finalPrompt || busy || !canChat || !conversationReady) return;
+    if (!finalPrompt || busy || !canChat || !conversationReady) {
+      return {
+        ok: false,
+        message: busy ? "Agent is busy." : "Agent is not ready.",
+        conversationId,
+      };
+    }
 
     selectAction(nextAction);
 
@@ -112,7 +128,11 @@ export function useAgentSendMessage({
         },
       ]);
       setBusy(false);
-      return;
+      return {
+        ok: true,
+        message: "Handled greeting.",
+        conversationId,
+      };
     }
 
     const assistantMessageId = Date.now() + 1;
@@ -170,7 +190,11 @@ export function useAgentSendMessage({
         ),
       );
       setBusy(false);
-      return;
+      return {
+        ok: false,
+        message: chatStartErrorMessage(error),
+        conversationId,
+      };
     }
 
     if (!started.success) {
@@ -185,9 +209,19 @@ export function useAgentSendMessage({
         ),
       );
       setBusy(false);
-      return;
+      return {
+        ok: false,
+        message: started.message ?? "Axon Agent could not start.",
+        conversationId,
+      };
     }
 
     beginStream(started.requestId, assistantMessageId);
+    return {
+      ok: true,
+      message: "Started agent run.",
+      conversationId,
+      runId: started.requestId,
+    };
   };
 }

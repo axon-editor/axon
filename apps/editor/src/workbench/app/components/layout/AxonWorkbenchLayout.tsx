@@ -31,6 +31,7 @@ import ZenCommandLine from "../zen/ZenCommandLine";
 import { useZenTransition } from "../../lib/ui/useZenTransition";
 import { openGitCommitDiff } from "@axon-builtin-git/git/lib/gitGraphTab";
 import { runAgentUiTool } from "@axon-builtin-agent/lib/actions/agentToolActions";
+import { useAgentApiHost } from "@axon-editor/workbench/contrib/agent/host/useAgentApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -223,6 +224,10 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
   ]);
   const shouldShowAgentSidebar =
     settings.ai.enabled && agentSidebarOpen && !!agentContribution;
+  useAgentApiHost({
+    folderPath,
+    setAgentSidebarOpen,
+  });
   const canShowSpotify = !!spotifyContribution;
   // Virtual tabs such as the Planning board have axon:// paths that the main
   // process workspace guard rejects. The agent only understands real files, so

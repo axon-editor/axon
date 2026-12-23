@@ -46,6 +46,12 @@ import {
 } from "../../../shared/ai/planningTools";
 import { type SavePlanningDocumentInput } from "../../../shared/planning/planning";
 import { runBoardTool } from "./planning/board/runBoardTool";
+import {
+  getAgentToolDefinition,
+  hasAgentTool,
+  listAgentToolDefinitions,
+  runAgentTool,
+} from "../../agent/tools/registry";
 
 // Local models often need several search and read rounds before they can answer
 // a project question. Four rounds stopped the agent mid-investigation and made
@@ -232,6 +238,7 @@ async function runLoop(input: {
       ...AI_UI_TOOL_SPECS.map(aiUiToolDefinition),
       ...aiEditorToolDefinitions(),
       ...(planning ? planningToolDefinitions() : []),
+      ...listAgentToolDefinitions(),
     ];
 
     let messages = request.messages ? [...request.messages] : [];
@@ -792,6 +799,42 @@ export async function executeToolCall(input: {
       status: toolFinishStatus(editorSpec.title, { ok: true }),
     });
     return result;
+  }
+
+  if (hasAgentTool(name)) {
+    const definition = getAgentToolDefinition(name);
+    const tool: AiToolCall = {
+      id,
+      name,
+      kind: "ui",
+      title: definition?.title ?? name,
+      arguments: args,
+    };
+    // Extension tools are host-routed like UI tools. The host emits proposal
+    // and start events so the chat timeline still shows one tool card, then
+    // runs the handler through the extension host boundary.
+    send({
+      requestId,
+      type: "status",
+      status: toolStartStatus(tool.title, false),
+    });
+    send({ requestId, type: "tool-proposed", tool });
+    send({ requestId, type: "tool-started", tool });
+    const result = await runAgentTool(name, id, args);
+    const uiResult: AiUiToolResult = {
+      callId: id,
+      ok: result.ok,
+      message: result.message,
+      result: result.result ? toolPreview(result.result) : undefined,
+    };
+    send({ requestId, type: "tool-result", tool, toolResult: uiResult });
+    send({
+      requestId,
+      type: "status",
+      status: toolFinishStatus(tool.title, uiResult),
+    });
+    if (result.ok) return result.result ?? result.message ?? `Executed ${name}.`;
+    return `Running ${name} failed: ${result.message ?? "unknown error"}`;
   }
 
   if (!workspaceTools.has(name) || !folderPath) {

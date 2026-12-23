@@ -10,6 +10,39 @@ import type { AxonExtensionModule } from "@axon/extension-api" with {
 const extension: AxonExtensionModule = {
   activate(context, api) {
     context.subscriptions.push(
+      api.commands.registerCommand("examples.runtime.askAgent", (prompt) => {
+        const message =
+          typeof prompt === "string" && prompt.trim().length > 0
+            ? prompt
+            : "Summarize this workspace.";
+        // The host owns the chat surface and conversation state. The extension
+        // only supplies the prompt and receives serializable run metadata.
+        return api.agents.sendMessage({ prompt: message });
+      }),
+    );
+
+    context.subscriptions.push(
+      api.agents.registerTool(
+        {
+          name: "examples_echo",
+          title: "Echo",
+          description: "Echoes a string back to the host agent.",
+          parameters: {
+            text: { type: "string", description: "Text to echo." },
+          },
+          required: ["text"],
+        },
+        (call) => ({
+          ok: true,
+          result:
+            typeof call.arguments.text === "string"
+              ? call.arguments.text
+              : "",
+        }),
+      ),
+    );
+
+    context.subscriptions.push(
       api.commands.registerCommand("examples.runtime.openTerminal", (cwd) => {
         // Terminal sessions are host-owned. The extension supplies the profile
         // and optional cwd, while Axon creates the tab, PTY, and websocket.

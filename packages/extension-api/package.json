@@ -15,6 +15,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@axon/agent-api": "file:../agent-api",
     "@axon/previews-api": "file:../previews-api",
     "@axon/tabs-api": "file:../tabs-api",
     "@axon/terminal-api": "file:../terminal-api"
