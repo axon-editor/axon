@@ -13,9 +13,9 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  ClipboardItem,
   dialog,
   ipcMain,
-  nativeImage,
   shell,
 } from "electron";
 import {
@@ -247,13 +247,19 @@ export function registerAppHandlers({
   });
 
   ipcMain.handle("clipboard:writeText", async (_event, text: string) => {
-    clipboard.writeText(text);
+    await clipboard.writeText(text);
   });
 
   ipcMain.handle("clipboard:writeImage", async (_event, dataUrl: string) => {
-    const image = nativeImage.createFromBuffer(decodeSnapshotPng(dataUrl));
-    if (image.isEmpty()) throw new Error("The generated snapshot is empty.");
-    clipboard.writeImage(image);
+    const png = decodeSnapshotPng(dataUrl);
+    // Electron 44 replaced writeImage() with the web-style ClipboardItem API,
+    // so snapshot bytes are written as a PNG Blob instead of a nativeImage.
+    if (png.length === 0) throw new Error("The generated snapshot is empty.");
+    await clipboard.write([
+      new ClipboardItem({
+        "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }),
+      }),
+    ]);
   });
 
   ipcMain.handle(

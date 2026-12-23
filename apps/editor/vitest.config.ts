@@ -160,6 +160,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    setupFiles: [path.resolve(__dirname, "test", "setup.ts")],
     include: [
       "src/**/*.test.{ts,tsx}",
       "../../extensions/builtin/agent/workbench/**/*.test.{ts,tsx}",
