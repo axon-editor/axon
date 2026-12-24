@@ -5,8 +5,6 @@
 
 import path from "path";
 import url from "url";
-import { BrowserWindow } from "electron";
-import { type EditorDiagnostic } from "../../shared/editor/language/diagnostics/diagnostics";
 import {
   LANGUAGE_SERVER_BY_MONACO_LANGUAGE_ID,
   type LanguageServerDocumentSyncRequest,
@@ -25,24 +23,17 @@ import {
   writeLanguageServerMessage,
 } from "./session/session";
 import { isTypeScriptProjectConfig } from "./discovery/typescriptProjects";
+import {
+  publishLanguageServerDiagnostics,
+  pullWorkspaceLanguageServerDiagnostics,
+  refreshWorkspaceLanguageServerDiagnosticsForSessions,
+  scheduleDocumentDiagnosticsPull,
+} from "./features/diagnostics/diagnostics";
 
 export const activeLanguageServers = new Map<string, LanguageServerSession>();
 export const activeLanguageServerFailures = new Map<
   string,
   { message: string; timestamp: number }
->();
-const diagnosticsDebounceTimers = new Map<
-  string,
-  ReturnType<typeof setTimeout>
->();
-const pendingDiagnosticsByFile = new Map<
-  string,
-  {
-    folderPath: string;
-    filePath: string;
-    serverId: string;
-    diagnostics: EditorDiagnostic[];
-  }
 >();
 export const stoppingLanguageServerKeys = new Set<string>();
 export const warmingLanguageServerKeys = new Set<string>();
@@ -58,26 +49,6 @@ const lspWatchedFileChangeTypes = {
   change: 2,
   delete: 3,
 } as const;
-
-function diagnosticsPendingKey(input: {
-  folderPath: string;
-  serverId: string;
-  filePath: string;
-}) {
-  return `${input.folderPath}::${input.serverId}::${input.filePath}`;
-}
-
-export function clearPendingDiagnosticsForSession(
-  session: LanguageServerSession,
-) {
-  const prefix = `${session.folderPath}::${session.id}::`;
-  for (const [key, timer] of diagnosticsDebounceTimers) {
-    if (!key.startsWith(prefix)) continue;
-    clearTimeout(timer);
-    diagnosticsDebounceTimers.delete(key);
-    pendingDiagnosticsByFile.delete(key);
-  }
-}
 
 function isPathInsideWorkspace(filePath: string, folderPath: string) {
   const normalizedFile = path.resolve(filePath);
@@ -409,6 +380,7 @@ export function syncLanguageServerDocument(
       },
     });
     session.syncedDocuments.set(uri, { version: 1, languageId });
+    scheduleDocumentDiagnosticsPull(session, request.filePath, uri);
     return uri;
   }
 
@@ -434,6 +406,7 @@ export function syncLanguageServerDocument(
       version: existingDocument.version + 1,
       languageId,
     });
+    scheduleDocumentDiagnosticsPull(session, request.filePath, uri);
     return uri;
   }
 
@@ -449,6 +422,7 @@ export function syncLanguageServerDocument(
     version: nextVersion,
     languageId: existingDocument.languageId,
   });
+  scheduleDocumentDiagnosticsPull(session, request.filePath, uri);
   return uri;
 }
 
@@ -679,6 +653,15 @@ async function handleLanguageServerRequest(
     return;
   }
 
+  if (method === "workspace/diagnostic/refresh") {
+    // Pull servers ask the client to re-request diagnostics after indexing or
+    // configuration changes. Acknowledge first because the server is waiting on
+    // this response, then start the workspace pull asynchronously.
+    writeLanguageServerResponse(session, id, null);
+    void pullWorkspaceLanguageServerDiagnostics(session);
+    return;
+  }
+
   if (
     method === "window/workDoneProgress/create" ||
     method === "client/registerCapability" ||
@@ -696,146 +679,17 @@ async function handleLanguageServerRequest(
   writeLanguageServerResponse(session, id, null);
 }
 
-function publishLanguageServerDiagnostics(
-  session: LanguageServerSession,
-  params: unknown,
-) {
-  if (!params || typeof params !== "object") return;
-  const diagnosticParams = params as {
-    uri?: unknown;
-    diagnostics?: unknown;
-  };
-  if (
-    typeof diagnosticParams.uri !== "string" ||
-    !Array.isArray(diagnosticParams.diagnostics)
-  ) {
-    return;
-  }
-
-  let filePath = "";
-  try {
-    filePath = url.fileURLToPath(diagnosticParams.uri);
-  } catch {
-    return;
-  }
-
-  const diagnostics = diagnosticParams.diagnostics
-    .map((diagnostic): EditorDiagnostic | null => {
-      if (!diagnostic || typeof diagnostic !== "object") return null;
-      const rawDiagnostic = diagnostic as {
-        message?: unknown;
-        severity?: unknown;
-        source?: unknown;
-        code?: unknown;
-        range?: {
-          start?: { line?: unknown; character?: unknown };
-          end?: { line?: unknown; character?: unknown };
-        };
-      };
-      if (typeof rawDiagnostic.message !== "string") return null;
-
-      const line =
-        typeof rawDiagnostic.range?.start?.line === "number"
-          ? rawDiagnostic.range.start.line + 1
-          : 1;
-      const column =
-        typeof rawDiagnostic.range?.start?.character === "number"
-          ? rawDiagnostic.range.start.character + 1
-          : 1;
-      const endLine =
-        typeof rawDiagnostic.range?.end?.line === "number"
-          ? rawDiagnostic.range.end.line + 1
-          : line;
-      const endColumn =
-        typeof rawDiagnostic.range?.end?.character === "number"
-          ? rawDiagnostic.range.end.character + 1
-          : column + 1;
-      const severity = normalizeLanguageServerDiagnosticSeverity(
-        rawDiagnostic.severity,
-      );
-      const source =
-        typeof rawDiagnostic.source === "string"
-          ? rawDiagnostic.source
-          : `lsp:${session.id}`;
-
-      return {
-        id: `${source}:${filePath}:${line}:${column}:${severity}:${rawDiagnostic.message}`,
-        path: filePath,
-        message: rawDiagnostic.message,
-        line,
-        column,
-        endLine: Math.max(line, endLine),
-        endColumn: Math.max(column + 1, endColumn),
-        code:
-          typeof rawDiagnostic.code === "string" ||
-          typeof rawDiagnostic.code === "number"
-            ? rawDiagnostic.code
-            : undefined,
-        severity,
-        source,
-      };
-    })
-    .filter(
-      (diagnostic): diagnostic is EditorDiagnostic => diagnostic !== null,
-    );
-
-  const pendingKey = diagnosticsPendingKey({
-    folderPath: session.folderPath,
-    serverId: session.id,
-    filePath,
-  });
-  // Language servers can publish diagnostics on nearly every keystroke. I keep
-  // only the latest payload per server/file pair and send it after a short
-  // debounce so Monaco marker updates do not compete with typing and document
-  // sync while the user is mid-edit.
-  pendingDiagnosticsByFile.set(pendingKey, {
-    folderPath: session.folderPath,
-    filePath,
-    serverId: session.id,
-    diagnostics,
-  });
-  const existingTimer = diagnosticsDebounceTimers.get(pendingKey);
-  if (existingTimer) clearTimeout(existingTimer);
-
-  diagnosticsDebounceTimers.set(
-    pendingKey,
-    setTimeout(() => {
-      diagnosticsDebounceTimers.delete(pendingKey);
-      const latest = pendingDiagnosticsByFile.get(pendingKey);
-      pendingDiagnosticsByFile.delete(pendingKey);
-      if (!latest) return;
-
-      // Fan-out still happens to every live BrowserWindow because Axon can have
-      // multiple windows open, but the fan-out is now paid once per debounce
-      // window instead of once per raw LSP publish.
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
-          try {
-            window.webContents.send("lsp:diagnostics", latest);
-          } catch {
-            // Diagnostics can arrive while the app is closing. Dropping one late
-            // publish is safe; letting it crash the main process is not.
-          }
-        }
-      }
-    }, 80),
+// Feature callers use this module as the LSP facade. The active session lookup
+// stays here because the diagnostics module must not import this module back,
+// otherwise startup would form a circular dependency between transport and
+// feature routing.
+export const refreshWorkspaceLanguageServerDiagnostics = (
+  folderPath: string,
+) =>
+  refreshWorkspaceLanguageServerDiagnosticsForSessions(
+    activeLanguageServers.values(),
+    folderPath,
   );
-}
-
-function normalizeLanguageServerDiagnosticSeverity(
-  severity: unknown,
-): EditorDiagnostic["severity"] {
-  switch (severity) {
-    case 1:
-      return "error";
-    case 2:
-      return "warning";
-    case 3:
-      return "info";
-    default:
-      return "hint";
-  }
-}
 
 export {
   getReadyLanguageServerSession,

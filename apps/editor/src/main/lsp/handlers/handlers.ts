@@ -17,6 +17,7 @@ import {
   formatLanguageServerDocument,
   getLanguageServerSignatureHelp,
   getLanguageServerStatus,
+  refreshWorkspaceLanguageServerDiagnostics,
   renameLanguageServerSymbol,
   startLanguageServerForLanguage,
   startRelevantLanguageServers,
@@ -33,6 +34,7 @@ import {
   type LanguageServerCompletionResult,
   type LanguageServerDefinitionRequest,
   type LanguageServerDefinitionResult,
+  type LanguageServerDiagnosticsRefreshResult,
   type LanguageServerDocumentSyncRequest,
   type LanguageServerExecuteCommandRequest,
   type LanguageServerExecuteCommandResult,
@@ -148,6 +150,34 @@ export function registerLspHandlers(
         authorizedFolder,
         request.languageId,
       );
+    },
+  );
+
+  ipcMain.handle(
+    "lsp:refreshDiagnostics",
+    async (
+      event,
+      folderPath: string,
+    ): Promise<LanguageServerDiagnosticsRefreshResult> => {
+      if (!folderPath || !fs.existsSync(folderPath)) {
+        return {
+          ok: false,
+          message: "Open a workspace before refreshing language diagnostics.",
+          serverIds: [],
+        };
+      }
+
+      const authorizedFolder = authorizeRoot(event.sender.id, folderPath);
+      const settings = await readSettingsForFolder(authorizedFolder);
+      if (!settings.lsp.enabled) {
+        return {
+          ok: true,
+          message: "Language servers are disabled in settings.",
+          serverIds: [],
+        };
+      }
+
+      return refreshWorkspaceLanguageServerDiagnostics(authorizedFolder);
     },
   );
 

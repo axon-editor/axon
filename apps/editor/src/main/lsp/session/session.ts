@@ -8,6 +8,7 @@ import { type ChildProcessWithoutNullStreams } from "child_process";
 import fs from "fs";
 import path from "path";
 import {
+  type LanguageServerDiagnosticProvider,
   type LanguageServerDocumentSyncRequest,
   type LanguageServerId,
   type LanguageServerSemanticTokensProvider,
@@ -39,6 +40,10 @@ export interface LanguageServerSession {
   stderr: string;
   stdoutBuffer: Buffer;
   semanticTokensProvider: LanguageServerSemanticTokensProvider | null;
+  // Servers advertise pull diagnostics through `diagnosticProvider`. Keeping
+  // the normalized capability on the session lets sync and refresh paths skip
+  // unsupported servers without waiting for a JSON-RPC error on every request.
+  diagnosticProvider: LanguageServerDiagnosticProvider | null;
   pendingRequests: Map<
     number,
     {
@@ -626,6 +631,42 @@ export function writeLanguageServerMessage(
     `Content-Length: ${Buffer.byteLength(body, "utf-8")}\r\n\r\n${body}`,
   );
 }
+
+// Requests live in the session module because diagnostics pull, semantic
+// tokens, and feature requests all need the same pending-request lifecycle.
+// Keeping one implementation here prevents the diagnostics path from creating a
+// circular import through lifecycle just to send a JSON-RPC request.
+export const requestLanguageServer = (
+  session: LanguageServerSession,
+  method: string,
+  params: unknown,
+  timeoutMs = 4500,
+) => {
+  session.requestId += 1;
+  const id = session.requestId;
+
+  return new Promise<unknown>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      session.pendingRequests.delete(id);
+      reject(new Error(`${session.id} ${method} timed out.`));
+    }, timeoutMs);
+
+    session.pendingRequests.set(id, { resolve, reject, timeout });
+
+    try {
+      writeLanguageServerMessage(session, {
+        jsonrpc: "2.0",
+        id,
+        method,
+        params,
+      });
+    } catch (err) {
+      clearTimeout(timeout);
+      session.pendingRequests.delete(id);
+      reject(err instanceof Error ? err : new Error(`${method} failed.`));
+    }
+  });
+};
 
 export function rejectLanguageServerPendingRequests(
   session: LanguageServerSession,

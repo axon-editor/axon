@@ -5,19 +5,12 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { AxonAppView } from "./AxonAppView";
 import { writeFile, type FileNode } from "../../renderer/shared/lib/backend/api";
-import {
-  clearLanguageServerDiagnosticsFromMonaco,
-  collectEditorDiagnostics,
-  type EditorDiagnostic,
-} from "@axon-builtin-problems/lib/diagnostics";
+import { type EditorDiagnostic } from "@axon-builtin-problems/lib/diagnostics";
 import { AXON_PROBLEMS_TAB_PATH } from "@axon-builtin-problems/lib/problemsTab";
 import { resolveSettingsWorkbenchContribution } from "@axon-builtin-settings/lib/contribution";
 import { useAgentDiagnosticsExport } from "@axon-builtin-problems/lib/useAgentDiagnosticsExport";
-import {
-  capDiagnostics,
-  MAX_PROJECT_DIAGNOSTICS,
-  type LspDiagnosticsByFile,
-} from "@axon-builtin-problems/lib/diagnosticCache";
+import { type LspDiagnosticsByFile } from "@axon-builtin-problems/lib/diagnosticCache";
+import { useProjectDiagnostics } from "./lib/workspace/diagnostics/useProjectDiagnostics";
 import {
   createWelcomeLayout,
   createInitialLayout,
@@ -329,35 +322,15 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     folderPath,
     setGitStatus,
   });
-  const refreshProjectDiagnostics = useCallback(async () => {
-    setProjectDiagnostics([]);
-    setLspDiagnosticsByFile({});
-    clearLanguageServerDiagnosticsFromMonaco();
-    setMonacoDiagnostics(collectEditorDiagnostics());
-    if (!folderPath) {
-      appendOutput("diagnostics", "Skipped project diagnostics: no workspace.");
-      return;
-    }
-    appendOutput("diagnostics", `Checking ${folderPath}`);
-    try {
-      const nextDiagnostics =
-        await window.axon.getProjectDiagnostics(folderPath);
-      setProjectDiagnostics(
-        capDiagnostics(nextDiagnostics, MAX_PROJECT_DIAGNOSTICS),
-      );
-      appendOutput(
-        "diagnostics",
-        nextDiagnostics.length === 0
-          ? "Project diagnostics completed with no errors."
-          : `Project diagnostics found ${nextDiagnostics.length} issue${nextDiagnostics.length === 1 ? "" : "s"}.`,
-        nextDiagnostics.length === 0 ? "success" : "warning",
-      );
-    } catch (err) {
-      console.error("failed to load project diagnostics:", err);
-      appendOutput("diagnostics", "Project diagnostics failed.", "error");
-      setProjectDiagnostics([]);
-    }
-  }, [appendOutput, folderPath]);
+  const { refreshProjectDiagnostics, scheduleProjectDiagnostics } =
+    useProjectDiagnostics({
+      appendOutput,
+      folderPath,
+      lspEnabled: settings.lsp.enabled,
+      setProjectDiagnostics,
+      settingsHydrated,
+      workspaceTrusted,
+    });
   const {
     handleFileSelect,
     handleFolderChange,
@@ -796,7 +769,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     layout,
     lspDiagnosticsByFile,
     refreshGitStatus,
-    refreshProjectDiagnostics,
+    scheduleProjectDiagnostics,
     restoreStartedRef,
     runCommand,
     sessionReady,

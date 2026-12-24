@@ -20,7 +20,6 @@ import {
 import {
   activeLanguageServerFailures,
   activeLanguageServers,
-  clearPendingDiagnosticsForSession,
   getManagedLanguageServerSpawnEnvironment,
   handleLanguageServerPayload,
   LANGUAGE_SERVER_COMPLETION_WARMUP_POLL_MS,
@@ -37,6 +36,11 @@ import {
   warmingLanguageServerKeys,
 } from "../../features";
 import {
+  clearPendingDiagnosticsForSession,
+  normalizeDiagnosticProvider,
+  pullWorkspaceLanguageServerDiagnostics,
+} from "../diagnostics/diagnostics";
+import {
   canRunCommand,
   emitLanguageServerLog,
   getLanguageServerInitializationOptions,
@@ -44,6 +48,7 @@ import {
   notifyLanguageServerConfiguration,
   readLanguageServerMessages,
   rejectLanguageServerPendingRequests,
+  requestLanguageServer,
   resolveCommandPath,
   resolveLanguageServerCommand,
   type LanguageServerSession,
@@ -150,37 +155,9 @@ export async function getReadyOrWarmLanguageServerSession(request: {
   return { ok: true as const, message: "", session };
 }
 
-export function requestLanguageServer(
-  session: LanguageServerSession,
-  method: string,
-  params: unknown,
-  timeoutMs = 4500,
-) {
-  session.requestId += 1;
-  const id = session.requestId;
-
-  return new Promise<unknown>((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      session.pendingRequests.delete(id);
-      reject(new Error(`${session.id} ${method} timed out.`));
-    }, timeoutMs);
-
-    session.pendingRequests.set(id, { resolve, reject, timeout });
-
-    try {
-      writeLanguageServerMessage(session, {
-        jsonrpc: "2.0",
-        id,
-        method,
-        params,
-      });
-    } catch (err) {
-      clearTimeout(timeout);
-      session.pendingRequests.delete(id);
-      reject(err instanceof Error ? err : new Error(`${method} failed.`));
-    }
-  });
-}
+// Re-exported here so existing feature modules can keep importing the request
+// helper from the lifecycle boundary while the implementation lives in session.
+export { requestLanguageServer };
 
 function normalizeSemanticTokensProvider(
   initializeResult: unknown,
@@ -331,6 +308,13 @@ async function initializeLanguageServer(session: LanguageServerSession) {
               valueSet: [1, 2],
             },
           },
+          diagnostic: {
+            // Pull diagnostics are optional per server. Advertising support
+            // lets LSP 3.17 servers return full diagnostics on demand and
+            // request workspace refresh when their project state changes.
+            dynamicRegistration: false,
+            relatedDocumentSupport: false,
+          },
           completion: {
             completionItem: {
               documentationFormat: ["markdown", "plaintext"],
@@ -411,6 +395,11 @@ async function initializeLanguageServer(session: LanguageServerSession) {
         workspace: {
           configuration: true,
           workspaceFolders: true,
+          diagnostics: {
+            // Servers that support workspace pull diagnostics can ask Axon to
+            // re-request results after indexing or configuration changes.
+            refreshSupport: true,
+          },
           // The folder watcher below sends didChangeWatchedFiles for files that
           // are not open in Monaco. Advertising the capability keeps language
           // servers such as gopls, tsserver, and clangd aware that Axon can
@@ -428,6 +417,8 @@ async function initializeLanguageServer(session: LanguageServerSession) {
       if (session.disposed) return;
       session.semanticTokensProvider =
         normalizeSemanticTokensProvider(initializeResult);
+      session.diagnosticProvider =
+        normalizeDiagnosticProvider(initializeResult);
       notifyLanguageServer(session, "initialized", {});
       void notifyLanguageServerConfiguration(session, notifyLanguageServer);
 
@@ -453,6 +444,10 @@ async function initializeLanguageServer(session: LanguageServerSession) {
       }
       session.pendingDocumentSyncs.clear();
       emitLanguageServerLog(session, "info", `${session.id} initialized.`);
+      // A pull-capable server can populate diagnostics for the whole workspace
+      // right after initialization. Kick that off without blocking readiness
+      // so Problems fills while the user is already able to edit.
+      void pullWorkspaceLanguageServerDiagnostics(session);
     })
     .catch((err) => {
       console.error("[LSP INIT FAIL]", session.id, err.message, session.stderr);
@@ -568,6 +563,7 @@ function startLanguageServerDefinitionOnce(
           stderr: "",
           stdoutBuffer: Buffer.alloc(0),
           semanticTokensProvider: null,
+          diagnosticProvider: null,
           pendingRequests: new Map(),
           pendingDocumentSyncs: new Map(),
           syncedDocuments: new Map(),

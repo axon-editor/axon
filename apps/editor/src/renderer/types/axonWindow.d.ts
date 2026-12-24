@@ -84,6 +84,7 @@ import type {
   LanguageServerCompletionResult,
   LanguageServerDefinitionRequest,
   LanguageServerDefinitionResult,
+  LanguageServerDiagnosticsRefreshResult,
   LanguageServerDocumentSyncRequest,
   LanguageServerExecuteCommandRequest,
   LanguageServerExecuteCommandResult,
@@ -390,6 +391,9 @@ declare global {
       startLanguageServerForLanguage: (
         request: LanguageServerStartForFileRequest,
       ) => Promise<LanguageServerLifecycleResult>;
+      refreshLanguageServerDiagnostics: (
+        folderPath: string,
+      ) => Promise<LanguageServerDiagnosticsRefreshResult>;
       getManagedLanguageToolRecommendation: (
         languageId: string,
       ) => Promise<ManagedLanguageToolStatus | null>;

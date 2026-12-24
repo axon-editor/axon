@@ -18,6 +18,7 @@ const featureMocks = vi.hoisted(() => ({
   getLanguageServerSemanticTokens: vi.fn(),
   getLanguageServerSignatureHelp: vi.fn(),
   getLanguageServerStatus: vi.fn(),
+  refreshWorkspaceLanguageServerDiagnostics: vi.fn(),
   renameLanguageServerSymbol: vi.fn(),
   resolveLanguageServerCompletionItem: vi.fn(),
   startLanguageServerForLanguage: vi.fn(),
@@ -108,6 +109,32 @@ describe("language server IPC capabilities", () => {
       42,
       externalDefinition,
     );
+  });
+
+  it("authorizes the workspace before refreshing pull diagnostics", async () => {
+    const capabilities = createCapabilities();
+    featureMocks.refreshWorkspaceLanguageServerDiagnostics.mockResolvedValue({
+      ok: true,
+      message: "Requested diagnostics from typescript.",
+      serverIds: ["typescript"],
+    });
+    registerLspHandlers(capabilities as any);
+    const folderPath = process.cwd();
+
+    const result = await ipcHandlers.get("lsp:refreshDiagnostics")!(
+      { sender: { id: 44 } },
+      folderPath,
+    );
+
+    expect(capabilities.assertRoot).toHaveBeenCalledWith(44, folderPath);
+    expect(
+      featureMocks.refreshWorkspaceLanguageServerDiagnostics,
+    ).toHaveBeenCalledWith(folderPath);
+    expect(result).toEqual({
+      ok: true,
+      message: "Requested diagnostics from typescript.",
+      serverIds: ["typescript"],
+    });
   });
 
   it("rejects rename edits that escape the renderer's writable paths", async () => {

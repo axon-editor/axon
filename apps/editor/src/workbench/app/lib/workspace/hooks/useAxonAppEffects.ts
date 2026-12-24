@@ -65,6 +65,7 @@ import { type ResolvedThemeTokens } from "../../../../../renderer/shared/lib/the
 import { type AxonCommand } from "../../../../../shared/commands/commands";
 import { type LspDiagnosticsByFile } from "@axon-builtin-problems/lib/diagnosticCache";
 import { type useWorkspaceHandlers } from "./useWorkspaceHandlers";
+import { useWorkspaceLanguageServerStart } from "../lsp/useWorkspaceLanguageServerStart";
 
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
 type AppendOutput = (
@@ -99,7 +100,7 @@ interface AxonAppEffectsOptions {
   layout: Layout;
   lspDiagnosticsByFile: LspDiagnosticsByFile;
   refreshGitStatus: (options?: { silent?: boolean }) => Promise<void>;
-  refreshProjectDiagnostics: () => Promise<void>;
+  scheduleProjectDiagnostics: () => void;
   restoreStartedRef: MutableRefObject<boolean>;
   runCommand: (command: AxonCommand) => void;
   sessionReady: boolean;
@@ -154,7 +155,7 @@ export function useAxonAppEffects({
   layout,
   lspDiagnosticsByFile,
   refreshGitStatus,
-  refreshProjectDiagnostics,
+  scheduleProjectDiagnostics,
   restoreStartedRef,
   runCommand,
   sessionReady,
@@ -188,6 +189,13 @@ export function useAxonAppEffects({
   workspaceTrustNonce,
   zenMode,
 }: AxonAppEffectsOptions) {
+  useWorkspaceLanguageServerStart({
+    appendOutput,
+    folderPath,
+    lspEnabled: settings.lsp.enabled,
+    workspaceTrusted,
+  });
+
   useEffect(() => {
     window.axonEditorSettings = settings;
   }, [settings]);
@@ -522,7 +530,7 @@ export function useAxonAppEffects({
         savedPath !== settingsJsonPath
       ) {
         if (workspaceTrusted) {
-          void refreshProjectDiagnostics();
+          scheduleProjectDiagnostics();
         }
         void refreshGitStatus({ silent: true });
         return;
@@ -539,7 +547,7 @@ export function useAxonAppEffects({
           console.error("failed to reload settings json:", err);
         });
       if (workspaceTrusted) {
-        void refreshProjectDiagnostics();
+        scheduleProjectDiagnostics();
       }
       void refreshGitStatus({ silent: true });
     };
@@ -549,7 +557,7 @@ export function useAxonAppEffects({
   }, [
     folderPath,
     refreshGitStatus,
-    refreshProjectDiagnostics,
+    scheduleProjectDiagnostics,
     setSettings,
     settingsJsonPath,
     workspaceTrusted,

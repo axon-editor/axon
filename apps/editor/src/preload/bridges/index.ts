@@ -7,12 +7,15 @@ import { extensionPreviewBridge } from "../extensions/preview";
 import { tabsBridge } from "../api/tabs";
 import { terminalApiBridge } from "../api/terminalApi";
 import { agentApiBridge } from "../agent/api";
+import { lspApiBridge } from "../lsp/api";
 
 // The editor preload exposes every capability bridge through one spread so the
-// main preload file stays below the repository line-count ceiling as APIs grow.
+// preload entry stays a composition boundary and each feature owns the channel
+// names and argument shapes it exposes to the renderer.
 export const capabilityBridges = {
   ...extensionPreviewBridge,
   ...tabsBridge,
   ...terminalApiBridge,
   ...agentApiBridge,
+  ...lspApiBridge,
 };

@@ -230,6 +230,18 @@ export interface LanguageServerSemanticTokensProvider {
   range: boolean;
 }
 
+export interface LanguageServerDiagnosticProvider {
+  identifier?: string;
+  interFileDependencies: boolean;
+  workspaceDiagnostics: boolean;
+}
+
+export interface LanguageServerDiagnosticsRefreshResult {
+  ok: boolean;
+  message: string;
+  serverIds: LanguageServerId[];
+}
+
 export interface LanguageServerSemanticTokensRequest
   extends LanguageServerDocumentSyncRequest {}
 
