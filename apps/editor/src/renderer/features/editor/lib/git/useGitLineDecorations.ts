@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type * as monaco from "monaco-editor";
 import { type GitChange } from "@axon-editor/shared/workspace/git";
+import { isNewGitChange } from "@axon-editor/shared/git/changeState";
 import { type ResolvedThemeTokens } from "@axon-editor/renderer/shared/lib/theme/themeTokens";
 import {
   inferThemeAppearance,
@@ -40,7 +41,7 @@ export default function useGitLineDecorations({
   const refreshTimerRef = useRef<number | null>(null);
   const requestRef = useRef(0);
   const gitAbsolutePath = gitChange?.absolutePath;
-  const gitIndexState = gitChange?.indexState;
+  const gitChangeIsNew = gitChange ? isNewGitChange(gitChange) : false;
   const gitStaged = gitChange?.staged;
   const gitUnstaged = gitChange?.unstaged;
   const gitWorktreeState = gitChange?.worktreeState;
@@ -99,7 +100,10 @@ export default function useGitLineDecorations({
         folderPath,
         filePath,
         Boolean(gitStaged && !gitUnstaged),
-        gitIndexState === "untracked",
+        // New files, including staged-new files edited again, have no committed
+        // base. Treating them as full additions keeps the green editor paint
+        // aligned with the sidebar decoration and Source Control badge.
+        gitChangeIsNew,
       )
       .then((result) => {
         if (request !== requestRef.current) return;
@@ -117,7 +121,7 @@ export default function useGitLineDecorations({
     filePath,
     folderPath,
     gitAbsolutePath,
-    gitIndexState,
+    gitChangeIsNew,
     gitStaged,
     gitUnstaged,
     gitWorktreeState,

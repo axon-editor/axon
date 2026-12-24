@@ -7,6 +7,7 @@ import type {
   GitChange,
   GitFileState,
 } from "@axon-editor/shared/workspace/git";
+import { getGitChangeDecorationState } from "@axon-editor/shared/git/changeState";
 import type { GitTone } from "./types";
 import { normalizeTreePath } from "./zenTreePath";
 
@@ -20,29 +21,33 @@ export const GIT_TONE_COLORS: Record<GitTone, string> = {
 export const IGNORED_ENTRY_COLOR =
   "color-mix(in srgb, var(--axon-editor-foreground) 56%, transparent)";
 
-function getGitToneFromState(state: GitFileState): GitTone | null {
+const getGitToneFromState = (state: GitFileState): GitTone | null => {
   if (state === "added" || state === "untracked") return "added";
   if (state === "deleted") return "deleted";
   if (state === "modified" || state === "renamed" || state === "copied") {
     return "modified";
   }
   return null;
-}
+};
 
-function mergeGitTones(current: GitTone | undefined, next: GitTone) {
+const mergeGitTones = (
+  current: GitTone | undefined,
+  next: GitTone,
+) => {
   if (!current) return next;
   if (current === next) return current;
   return "mixed";
-}
+};
 
-export function buildGitDecorationMap(changes: GitChange[]) {
+export const buildGitDecorationMap = (changes: GitChange[]) => {
   const decorations = new Map<string, GitTone>();
 
   for (const change of changes) {
+    // Use the same shared classification as the sidebar tree and Source
+    // Control so zen mode cannot paint a new file differently from the main
+    // tree after a save moves worktree state.
     const tone =
-      getGitToneFromState(change.worktreeState) ??
-      getGitToneFromState(change.indexState) ??
-      "modified";
+      getGitToneFromState(getGitChangeDecorationState(change)) ?? "modified";
     let currentPath = normalizeTreePath(change.absolutePath);
 
     while (currentPath) {
@@ -58,8 +63,7 @@ export function buildGitDecorationMap(changes: GitChange[]) {
   }
 
   return decorations;
-}
+};
 
-export function buildIgnoredPathSet(ignoredPaths: string[]) {
-  return new Set(ignoredPaths.map(normalizeTreePath));
-}
+export const buildIgnoredPathSet = (ignoredPaths: string[]) =>
+  new Set(ignoredPaths.map(normalizeTreePath));

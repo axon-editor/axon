@@ -32,6 +32,10 @@ import {
   type GitFileState,
   type GitStatusResult,
 } from "@axon-editor/shared/workspace/git";
+import {
+  getGitChangeSideState,
+  type GitChangeSide,
+} from "@axon-editor/shared/git/changeState";
 import { type EditorSettings } from "@axon-editor/shared/core/settings";
 import { type ExtensionThemeSyntaxStyle } from "@axon-editor/shared/extensions/extensions";
 import { type ResolvedThemeTokens } from "@axon-editor/renderer/shared/lib/theme/themeTokens";
@@ -119,15 +123,15 @@ function DiffSkeleton() {
   );
 }
 
-function changeLabel(change: GitChange) {
-  return stateLabels[changeState(change)];
-}
+// Selected previews and copied context are not tied to a group row, so choose
+// the side that best describes the working state when a file appears in both.
+const getChangeSide = (change: GitChange): GitChangeSide =>
+  change.unstaged ? "unstaged" : "staged";
 
-function changeState(change: GitChange) {
-  return change.indexState !== "unknown" && change.indexState !== "ignored"
-    ? change.indexState
-    : change.worktreeState;
-}
+const changeLabel = (
+  change: GitChange,
+  side: GitChangeSide = getChangeSide(change),
+) => stateLabels[getGitChangeSideState(change, side)];
 
 function sameGitChange(left: GitChange, right: GitChange) {
   return (
@@ -373,7 +377,7 @@ export default function SourceControlModal({
 
           return [
             `File: ${change.path}`,
-            `Status: ${changeLabel(change)}`,
+            `Status: ${changeLabel(change, getChangeSide(change))}`,
             "",
             "```diff",
             result.binary
@@ -608,6 +612,7 @@ export default function SourceControlModal({
               {stagedChanges.length > 0 && (
                 <ChangeGroup
                   title="staged"
+                  side="staged"
                   changes={stagedChanges}
                   selectedPath={selectedChange?.path ?? null}
                   onSelect={setSelectedChange}
@@ -621,6 +626,7 @@ export default function SourceControlModal({
               {unstagedChanges.length > 0 && (
                 <ChangeGroup
                   title="changes"
+                  side="unstaged"
                   changes={unstagedChanges}
                   selectedPath={selectedChange?.path ?? null}
                   onSelect={setSelectedChange}
@@ -803,8 +809,9 @@ export default function SourceControlModal({
   );
 }
 
-function ChangeGroup({
+const ChangeGroup = ({
   title,
+  side,
   changes,
   selectedPath,
   onSelect,
@@ -814,6 +821,7 @@ function ChangeGroup({
   runningAction,
 }: {
   title: string;
+  side: GitChangeSide;
   changes: GitChange[];
   selectedPath: string | null;
   onSelect: (change: GitChange) => void;
@@ -824,7 +832,7 @@ function ChangeGroup({
     action: "stage" | "unstage" | "discard",
   ) => void;
   runningAction: string | null;
-}) {
+}) => {
   return (
     <div className="mb-3">
       <div className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--axon-editor-foreground)] opacity-45">
@@ -848,9 +856,11 @@ function ChangeGroup({
           >
             <span
               className="rounded px-1.5 py-0.5 text-center text-[10px]"
-              style={getGitFileStateBadgeStyle(changeState(change))}
+              style={getGitFileStateBadgeStyle(
+                getGitChangeSideState(change, side),
+              )}
             >
-              {changeLabel(change)}
+              {changeLabel(change, side)}
             </span>
             <span className="min-w-0 pr-1">
               <span className="block truncate text-[12px]">
@@ -904,7 +914,7 @@ function ChangeGroup({
       })}
     </div>
   );
-}
+};
 
 function GitActionButton({
   label,

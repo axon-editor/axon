@@ -32,7 +32,23 @@ export function toGitFileState(status: string): GitFileState {
   }
 }
 
-export function isUsableGitPath(filePath: string) {
+// Atomic editor saves create sibling temporary files before renaming them over
+// the destination. Those names are an Axon implementation detail, so Git
+// status must hide them instead of flashing them in Source Control or tinting
+// a folder as changed while a save is still settling.
+const AXON_INTERNAL_TEMP_PREFIXES = [".axon-write-", ".axon-replace-"];
+
+export const isAxonInternalTempPath = (filePath: string) =>
+  filePath
+    .replace(/\\/g, "/")
+    .split("/")
+    .some((segment) =>
+      AXON_INTERNAL_TEMP_PREFIXES.some((prefix) =>
+        segment.startsWith(prefix),
+      ),
+    );
+
+export const isUsableGitPath = (filePath: string) => {
   const normalizedPath = filePath.replace(/\\/g, "/").trim();
   if (!normalizedPath || normalizedPath === "." || normalizedPath === "null") {
     return false;
@@ -44,8 +60,9 @@ export function isUsableGitPath(filePath: string) {
   // which looks like a repository problem even though the user did not choose
   // that path. The main process is the final shell boundary, so it rejects that
   // placeholder segment before any Git command is spawned.
-  return !normalizedPath.split("/").includes("null");
-}
+  if (normalizedPath.split("/").includes("null")) return false;
+  return !isAxonInternalTempPath(normalizedPath);
+};
 
 function parseGitStatus(root: string, statusOutput: string): GitChange[] {
   if (statusOutput.includes("\0")) {

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type GitChange, type GitDiffResult } from "@axon-editor/shared/workspace/git";
+import { isNewGitChange } from "@axon-editor/shared/git/changeState";
 
 export type GitMutationAction = "stage" | "unstage" | "discard";
 
@@ -44,17 +45,19 @@ export async function commitSourceControlChanges(
   return window.axon.commitGitChanges(folderPath, message);
 }
 
-export async function loadSourceControlDiff(
+export const loadSourceControlDiff = (
   folderPath: string,
   change: GitChange,
-): Promise<GitDiffResult> {
-  return window.axon.getGitDiff(
+): Promise<GitDiffResult> =>
+  window.axon.getGitDiff(
     folderPath,
     change.absolutePath,
     change.staged,
-    change.indexState === "untracked",
+    // A staged-new file edited again is still a new file with no base in HEAD,
+    // so its diff should show the full addition rather than only post-stage
+    // modifications that disagree with the green editor paint.
+    isNewGitChange(change),
   );
-}
 
 export async function copyGitText(text: string) {
   return window.axon.copyText(text);

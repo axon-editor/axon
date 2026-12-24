@@ -137,6 +137,69 @@ describe("nested workspace repositories", () => {
   );
 });
 
+describe("Git status changes", () => {
+  it(
+    "lists untracked files while hiding Axon atomic-save temp files",
+    async () => {
+      const repository = createRepository();
+      fs.writeFileSync(
+        path.join(repository, "new-file.ts"),
+        "export {};\n",
+        "utf8",
+      );
+      // These names are created beside the destination during Axon saves and
+      // must never flash in Source Control as user files.
+      fs.writeFileSync(
+        path.join(repository, ".axon-write-123.tmp"),
+        "partial",
+        "utf8",
+      );
+      fs.writeFileSync(
+        path.join(repository, ".axon-replace-temp"),
+        "partial",
+        "utf8",
+      );
+
+      const status = await getGitStatus(repository);
+
+      expect(status.changes.map((change) => change.path)).toEqual([
+        "new-file.ts",
+      ]);
+      expect(status.changes[0]).toMatchObject({
+        indexState: "untracked",
+        worktreeState: "untracked",
+        staged: false,
+        unstaged: true,
+      });
+    },
+    15_000,
+  );
+
+  it(
+    "keeps both staged and unstaged states for a staged new file edited again",
+    async () => {
+      const repository = createRepository();
+      const filePath = path.join(repository, "new-file.ts");
+      fs.writeFileSync(filePath, "first\n", "utf8");
+      git(repository, ["add", "new-file.ts"]);
+      fs.writeFileSync(filePath, "second\n", "utf8");
+
+      const status = await getGitStatus(repository);
+      const change = status.changes.find(
+        (candidate) => candidate.path === "new-file.ts",
+      );
+
+      expect(change).toMatchObject({
+        indexState: "added",
+        worktreeState: "modified",
+        staged: true,
+        unstaged: true,
+      });
+    },
+    15_000,
+  );
+});
+
 describe("Git commit details across branches", () => {
   it("loads a commit that is not on the checked-out branch", async () => {
     // The graph draws every branch while the sidebar history stays HEAD-only, so

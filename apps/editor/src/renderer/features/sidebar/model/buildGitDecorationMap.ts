@@ -3,27 +3,33 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type GitChange } from "../../../../shared/workspace/git";
+import { type GitChange, type GitFileState } from "../../../../shared/workspace/git";
+import { getGitChangeDecorationState } from "../../../../shared/git/changeState";
 import { type GitTreeDecoration } from "./gitTreeDecoration";
 import { normalizeTreePath } from "./treePath";
 
-function getGitToneFromState(state: GitChange["worktreeState"]): GitTreeDecoration["tone"] | null {
+// The shared helper decides whether a file is still new before the tree maps
+// it to a visual tone. Keeping state priority here duplicated Source Control's
+// rules and made staged-new files paint their folder as modified.
+const getGitToneFromState = (
+  state: GitFileState,
+): GitTreeDecoration["tone"] | null => {
   if (state === "added" || state === "untracked") return "added";
   if (state === "deleted") return "deleted";
   if (state === "modified" || state === "renamed" || state === "copied") {
     return "modified";
   }
   return null;
-}
+};
 
-function getGitDecorationForChange(change: GitChange): GitTreeDecoration {
+const getGitDecorationForChange = (
+  change: GitChange,
+): GitTreeDecoration => {
   const tone =
-    getGitToneFromState(change.worktreeState) ??
-    getGitToneFromState(change.indexState) ??
-    "modified";
+    getGitToneFromState(getGitChangeDecorationState(change)) ?? "modified";
 
   return { tone };
-}
+};
 
 // First tone wins within one path; any disagreement means the folder holds a
 // mix of changes, which is what the "mixed" tone exists to show.
