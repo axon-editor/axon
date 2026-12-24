@@ -161,9 +161,21 @@ export default function EditorBehaviorSettingsSection({
       </SettingsField>
 
       <SettingsField
+        rowKey="git-graph-status"
+        label="Git Graph status-bar control"
+        description="Shows the Git Graph button in the status bar when a workspace is open."
+      >
+        <SettingsToggle
+          checked={draft.editor.showGitGraph}
+          onChange={(checked) => onUpdateEditor("showGitGraph", checked)}
+          label={draft.editor.showGitGraph ? "Visible" : "Hidden"}
+        />
+      </SettingsField>
+
+      <SettingsField
         rowKey="workspace-stats"
         label="Workspace file and folder counts"
-        description="Shows animated workspace totals beside the Git Graph status-bar control, including workspaces without a Git repository."
+        description="Shows animated workspace file and folder totals in the status bar, including workspaces without a Git repository."
       >
         <SettingsToggle
           checked={draft.editor.showWorkspaceStats}
@@ -197,17 +209,17 @@ export default function EditorBehaviorSettingsSection({
       </SettingsField>
 
       <SettingsField
-        rowKey="scrollbar-markers"
-        label="Scrollbar markers"
-        description="Shows diagnostics, search matches, and decorations in the overview ruler."
+        rowKey="editor-scrollbar"
+        label="Editor scrollbar"
+        description="Shows the editor scrollbars and their overview ruler markers."
       >
         <SettingsToggle
-          checked={draft.editor.scrollbarMarkersEnabled}
+          checked={draft.editor.editorScrollbarEnabled}
           onChange={(checked) =>
-            onUpdateEditor("scrollbarMarkersEnabled", checked)
+            onUpdateEditor("editorScrollbarEnabled", checked)
           }
           label={
-            draft.editor.scrollbarMarkersEnabled ? "Enabled" : "Disabled"
+            draft.editor.editorScrollbarEnabled ? "Enabled" : "Disabled"
           }
         />
       </SettingsField>

@@ -95,9 +95,11 @@ export const SETTINGS_ROW_ITEMS: SettingsRowItem[] = [
   { rowKey: "sticky-scroll", sectionId: "editor", subgroup: "Editor behavior", label: "Sticky scroll", keywords: ["sticky rows", "scope header", "scroll pin"] },
   { rowKey: "line-trace", sectionId: "editor", subgroup: "Editor behavior", label: "Line Trace", keywords: ["blame", "git author", "committed line", "commit summary"] },
   { rowKey: "remember-expanded-folders", sectionId: "editor", subgroup: "Editor behavior", label: "Remember expanded folders", keywords: ["file explorer", "expanded state", "folder tree"] },
+  { rowKey: "git-graph-status", sectionId: "editor", subgroup: "Editor behavior", label: "Git Graph status-bar control", keywords: ["git graph", "status bar", "graph", "commits"] },
+  { rowKey: "workspace-stats", sectionId: "editor", subgroup: "Editor behavior", label: "Workspace file and folder counts", keywords: ["workspace totals", "file count", "folder count", "status bar"] },
   { rowKey: "code-folding", sectionId: "editor", subgroup: "Editor behavior", label: "Code folding", keywords: ["collapse", "fold controls", "regions"] },
   { rowKey: "minimap", sectionId: "editor", subgroup: "Editor behavior", label: "Minimap", keywords: ["code overview", "scrollbar map", "preview map"] },
-  { rowKey: "scrollbar-markers", sectionId: "editor", subgroup: "Editor behavior", label: "Scrollbar markers", keywords: ["overview ruler", "diagnostic marks", "search matches"] },
+  { rowKey: "editor-scrollbar", sectionId: "editor", subgroup: "Editor behavior", label: "Editor scrollbar", keywords: ["scrollbar", "overview ruler", "diagnostic marks", "search matches", "markers"] },
 
   { rowKey: "command-suggestions", sectionId: "terminal", label: "Command suggestions", keywords: ["autosuggest", "ghost text", "tab completion", "shell history", "inline suggestion"] },
   { rowKey: "gpu-acceleration", sectionId: "terminal", label: "GPU acceleration", keywords: ["webgl", "xterm renderer", "dom renderer", "performance"] },

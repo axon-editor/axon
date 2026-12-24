@@ -51,6 +51,11 @@ export function createEditorSurfaceOptions({
   // established top-hover behavior, so a temporarily missing value remains
   // equivalent to the persisted Top default without requiring a restart.
   const preferHoverAbove = editorSettings.hoverPlacement !== "bottom";
+  // Older settings objects saved before the editor scrollbar preference existed
+  // should keep the visible scrollbar they had. Only an explicit false hides
+  // the scrollbar and its overview marker lanes.
+  const editorScrollbarEnabled =
+    editorSettings.editorScrollbarEnabled !== false;
   // The same hot reload window applies to the code top spacing: a settings
   // object saved before this preference existed must keep the established
   // spacing instead of collapsing the first line to the toolbar.
@@ -103,9 +108,9 @@ export function createEditorSurfaceOptions({
       enabled: documentFeaturesEnabled && editorSettings.stickyScrollEnabled,
     },
     overviewRulerLanes:
-      documentFeaturesEnabled && editorSettings.scrollbarMarkersEnabled ? 3 : 0,
+      documentFeaturesEnabled && editorScrollbarEnabled ? 3 : 0,
     hideCursorInOverviewRuler:
-      !documentFeaturesEnabled || !editorSettings.scrollbarMarkersEnabled,
+      !documentFeaturesEnabled || !editorScrollbarEnabled,
     multiCursorModifier:
       editorSettings.multiCursorModifier === "ctrlCmd" ? "ctrlCmd" : "alt",
     multiCursorPaste: "spread",
@@ -122,8 +127,8 @@ export function createEditorSurfaceOptions({
           highlightActiveBracketPair: false,
         },
     scrollbar: {
-      vertical: "auto",
-      horizontal: "auto",
+      vertical: editorScrollbarEnabled ? "auto" : "hidden",
+      horizontal: editorScrollbarEnabled ? "auto" : "hidden",
       useShadows: false,
       verticalScrollbarSize: 10,
       horizontalScrollbarSize: 10,

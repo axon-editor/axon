@@ -313,3 +313,29 @@ describe("terminal settings", () => {
     ).toBe(true);
   });
 });
+
+describe("editor status and scrollbar settings", () => {
+  it("keeps Git Graph and workspace totals as independent preferences", () => {
+    const settings = normalizeSettings({
+      editor: { showGitGraph: false, showWorkspaceStats: true },
+    });
+
+    expect(settings.editor.showGitGraph).toBe(false);
+    expect(settings.editor.showWorkspaceStats).toBe(true);
+  });
+
+  it("migrates the legacy scrollbar marker toggle into editor scrollbar", () => {
+    const settings = normalizeSettings({
+      editor: { scrollbarMarkersEnabled: false },
+    });
+
+    expect(settings.editor.editorScrollbarEnabled).toBe(false);
+  });
+
+  it("keeps the editor scrollbar enabled for older settings", () => {
+    expect(normalizeSettings({ editor: {} }).editor.editorScrollbarEnabled).toBe(
+      true,
+    );
+    expect(normalizeSettings({ editor: {} }).editor.showGitGraph).toBe(true);
+  });
+});

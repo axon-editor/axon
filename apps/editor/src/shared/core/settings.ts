@@ -241,7 +241,7 @@ export interface EditorSettings {
   multiCursorModifier: EditorMultiCursorModifier;
   cursorStyle: EditorCursorStyle;
   cursorBlinking: EditorCursorBlinking;
-  scrollbarMarkersEnabled: boolean;
+  editorScrollbarEnabled: boolean;
   snippetsEnabled: boolean;
   stickyScrollEnabled: boolean;
   quickSuggestionsEnabled: boolean;
@@ -252,6 +252,7 @@ export interface EditorSettings {
   suggestShowInlineDetails: boolean;
   suggestShowStatusBar: boolean;
   showWorkspaceStats: boolean;
+  showGitGraph: boolean;
   lineTraceEnabled: boolean;
   rememberExpandedFolders: boolean;
 }
@@ -350,7 +351,7 @@ export const DEFAULT_SETTINGS: AxonSettings = {
     multiCursorModifier: "alt",
     cursorStyle: "line",
     cursorBlinking: "expand",
-    scrollbarMarkersEnabled: true,
+    editorScrollbarEnabled: true,
     snippetsEnabled: true,
     stickyScrollEnabled: true,
     quickSuggestionsEnabled: true,
@@ -361,6 +362,7 @@ export const DEFAULT_SETTINGS: AxonSettings = {
     suggestShowInlineDetails: true,
     suggestShowStatusBar: false,
     showWorkspaceStats: true,
+    showGitGraph: true,
     lineTraceEnabled: true,
     rememberExpandedFolders: true,
   },
@@ -742,10 +744,12 @@ export function normalizeSettings(value: unknown): AxonSettings {
       cursorBlinking: isEditorCursorBlinking(editor.cursorBlinking)
         ? editor.cursorBlinking
         : DEFAULT_SETTINGS.editor.cursorBlinking,
-      scrollbarMarkersEnabled:
-        typeof editor.scrollbarMarkersEnabled === "boolean"
-          ? editor.scrollbarMarkersEnabled
-          : DEFAULT_SETTINGS.editor.scrollbarMarkersEnabled,
+      editorScrollbarEnabled:
+        typeof editor.editorScrollbarEnabled === "boolean"
+          ? editor.editorScrollbarEnabled
+          : typeof editor.scrollbarMarkersEnabled === "boolean"
+            ? editor.scrollbarMarkersEnabled
+            : DEFAULT_SETTINGS.editor.editorScrollbarEnabled,
       snippetsEnabled:
         typeof editor.snippetsEnabled === "boolean"
           ? editor.snippetsEnabled
@@ -786,6 +790,10 @@ export function normalizeSettings(value: unknown): AxonSettings {
         typeof editor.showWorkspaceStats === "boolean"
           ? editor.showWorkspaceStats
           : DEFAULT_SETTINGS.editor.showWorkspaceStats,
+      showGitGraph:
+        typeof editor.showGitGraph === "boolean"
+          ? editor.showGitGraph
+          : DEFAULT_SETTINGS.editor.showGitGraph,
       lineTraceEnabled:
         typeof editor.lineTraceEnabled === "boolean"
           ? editor.lineTraceEnabled

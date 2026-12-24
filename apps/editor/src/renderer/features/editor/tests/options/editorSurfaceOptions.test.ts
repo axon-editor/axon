@@ -167,6 +167,41 @@ describe("editor surface options", () => {
     expect(options.renderLineHighlight).toBe("none");
   });
 
+  it("hides the editor scrollbar and overview markers when turned off", () => {
+    const options = createEditorSurfaceOptions({
+      editorSettings: {
+        ...DEFAULT_SETTINGS.editor,
+        editorScrollbarEnabled: false,
+      },
+      largeDocument: false,
+      readOnly: false,
+    });
+
+    expect(options.scrollbar).toMatchObject({
+      vertical: "hidden",
+      horizontal: "hidden",
+    });
+    expect(options.overviewRulerLanes).toBe(0);
+    expect(options.hideCursorInOverviewRuler).toBe(true);
+  });
+
+  it("keeps the scrollbar visible for older settings objects", () => {
+    const editorSettings = { ...DEFAULT_SETTINGS.editor };
+    delete (editorSettings as Partial<typeof editorSettings>)
+      .editorScrollbarEnabled;
+
+    const options = createEditorSurfaceOptions({
+      editorSettings,
+      largeDocument: false,
+      readOnly: false,
+    });
+
+    expect(options.scrollbar).toMatchObject({
+      vertical: "auto",
+      horizontal: "auto",
+    });
+  });
+
   it("keeps the active line band off for older settings objects", () => {
     const editorSettings = { ...DEFAULT_SETTINGS.editor };
     delete (editorSettings as Partial<typeof editorSettings>)

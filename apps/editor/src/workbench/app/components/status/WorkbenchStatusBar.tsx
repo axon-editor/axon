@@ -64,6 +64,7 @@ export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
       gitBranch={gitStatus?.branch ?? null}
       gitChangeCount={gitChangeCount}
       gitGraphOpen={isGitGraphTabPath(activePane?.activeFile ?? "")}
+      showGitGraph={settings.editor.showGitGraph}
       showWorkspaceStats={settings.editor.showWorkspaceStats}
       workspaceStats={workspaceIndex ? { files: workspaceIndex.indexedFileCount, folders: workspaceIndex.folderCount } : null}
       themeTokens={themeTokens}

@@ -167,6 +167,17 @@ export default function MonacoEditorSurface({
             )
           }
           onMount={onMount}
+          // @monaco-editor/react renders a visible "Loading..." label until
+          // its wrapper finishes creating the editor widget. Splitting a file
+          // already has a warm model, so that label appears for a frame in the
+          // new pane and reads as a blink. Null keeps the pane on Axon's editor
+          // background until Monaco paints the first frame.
+          loading={null}
+          // Axon owns per-pane scroll and cursor restoration through
+          // editorViewState.ts. The wrapper's own global view-state map is
+          // keyed only by file path, which would make split panes overwrite
+          // each other's independent positions.
+          saveViewState={false}
           // The same Monaco ITextModel can be attached to multiple editor
           // widgets when the same file is open in more than one split. The
           // React wrapper disposes the current model by default when a widget
