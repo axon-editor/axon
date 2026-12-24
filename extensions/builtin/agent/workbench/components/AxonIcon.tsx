@@ -12,19 +12,19 @@ import { publicAsset } from "@axon-editor/renderer/shared/lib/assets/assets";
 // background and a non-square aspect, so it is sized by its longest edge and
 // letterboxed with object-contain to stop it stretching inside square slots.
 interface Props {
-  size?: number;
-  className?: string;
+    size?: number;
+    className?: string;
 }
 
 export default function AxonIcon({ size = 16, className }: Props) {
-  return (
-    <img
-      src={publicAsset("axon.png")}
-      alt=""
-      width={size}
-      height={size}
-      className={`object-contain ${className ?? ""}`}
-      draggable={false}
-    />
-  );
+    return (
+        <img
+            src={publicAsset("axon.png")}
+            alt=""
+            width={size}
+            height={size}
+            className={`object-contain ${className ?? ""}`}
+            draggable={false}
+        />
+    );
 }

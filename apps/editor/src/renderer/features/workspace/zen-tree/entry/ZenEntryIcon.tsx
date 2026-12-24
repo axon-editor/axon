@@ -4,29 +4,29 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  getFileIcon,
-  getFolderIcon,
+    getFileIcon,
+    getFolderIcon,
 } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileIcons";
 
 interface Props {
-  name: string;
-  isDir: boolean;
-  expanded?: boolean;
-  color?: string;
+    name: string;
+    isDir: boolean;
+    expanded?: boolean;
+    color?: string;
 }
 
 export default function ZenEntryIcon({
-  name,
-  isDir,
-  expanded = false,
-  color,
+    name,
+    isDir,
+    expanded = false,
+    color,
 }: Props) {
-  return (
-    <span
-      className="flex h-4 w-4 shrink-0 items-center justify-center"
-      style={{ color }}
-    >
-      {isDir ? getFolderIcon(name, expanded) : getFileIcon(name)}
-    </span>
-  );
+    return (
+        <span
+            className="flex h-4 w-4 shrink-0 items-center justify-center"
+            style={{ color }}
+        >
+            {isDir ? getFolderIcon(name, expanded) : getFileIcon(name)}
+        </span>
+    );
 }

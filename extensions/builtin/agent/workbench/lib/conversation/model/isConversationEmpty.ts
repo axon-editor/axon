@@ -6,7 +6,7 @@
 import { type AgentConversation } from "../types/agentConversation";
 
 export function isConversationEmpty(conversation: AgentConversation) {
-  return !conversation.messages.some(
-    (message) => message.role === "user" || message.role === "assistant",
-  );
+    return !conversation.messages.some(
+        (message) => message.role === "user" || message.role === "assistant",
+    );
 }

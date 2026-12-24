@@ -7,15 +7,15 @@
 // for bidirectional editor-preview synchronization.
 
 export {
-  morphdom,
-  captureImageDimensions,
-  applyImageDimensions,
+    morphdom,
+    captureImageDimensions,
+    applyImageDimensions,
 } from "./morphdom";
 
 export {
-  publishMarkdownScroll,
-  onMarkdownScroll,
-  findNearestSourceLine,
-  findVisibleSourceLine,
-  type MarkdownScrollEvent,
+    publishMarkdownScroll,
+    onMarkdownScroll,
+    findNearestSourceLine,
+    findVisibleSourceLine,
+    type MarkdownScrollEvent,
 } from "./scrollSync";

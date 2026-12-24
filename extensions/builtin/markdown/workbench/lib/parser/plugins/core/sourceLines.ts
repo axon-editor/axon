@@ -14,31 +14,40 @@ import type { Token, MarkdownPlugin } from "../../types";
 // data-source-line attribute in the HTML output.
 
 export function sourceLinesPlugin(): MarkdownPlugin {
-  return {
-    name: "sourceLines",
-    transformBlock: (tokens: Token[]) => verifyLineNumbers(tokens),
-  };
+    return {
+        name: "sourceLines",
+        transformBlock: (tokens: Token[]) => verifyLineNumbers(tokens),
+    };
 }
 
 // Verifies that all tokens have valid line numbers. This is a safety
 // check that catches any tokens that might have been created without
 // a line number (e.g., by a plugin that creates new tokens).
 function verifyLineNumbers(tokens: Token[]): Token[] {
-  return tokens.map((token, index) => {
-    const line = "line" in token ? (token as { line?: number }).line : undefined;
-    if (line === undefined || line < 1) {
-      const prevToken = index > 0 ? tokens[index - 1] : undefined;
-      const prevLine = prevToken && "line" in prevToken ? (prevToken as { line: number }).line : 1;
-      return { ...token, line: prevLine } as Token;
-    }
+    return tokens.map((token, index) => {
+        const line =
+            "line" in token ? (token as { line?: number }).line : undefined;
+        if (line === undefined || line < 1) {
+            const prevToken = index > 0 ? tokens[index - 1] : undefined;
+            const prevLine =
+                prevToken && "line" in prevToken
+                    ? (prevToken as { line: number }).line
+                    : 1;
+            return { ...token, line: prevLine } as Token;
+        }
 
-    if ("children" in token && Array.isArray(token.children) && token.type !== "heading" && token.type !== "paragraph") {
-      return {
-        ...token,
-        children: verifyLineNumbers(token.children as Token[]),
-      } as Token;
-    }
+        if (
+            "children" in token &&
+            Array.isArray(token.children) &&
+            token.type !== "heading" &&
+            token.type !== "paragraph"
+        ) {
+            return {
+                ...token,
+                children: verifyLineNumbers(token.children as Token[]),
+            } as Token;
+        }
 
-    return token;
-  });
+        return token;
+    });
 }

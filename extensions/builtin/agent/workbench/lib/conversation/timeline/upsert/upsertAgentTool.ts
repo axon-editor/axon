@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  type AgentMessage,
-  type AgentToolCallState,
+    type AgentMessage,
+    type AgentToolCallState,
 } from "../../types/agentConversation";
 import { appendAgentTool } from "../appendAgentTool";
 import { agentTimeline } from "../agentTimeline";
@@ -16,27 +16,27 @@ import { timelineTools } from "../timelineTools";
 // card rather than append a second one, otherwise the transcript shows a
 // running command and an unrelated pending approval for the same call.
 export function upsertAgentTool(
-  message: AgentMessage,
-  tool: AgentToolCallState,
+    message: AgentMessage,
+    tool: AgentToolCallState,
 ): AgentMessage {
-  const timeline = agentTimeline(message);
-  const exists = timeline.some(
-    (entry) => entry.kind === "tool" && entry.tool.id === tool.id,
-  );
-  if (!exists) return appendAgentTool(message, tool);
+    const timeline = agentTimeline(message);
+    const exists = timeline.some(
+        (entry) => entry.kind === "tool" && entry.tool.id === tool.id,
+    );
+    if (!exists) return appendAgentTool(message, tool);
 
-  const nextTimeline = timeline.map((entry) =>
-    entry.kind === "tool" && entry.tool.id === tool.id
-      ? { ...entry, tool: { ...entry.tool, ...tool } }
-      : entry,
-  );
-  const nextToolCalls = (message.toolCalls ?? timelineTools(timeline)).map(
-    (call) => (call.id === tool.id ? { ...call, ...tool } : call),
-  );
+    const nextTimeline = timeline.map((entry) =>
+        entry.kind === "tool" && entry.tool.id === tool.id
+            ? { ...entry, tool: { ...entry.tool, ...tool } }
+            : entry,
+    );
+    const nextToolCalls = (message.toolCalls ?? timelineTools(timeline)).map(
+        (call) => (call.id === tool.id ? { ...call, ...tool } : call),
+    );
 
-  return {
-    ...message,
-    timeline: nextTimeline,
-    toolCalls: nextToolCalls,
-  };
+    return {
+        ...message,
+        timeline: nextTimeline,
+        toolCalls: nextToolCalls,
+    };
 }

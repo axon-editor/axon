@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  type AgentMessage,
-  type AgentTimelineEntry,
+    type AgentMessage,
+    type AgentTimelineEntry,
 } from "../types/agentConversation";
 import { nextTimelineEntryId } from "./entryId";
 
@@ -14,18 +14,18 @@ import { nextTimelineEntryId } from "./entryId";
 // content-then-tools keeps those old threads readable while new streams build
 // the exact order as events arrive.
 export function agentTimeline(message: AgentMessage): AgentTimelineEntry[] {
-  if (message.timeline) return message.timeline;
+    if (message.timeline) return message.timeline;
 
-  const timeline: AgentTimelineEntry[] = [];
-  if (message.content) {
-    timeline.push({
-      id: nextTimelineEntryId(message.id, timeline, "text"),
-      kind: "text",
-      content: message.content,
-    });
-  }
-  for (const tool of message.toolCalls ?? []) {
-    timeline.push({ id: `tool-${tool.id}`, kind: "tool", tool });
-  }
-  return timeline;
+    const timeline: AgentTimelineEntry[] = [];
+    if (message.content) {
+        timeline.push({
+            id: nextTimelineEntryId(message.id, timeline, "text"),
+            kind: "text",
+            content: message.content,
+        });
+    }
+    for (const tool of message.toolCalls ?? []) {
+        timeline.push({ id: `tool-${tool.id}`, kind: "tool", tool });
+    }
+    return timeline;
 }

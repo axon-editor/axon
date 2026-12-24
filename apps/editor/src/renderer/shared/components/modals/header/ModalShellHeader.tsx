@@ -11,42 +11,42 @@ import ModalHeader from "./ModalHeader";
 import type { DraggableHandleProps } from "../drag/useDraggableModal";
 
 interface Props {
-  title?: string;
-  header?: ReactNode;
-  onClose: () => void;
-  draggable: boolean;
-  dragHandleProps?: DraggableHandleProps;
+    title?: string;
+    header?: ReactNode;
+    onClose: () => void;
+    draggable: boolean;
+    dragHandleProps?: DraggableHandleProps;
 }
 
 export default function ModalShellHeader({
-  title,
-  header,
-  onClose,
-  draggable,
-  dragHandleProps,
+    title,
+    header,
+    onClose,
+    draggable,
+    dragHandleProps,
 }: Props) {
-  if (header) {
+    if (header) {
+        return (
+            <div
+                className={
+                    draggable ? "cursor-grab active:cursor-grabbing" : undefined
+                }
+                data-modal-drag-handle={draggable ? "true" : undefined}
+                {...(draggable ? dragHandleProps : undefined)}
+            >
+                {header}
+            </div>
+        );
+    }
+
+    if (!title) return null;
+
     return (
-      <div
-        className={
-          draggable ? "cursor-grab active:cursor-grabbing" : undefined
-        }
-        data-modal-drag-handle={draggable ? "true" : undefined}
-        {...(draggable ? dragHandleProps : undefined)}
-      >
-        {header}
-      </div>
+        <ModalHeader
+            title={title}
+            onClose={onClose}
+            draggable={draggable}
+            dragHandleProps={draggable ? dragHandleProps : undefined}
+        />
     );
-  }
-
-  if (!title) return null;
-
-  return (
-    <ModalHeader
-      title={title}
-      onClose={onClose}
-      draggable={draggable}
-      dragHandleProps={draggable ? dragHandleProps : undefined}
-    />
-  );
 }

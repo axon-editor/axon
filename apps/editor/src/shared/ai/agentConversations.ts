@@ -10,19 +10,19 @@ import { type AiActionId } from "./ai";
 // giving the IPC bridge a concrete shape for the workspace and conversation
 // metadata.
 export interface AgentConversationRecord {
-  id: string;
-  title: string;
-  createdAt: number;
-  updatedAt: number;
-  pinned: boolean;
-  action: AiActionId;
-  messages: unknown[];
-  // OpenCode owns the server-side transcript. Persisting its session id lets a
-  // conversation resume after an app restart without replaying every message.
-  backendSessionId?: string;
+    id: string;
+    title: string;
+    createdAt: number;
+    updatedAt: number;
+    pinned: boolean;
+    action: AiActionId;
+    messages: unknown[];
+    // OpenCode owns the server-side transcript. Persisting its session id lets a
+    // conversation resume after an app restart without replaying every message.
+    backendSessionId?: string;
 }
 
 export interface AgentConversationSnapshot {
-  activeId: string;
-  conversations: AgentConversationRecord[];
+    activeId: string;
+    conversations: AgentConversationRecord[];
 }

@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface LocalHistorySnapshot {
-  id: string;
-  filePath: string;
-  content: string;
-  createdAt: string;
+    id: string;
+    filePath: string;
+    content: string;
+    createdAt: string;
 }

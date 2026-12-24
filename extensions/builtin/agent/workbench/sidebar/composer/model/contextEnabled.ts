@@ -4,13 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface ContextEnabled {
-  activeFile: boolean;
-  diagnostics: boolean;
-  gitChanges: boolean;
+    activeFile: boolean;
+    diagnostics: boolean;
+    gitChanges: boolean;
 }
 
 export const DEFAULT_CONTEXT_ENABLED: ContextEnabled = {
-  activeFile: true,
-  diagnostics: true,
-  gitChanges: true,
+    activeFile: true,
+    diagnostics: true,
+    gitChanges: true,
 };

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 export function isGreetingPrompt(prompt: string) {
-  return /^(hi|hey|hello|yo|sup|good\s+(morning|afternoon|evening))[\s!.?]*$/i.test(
-    prompt.trim(),
-  );
+    return /^(hi|hey|hello|yo|sup|good\s+(morning|afternoon|evening))[\s!.?]*$/i.test(
+        prompt.trim(),
+    );
 }

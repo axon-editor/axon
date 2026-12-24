@@ -9,39 +9,39 @@
 // extension lifecycle contract so tab ownership stays with its own API.
 
 export interface TabOpenFileRequest {
-  path: string;
-  line?: number;
-  column?: number;
+    path: string;
+    line?: number;
+    column?: number;
 }
 
 export interface TabCloseRequest {
-  path: string;
+    path: string;
 }
 
 export interface TabInfo {
-  path: string;
-  filePath: string | null;
-  title: string;
-  tooltip: string;
-  active: boolean;
-  virtual: boolean;
-  fileBacked: boolean;
-  pinned: boolean;
+    path: string;
+    filePath: string | null;
+    title: string;
+    tooltip: string;
+    active: boolean;
+    virtual: boolean;
+    fileBacked: boolean;
+    pinned: boolean;
 }
 
 export interface TabOpenResult {
-  ok: boolean;
-  message: string;
-  tab?: TabInfo;
+    ok: boolean;
+    message: string;
+    tab?: TabInfo;
 }
 
 export interface TabsRegistry {
-  // Every operation resolves in the renderer that owns the editor layout. The
-  // main process only validates and routes, so callers never receive a layout
-  // object or direct access to React pane state.
-  openFile(request: TabOpenFileRequest): Promise<TabOpenResult>;
-  close(request: TabCloseRequest): Promise<TabOpenResult>;
-  reveal(path: string): Promise<TabOpenResult>;
-  list(): Promise<TabInfo[]>;
-  getActive(): Promise<TabInfo | null>;
+    // Every operation resolves in the renderer that owns the editor layout. The
+    // main process only validates and routes, so callers never receive a layout
+    // object or direct access to React pane state.
+    openFile(request: TabOpenFileRequest): Promise<TabOpenResult>;
+    close(request: TabCloseRequest): Promise<TabOpenResult>;
+    reveal(path: string): Promise<TabOpenResult>;
+    list(): Promise<TabInfo[]>;
+    getActive(): Promise<TabInfo | null>;
 }

@@ -8,24 +8,24 @@ import { saveAgentConversationState } from "../storage/saveAgentConversationStat
 import { type AgentConversationState } from "../types/agentConversation";
 
 export function clearAgentConversation(
-  folderPath: string | null,
-  state: AgentConversationState,
-  conversationId: string,
+    folderPath: string | null,
+    state: AgentConversationState,
+    conversationId: string,
 ) {
-  const remainingConversations = state.conversations.filter(
-    (conversation) => conversation.id !== conversationId,
-  );
-  const conversations = remainingConversations.length
-    ? remainingConversations
-    : [newConversation()];
-  const nextState = {
-    activeId: conversations.some(
-      (conversation) => conversation.id === state.activeId,
-    )
-      ? state.activeId
-      : conversations[conversations.length - 1].id,
-    conversations,
-  };
-  saveAgentConversationState(folderPath, nextState);
-  return nextState;
+    const remainingConversations = state.conversations.filter(
+        (conversation) => conversation.id !== conversationId,
+    );
+    const conversations = remainingConversations.length
+        ? remainingConversations
+        : [newConversation()];
+    const nextState = {
+        activeId: conversations.some(
+            (conversation) => conversation.id === state.activeId,
+        )
+            ? state.activeId
+            : conversations[conversations.length - 1].id,
+        conversations,
+    };
+    saveAgentConversationState(folderPath, nextState);
+    return nextState;
 }

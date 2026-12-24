@@ -4,41 +4,47 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type CustomFont } from "@axon-editor/shared/core/settings";
-import { type LanguageServerLifecycleResult, type LanguageServerStatus } from "@axon-editor/shared/editor/language/lsp/lsp";
+import {
+    type LanguageServerLifecycleResult,
+    type LanguageServerStatus,
+} from "@axon-editor/shared/editor/language/lsp/lsp";
 
 export function importSettingsFont(): Promise<CustomFont | null> {
-  return window.axon.importFont();
+    return window.axon.importFont();
 }
 
 export function selectSettingsBackgroundImage(): Promise<string | null> {
-  return window.axon.selectEditorBackgroundImage();
+    return window.axon.selectEditorBackgroundImage();
 }
 
 export function selectSettingsPythonVirtualEnv(folderPath: string | null) {
-  return window.axon.selectPythonVirtualEnv(folderPath);
+    return window.axon.selectPythonVirtualEnv(folderPath);
 }
 
 export function getSettingsPythonWorkspaceEnvironment(
-  folderPath: string | null,
-  activeLanguageId: string,
+    folderPath: string | null,
+    activeLanguageId: string,
 ) {
-  return window.axon.getPythonWorkspaceEnvironment(folderPath, activeLanguageId);
+    return window.axon.getPythonWorkspaceEnvironment(
+        folderPath,
+        activeLanguageId,
+    );
 }
 
 export function getSettingsLanguageServerStatus(
-  folderPath: string,
+    folderPath: string,
 ): Promise<LanguageServerStatus[]> {
-  return window.axon.getLanguageServerStatus(folderPath);
+    return window.axon.getLanguageServerStatus(folderPath);
 }
 
 export function startSettingsLanguageServers(
-  folderPath: string,
+    folderPath: string,
 ): Promise<LanguageServerLifecycleResult> {
-  return window.axon.startLanguageServers(folderPath);
+    return window.axon.startLanguageServers(folderPath);
 }
 
 export function stopSettingsLanguageServers(
-  folderPath: string,
+    folderPath: string,
 ): Promise<LanguageServerLifecycleResult> {
-  return window.axon.stopLanguageServers(folderPath);
+    return window.axon.stopLanguageServers(folderPath);
 }

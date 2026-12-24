@@ -7,15 +7,15 @@ import { saveAgentConversationState } from "../storage/saveAgentConversationStat
 import { type AgentConversationState } from "../types/agentConversation";
 
 export function selectAgentConversation(
-  folderPath: string | null,
-  state: AgentConversationState,
-  conversationId: string,
+    folderPath: string | null,
+    state: AgentConversationState,
+    conversationId: string,
 ) {
-  const nextState = state.conversations.some(
-    (conversation) => conversation.id === conversationId,
-  )
-    ? { ...state, activeId: conversationId }
-    : state;
-  saveAgentConversationState(folderPath, nextState);
-  return nextState;
+    const nextState = state.conversations.some(
+        (conversation) => conversation.id === conversationId,
+    )
+        ? { ...state, activeId: conversationId }
+        : state;
+    saveAgentConversationState(folderPath, nextState);
+    return nextState;
 }

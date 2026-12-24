@@ -10,30 +10,30 @@ import { type AgentToolCallState } from "../../../../../lib/conversation";
 // the names here keeps both the Axon loop and the OpenCode loop consistent
 // without teaching the main process about UI copy.
 const TOOL_TITLES: Record<string, string> = {
-  read: "Read file",
-  read_file: "Read file",
-  list: "List files",
-  list_files: "List files",
-  glob: "Find files",
-  grep: "Search project",
-  bash: "Run command",
-  shell: "Run command",
-  run_command: "Run command",
-  edit: "Edit file",
-  write: "Write file",
-  write_file: "Write file",
-  patch: "Apply patch",
-  webfetch: "Fetch URL",
-  task: "Run subagent",
-  create_directory: "Create folder",
-  planning_list: "List planning documents",
-  planning_read: "Read planning document",
-  planning_search: "Search planning documents",
-  planning_create: "Create planning document",
-  planning_update: "Update planning document",
-  planning_delete: "Delete planning document",
+    read: "Read file",
+    read_file: "Read file",
+    list: "List files",
+    list_files: "List files",
+    glob: "Find files",
+    grep: "Search project",
+    bash: "Run command",
+    shell: "Run command",
+    run_command: "Run command",
+    edit: "Edit file",
+    write: "Write file",
+    write_file: "Write file",
+    patch: "Apply patch",
+    webfetch: "Fetch URL",
+    task: "Run subagent",
+    create_directory: "Create folder",
+    planning_list: "List planning documents",
+    planning_read: "Read planning document",
+    planning_search: "Search planning documents",
+    planning_create: "Create planning document",
+    planning_update: "Update planning document",
+    planning_delete: "Delete planning document",
 };
 
 export function toolTitle(tool: AgentToolCallState) {
-  return TOOL_TITLES[tool.name] ?? tool.title;
+    return TOOL_TITLES[tool.name] ?? tool.title;
 }

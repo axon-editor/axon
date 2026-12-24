@@ -23,22 +23,22 @@
 const referenceCounts = new Map<string, number>();
 
 export function isPathWatched(filePath: string): boolean {
-  return referenceCounts.get(filePath)! > 0;
+    return referenceCounts.get(filePath)! > 0;
 }
 
 export function retainWatchedPath(filePath: string) {
-  referenceCounts.set(filePath, (referenceCounts.get(filePath) ?? 0) + 1);
+    referenceCounts.set(filePath, (referenceCounts.get(filePath) ?? 0) + 1);
 }
 
 export function releaseWatchedPath(filePath: string) {
-  const current = referenceCounts.get(filePath) ?? 0;
-  if (current <= 1) {
-    referenceCounts.delete(filePath);
-  } else {
-    referenceCounts.set(filePath, current - 1);
-  }
+    const current = referenceCounts.get(filePath) ?? 0;
+    if (current <= 1) {
+        referenceCounts.delete(filePath);
+    } else {
+        referenceCounts.set(filePath, current - 1);
+    }
 }
 
 export function releaseAllWatchedPaths() {
-  referenceCounts.clear();
+    referenceCounts.clear();
 }

@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 export function flattenTree<T extends { is_dir: boolean; children?: T[] }>(
-  node: T,
+    node: T,
 ): T[] {
-  if (!node.is_dir) return [node];
-  return (node.children ?? []).flatMap(flattenTree);
+    if (!node.is_dir) return [node];
+    return (node.children ?? []).flatMap(flattenTree);
 }

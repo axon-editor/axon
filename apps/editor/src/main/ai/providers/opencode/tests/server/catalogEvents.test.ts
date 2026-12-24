@@ -7,32 +7,32 @@ import { describe, expect, it } from "vitest";
 import { isOpenCodeCatalogEvent } from "../../server/catalogEvents";
 
 describe("isOpenCodeCatalogEvent", () => {
-  it("refreshes on provider, credential, model, and installation changes", () => {
-    for (const eventType of [
-      "provider.updated",
-      "credential.updated",
-      "credential.switched",
-      "model.updated",
-      "integration.updated",
-      "models-dev.refreshed",
-      "agent.updated",
-      "config.updated",
-      "installation.updated",
-      "installation.update-available",
-    ]) {
-      expect(isOpenCodeCatalogEvent(eventType)).toBe(true);
-    }
-  });
+    it("refreshes on provider, credential, model, and installation changes", () => {
+        for (const eventType of [
+            "provider.updated",
+            "credential.updated",
+            "credential.switched",
+            "model.updated",
+            "integration.updated",
+            "models-dev.refreshed",
+            "agent.updated",
+            "config.updated",
+            "installation.updated",
+            "installation.update-available",
+        ]) {
+            expect(isOpenCodeCatalogEvent(eventType)).toBe(true);
+        }
+    });
 
-  it("ignores unrelated workspace and session activity", () => {
-    for (const eventType of [
-      "session.text.delta",
-      "filesystem.changed",
-      "pty.updated",
-      "mcp.status.changed",
-      "websearch.updated",
-    ]) {
-      expect(isOpenCodeCatalogEvent(eventType)).toBe(false);
-    }
-  });
+    it("ignores unrelated workspace and session activity", () => {
+        for (const eventType of [
+            "session.text.delta",
+            "filesystem.changed",
+            "pty.updated",
+            "mcp.status.changed",
+            "websearch.updated",
+        ]) {
+            expect(isOpenCodeCatalogEvent(eventType)).toBe(false);
+        }
+    });
 });

@@ -21,29 +21,29 @@ let pendingLoad: Promise<string[]> | null = null;
 // when a shell in another window is most likely to have appended to it. The TTL
 // keeps a long session from re-reading on every new tab.
 function isCacheFresh() {
-  return hasLoaded && Date.now() - loadedAt < COMMAND_HISTORY_TTL_MS;
+    return hasLoaded && Date.now() - loadedAt < COMMAND_HISTORY_TTL_MS;
 }
 
 export async function loadCommandHistory() {
-  if (pendingLoad) return pendingLoad;
-  if (isCacheFresh()) return getCommandHistory();
+    if (pendingLoad) return pendingLoad;
+    if (isCacheFresh()) return getCommandHistory();
 
-  pendingLoad = (async () => {
-    try {
-      fileCommands = await window.axon.getTerminalCommandHistory();
-      isMergedStale = true;
-      hasLoaded = true;
-      loadedAt = Date.now();
-    } catch {
-      // A terminal without history still works, it just has nothing to suggest.
-      hasLoaded = true;
-    }
-    return getCommandHistory();
-  })().finally(() => {
-    pendingLoad = null;
-  });
+    pendingLoad = (async () => {
+        try {
+            fileCommands = await window.axon.getTerminalCommandHistory();
+            isMergedStale = true;
+            hasLoaded = true;
+            loadedAt = Date.now();
+        } catch {
+            // A terminal without history still works, it just has nothing to suggest.
+            hasLoaded = true;
+        }
+        return getCommandHistory();
+    })().finally(() => {
+        pendingLoad = null;
+    });
 
-  return pendingLoad;
+    return pendingLoad;
 }
 
 // Shells only flush their history file on exit, so commands typed in this window
@@ -56,40 +56,40 @@ export async function loadCommandHistory() {
 // in flight when the user runs a command, and merging afterwards would let the
 // slower read drop what was just typed.
 export function recordTypedCommand(line: string) {
-  const command = line.trimEnd();
-  if (!command.trim()) return;
-  if (command !== command.trimStart()) return;
+    const command = line.trimEnd();
+    if (!command.trim()) return;
+    if (command !== command.trimStart()) return;
 
-  sessionCommands = [
-    command,
-    ...sessionCommands.filter((existing) => existing !== command),
-  ].slice(0, COMMAND_HISTORY_LIMIT);
-  isMergedStale = true;
+    sessionCommands = [
+        command,
+        ...sessionCommands.filter((existing) => existing !== command),
+    ].slice(0, COMMAND_HISTORY_LIMIT);
+    isMergedStale = true;
 }
 
 export function getCommandHistory() {
-  if (!isMergedStale) return mergedCommands;
+    if (!isMergedStale) return mergedCommands;
 
-  const seen = new Set<string>();
-  mergedCommands = [...sessionCommands, ...fileCommands]
-    .filter((command) => {
-      if (seen.has(command)) return false;
-      seen.add(command);
-      return true;
-    })
-    .slice(0, COMMAND_HISTORY_LIMIT);
-  isMergedStale = false;
-  return mergedCommands;
+    const seen = new Set<string>();
+    mergedCommands = [...sessionCommands, ...fileCommands]
+        .filter((command) => {
+            if (seen.has(command)) return false;
+            seen.add(command);
+            return true;
+        })
+        .slice(0, COMMAND_HISTORY_LIMIT);
+    isMergedStale = false;
+    return mergedCommands;
 }
 
 // The cache lives in module state, so tests need one entry point to clear it
 // between cases instead of depending on the order they happen to run in.
 export function resetCommandHistoryForTests() {
-  fileCommands = [];
-  sessionCommands = [];
-  mergedCommands = [];
-  isMergedStale = false;
-  hasLoaded = false;
-  loadedAt = 0;
-  pendingLoad = null;
+    fileCommands = [];
+    sessionCommands = [];
+    mergedCommands = [];
+    isMergedStale = false;
+    hasLoaded = false;
+    loadedAt = 0;
+    pendingLoad = null;
 }

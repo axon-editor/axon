@@ -7,18 +7,18 @@ import { saveAgentConversationState } from "../storage/saveAgentConversationStat
 import { type AgentConversationState } from "../types/agentConversation";
 
 export function togglePinConversation(
-  folderPath: string | null,
-  state: AgentConversationState,
-  conversationId: string,
+    folderPath: string | null,
+    state: AgentConversationState,
+    conversationId: string,
 ) {
-  const nextState = {
-    ...state,
-    conversations: state.conversations.map((conversation) =>
-      conversation.id === conversationId
-        ? { ...conversation, pinned: !conversation.pinned }
-        : conversation,
-    ),
-  };
-  saveAgentConversationState(folderPath, nextState);
-  return nextState;
+    const nextState = {
+        ...state,
+        conversations: state.conversations.map((conversation) =>
+            conversation.id === conversationId
+                ? { ...conversation, pinned: !conversation.pinned }
+                : conversation,
+        ),
+    };
+    saveAgentConversationState(folderPath, nextState);
+    return nextState;
 }

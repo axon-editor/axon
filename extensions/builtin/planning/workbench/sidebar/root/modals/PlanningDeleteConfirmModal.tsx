@@ -6,25 +6,25 @@
 import PlanningConfirmModal from "./PlanningConfirmModal";
 
 interface Props {
-  documentTitle: string;
-  onCancel: () => void;
-  onConfirm: () => void;
+    documentTitle: string;
+    onCancel: () => void;
+    onConfirm: () => void;
 }
 
 const PlanningDeleteConfirmModal = ({
-  documentTitle,
-  onCancel,
-  onConfirm,
+    documentTitle,
+    onCancel,
+    onConfirm,
 }: Props) => {
-  return (
-    <PlanningConfirmModal
-      heading="Delete planning card?"
-      description={`“${documentTitle}” will be permanently removed from this private workspace plan.`}
-      confirmLabel="Delete card"
-      onCancel={onCancel}
-      onConfirm={onConfirm}
-    />
-  );
+    return (
+        <PlanningConfirmModal
+            heading="Delete planning card?"
+            description={`“${documentTitle}” will be permanently removed from this private workspace plan.`}
+            confirmLabel="Delete card"
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+        />
+    );
 };
 
 export default PlanningDeleteConfirmModal;

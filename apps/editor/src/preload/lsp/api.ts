@@ -10,8 +10,8 @@ import { ipcRenderer } from "electron";
 import { type LanguageServerDiagnosticsRefreshResult } from "../../shared/editor/language/lsp/lsp";
 
 export const lspApiBridge = {
-  refreshLanguageServerDiagnostics: (
-    folderPath: string,
-  ): Promise<LanguageServerDiagnosticsRefreshResult> =>
-    ipcRenderer.invoke("lsp:refreshDiagnostics", folderPath),
+    refreshLanguageServerDiagnostics: (
+        folderPath: string,
+    ): Promise<LanguageServerDiagnosticsRefreshResult> =>
+        ipcRenderer.invoke("lsp:refreshDiagnostics", folderPath),
 };

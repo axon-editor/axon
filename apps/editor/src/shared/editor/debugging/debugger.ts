@@ -5,18 +5,22 @@
 
 export type DebuggerAdapterId = "node" | "go" | "python" | "cpp" | "rust";
 
-export type DebuggerAdapterState = "installed" | "available" | "missing" | "unsupported";
+export type DebuggerAdapterState =
+    | "installed"
+    | "available"
+    | "missing"
+    | "unsupported";
 
 export interface DebuggerAdapterStatus {
-  id: DebuggerAdapterId;
-  label: string;
-  state: DebuggerAdapterState;
-  version: string | null;
-  detail: string;
+    id: DebuggerAdapterId;
+    label: string;
+    state: DebuggerAdapterState;
+    version: string | null;
+    detail: string;
 }
 
 export interface DebuggerAdapterInstallResult {
-  ok: boolean;
-  message: string;
-  status: DebuggerAdapterStatus;
+    ok: boolean;
+    message: string;
+    status: DebuggerAdapterStatus;
 }

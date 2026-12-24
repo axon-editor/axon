@@ -8,8 +8,8 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import {
-  emptyExtensionContributions,
-  type ExtensionInfo,
+    emptyExtensionContributions,
+    type ExtensionInfo,
 } from "@axon/extension-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionPreviewOpenEvent } from "../../../../../shared/extensions/preview";
@@ -17,35 +17,35 @@ import type { TabsHostRequest } from "../../../../../shared/tabs/tabs";
 import type { TerminalApiHostRequest } from "../../../../../shared/terminal/terminalApi";
 import type { AgentApiHostRequest } from "../../../../../shared/agent/agentApi";
 import {
-  configureExtensionPreviewHost,
-  createExtensionPreviewHost,
+    configureExtensionPreviewHost,
+    createExtensionPreviewHost,
 } from "../../preview/previewHost";
 import {
-  configureTabsHost,
-  createTabsHost,
+    configureTabsHost,
+    createTabsHost,
 } from "../../../../tabs/host/tabsHost";
 import {
-  configureTerminalHost,
-  createTerminalHost,
+    configureTerminalHost,
+    createTerminalHost,
 } from "../../../../terminal/api/host/terminalHost";
 import {
-  configureAgentHost,
-  createAgentHost,
+    configureAgentHost,
+    createAgentHost,
 } from "../../../../agent/api/host/agentHost";
 import {
-  activateRuntimeExtension,
-  deactivateRuntimeExtension,
-  executeRuntimeCommand,
+    activateRuntimeExtension,
+    deactivateRuntimeExtension,
+    executeRuntimeCommand,
 } from "./runtimeHost";
 
 const electronMock = vi.hoisted(() => ({
-  userDataPath: "",
+    userDataPath: "",
 }));
 
 vi.mock("electron", () => ({
-  app: {
-    getPath: () => electronMock.userDataPath,
-  },
+    app: {
+        getPath: () => electronMock.userDataPath,
+    },
 }));
 
 const tempPaths: string[] = [];
@@ -53,315 +53,315 @@ const EXTENSION_ID = "axon.test.preview";
 const RENDERER_ID = 11;
 
 const createTempDirectory = (prefix: string) => {
-  const directoryPath = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  tempPaths.push(directoryPath);
-  return directoryPath;
+    const directoryPath = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    tempPaths.push(directoryPath);
+    return directoryPath;
 };
 
 const createExtension = (extensionPath: string): ExtensionInfo => {
-  return {
-    id: EXTENSION_ID,
-    name: "Preview Test",
-    publisher: "Axon",
-    version: "1.0.0",
-    description: "",
-    repositoryUrl: null,
-    homepageUrl: null,
-    kind: "tool",
-    source: "internal",
-    path: extensionPath,
-    main: "extension.js",
-    enabled: true,
-    builtin: true,
-    categories: [],
-    activationEvents: [],
-    contributes: emptyExtensionContributions(),
-    themes: [],
-    errors: [],
-    active: true,
-    activatedEvents: [],
-    lastActivatedAt: null,
-    activationReason: "onCommand",
-    hostKind: "isolated-process",
-    lifecycle: "inactive",
-    hasWebview: false,
-  };
+    return {
+        id: EXTENSION_ID,
+        name: "Preview Test",
+        publisher: "Axon",
+        version: "1.0.0",
+        description: "",
+        repositoryUrl: null,
+        homepageUrl: null,
+        kind: "tool",
+        source: "internal",
+        path: extensionPath,
+        main: "extension.js",
+        enabled: true,
+        builtin: true,
+        categories: [],
+        activationEvents: [],
+        contributes: emptyExtensionContributions(),
+        themes: [],
+        errors: [],
+        active: true,
+        activatedEvents: [],
+        lastActivatedAt: null,
+        activationReason: "onCommand",
+        hostKind: "isolated-process",
+        lifecycle: "inactive",
+        hasWebview: false,
+    };
 };
 
 beforeEach(() => {
-  electronMock.userDataPath = createTempDirectory("axon-extension-state-");
-  configureExtensionPreviewHost(null);
-  configureTabsHost(null);
-  configureTerminalHost(null);
-  configureAgentHost(null);
-  // runtimeHost loads extension entrypoints with CommonJS require because the
-  // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
-  // test-scoped require implementation for the fixture extension.
-  vi.stubGlobal("require", createRequire(path.resolve("package.json")));
+    electronMock.userDataPath = createTempDirectory("axon-extension-state-");
+    configureExtensionPreviewHost(null);
+    configureTabsHost(null);
+    configureTerminalHost(null);
+    configureAgentHost(null);
+    // runtimeHost loads extension entrypoints with CommonJS require because the
+    // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
+    // test-scoped require implementation for the fixture extension.
+    vi.stubGlobal("require", createRequire(path.resolve("package.json")));
 });
 
 afterEach(async () => {
-  // Always deactivate the fixture extension so a failed assertion cannot leave
-  // its command handler registered for the next test.
-  await deactivateRuntimeExtension(EXTENSION_ID);
-  configureExtensionPreviewHost(null);
-  configureTabsHost(null);
-  configureTerminalHost(null);
-  configureAgentHost(null);
-  vi.unstubAllGlobals();
-  for (const directoryPath of tempPaths.splice(0)) {
-    fs.rmSync(directoryPath, { recursive: true, force: true });
-  }
+    // Always deactivate the fixture extension so a failed assertion cannot leave
+    // its command handler registered for the next test.
+    await deactivateRuntimeExtension(EXTENSION_ID);
+    configureExtensionPreviewHost(null);
+    configureTabsHost(null);
+    configureTerminalHost(null);
+    configureAgentHost(null);
+    vi.unstubAllGlobals();
+    for (const directoryPath of tempPaths.splice(0)) {
+        fs.rmSync(directoryPath, { recursive: true, force: true });
+    }
 });
 
 describe("runtime extension previews", () => {
-  it("routes preview requests to the renderer that invoked the command", async () => {
-    const extensionPath = createTempDirectory("axon-extension-source-");
-    fs.writeFileSync(
-      path.join(extensionPath, "extension.js"),
-      [
-        "exports.activate = (context, api) => {",
-        "  context.subscriptions.push(",
-        '    api.commands.registerCommand("test.preview", (request) => api.previews.open(request)),',
-        "  );",
-        "};",
-      ].join("\n"),
-    );
-    const extension = createExtension(extensionPath);
-    const sent: {
-      rendererId: number | null;
-      event: ExtensionPreviewOpenEvent | null;
-    } = { rendererId: null, event: null };
-    const host = createExtensionPreviewHost({
-      sendToRenderer: (rendererId, event) => {
-        sent.rendererId = rendererId;
-        sent.event = event;
-        // The renderer acknowledgement is asynchronous in the real app, so
-        // queue the result after the host has already returned the pending
-        // promise to the extension command.
-        queueMicrotask(() => {
-          host.handleResult(rendererId, {
-            requestId: event.requestId,
-            result: {
-              ok: true,
-              message: "Mounted markdown preview.",
-              previewId: event.previewId,
+    it("routes preview requests to the renderer that invoked the command", async () => {
+        const extensionPath = createTempDirectory("axon-extension-source-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.preview", (request) => api.previews.open(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const sent: {
+            rendererId: number | null;
+            event: ExtensionPreviewOpenEvent | null;
+        } = { rendererId: null, event: null };
+        const host = createExtensionPreviewHost({
+            sendToRenderer: (rendererId, event) => {
+                sent.rendererId = rendererId;
+                sent.event = event;
+                // The renderer acknowledgement is asynchronous in the real app, so
+                // queue the result after the host has already returned the pending
+                // promise to the extension command.
+                queueMicrotask(() => {
+                    host.handleResult(rendererId, {
+                        requestId: event.requestId,
+                        result: {
+                            ok: true,
+                            message: "Mounted markdown preview.",
+                            previewId: event.previewId,
+                        },
+                    });
+                });
+                return true;
             },
-          });
         });
-        return true;
-      },
-    });
-    configureExtensionPreviewHost(host);
+        configureExtensionPreviewHost(host);
 
-    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
-    const result = await executeRuntimeCommand(
-      "test.preview",
-      [{ kind: "markdown", content: "# Hosted preview" }],
-      RENDERER_ID,
-    );
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        const result = await executeRuntimeCommand(
+            "test.preview",
+            [{ kind: "markdown", content: "# Hosted preview" }],
+            RENDERER_ID,
+        );
 
-    expect(sent.rendererId).toBe(RENDERER_ID);
-    expect(sent.event?.request).toEqual({
-      kind: "markdown",
-      content: "# Hosted preview",
-      filePath: undefined,
-      folderPath: undefined,
-      title: undefined,
+        expect(sent.rendererId).toBe(RENDERER_ID);
+        expect(sent.event?.request).toEqual({
+            kind: "markdown",
+            content: "# Hosted preview",
+            filePath: undefined,
+            folderPath: undefined,
+            title: undefined,
+        });
+        expect(result).toEqual({
+            ok: true,
+            message: "Mounted markdown preview.",
+            previewId: sent.event?.previewId,
+        });
     });
-    expect(result).toEqual({
-      ok: true,
-      message: "Mounted markdown preview.",
-      previewId: sent.event?.previewId,
-    });
-  });
 
-  it("routes tab requests through the tabs host with the same renderer id", async () => {
-    const extensionPath = createTempDirectory("axon-extension-tabs-");
-    fs.writeFileSync(
-      path.join(extensionPath, "extension.js"),
-      [
-        "exports.activate = (context, api) => {",
-        "  context.subscriptions.push(",
-        '    api.commands.registerCommand("test.tab", (request) => api.tabs.openFile(request)),',
-        "  );",
-        "};",
-      ].join("\n"),
-    );
-    const extension = createExtension(extensionPath);
-    const sent: {
-      rendererId: number | null;
-      request: TabsHostRequest | null;
-    } = { rendererId: null, request: null };
-    const tabsHost = createTabsHost({
-      sendToRenderer: (rendererId, request) => {
-        sent.rendererId = rendererId;
-        sent.request = request;
-        queueMicrotask(() => {
-          tabsHost.handleResult(rendererId, {
-            requestId: request.requestId,
-            result: {
-              ok: true,
-              message: "Opened tab.",
-              tab: {
+    it("routes tab requests through the tabs host with the same renderer id", async () => {
+        const extensionPath = createTempDirectory("axon-extension-tabs-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.tab", (request) => api.tabs.openFile(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const sent: {
+            rendererId: number | null;
+            request: TabsHostRequest | null;
+        } = { rendererId: null, request: null };
+        const tabsHost = createTabsHost({
+            sendToRenderer: (rendererId, request) => {
+                sent.rendererId = rendererId;
+                sent.request = request;
+                queueMicrotask(() => {
+                    tabsHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result: {
+                            ok: true,
+                            message: "Opened tab.",
+                            tab: {
+                                path: "/workspace/src/app.ts",
+                                filePath: "/workspace/src/app.ts",
+                                title: "app.ts",
+                                tooltip: "/workspace/src/app.ts",
+                                active: true,
+                                virtual: false,
+                                fileBacked: true,
+                                pinned: false,
+                            },
+                        },
+                    });
+                });
+                return true;
+            },
+        });
+        configureTabsHost(tabsHost);
+
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        const result = await executeRuntimeCommand(
+            "test.tab",
+            [{ path: "src/app.ts" }],
+            RENDERER_ID,
+        );
+
+        expect(sent.rendererId).toBe(RENDERER_ID);
+        expect(sent.request).toMatchObject({
+            operation: "openFile",
+            request: { path: "src/app.ts" },
+        });
+        expect(result).toEqual({
+            ok: true,
+            message: "Opened tab.",
+            tab: expect.objectContaining({
                 path: "/workspace/src/app.ts",
-                filePath: "/workspace/src/app.ts",
                 title: "app.ts",
-                tooltip: "/workspace/src/app.ts",
-                active: true,
-                virtual: false,
-                fileBacked: true,
-                pinned: false,
-              },
-            },
-          });
+            }),
         });
-        return true;
-      },
     });
-    configureTabsHost(tabsHost);
 
-    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
-    const result = await executeRuntimeCommand(
-      "test.tab",
-      [{ path: "src/app.ts" }],
-      RENDERER_ID,
-    );
+    it("routes terminal session requests through the terminal host", async () => {
+        const extensionPath = createTempDirectory("axon-extension-terminal-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.terminal", (request) => api.terminals.createSession(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const sent: {
+            rendererId: number | null;
+            request: TerminalApiHostRequest | null;
+        } = { rendererId: null, request: null };
+        const terminalHost = createTerminalHost({
+            sendToRenderer: (rendererId, request) => {
+                sent.rendererId = rendererId;
+                sent.request = request;
+                queueMicrotask(() => {
+                    terminalHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result: {
+                            ok: true,
+                            message: "Created terminal.",
+                            session: {
+                                id: "terminal-1",
+                                title: "workspace",
+                                cwd: "/workspace",
+                            },
+                        },
+                    });
+                });
+                return true;
+            },
+        });
+        configureTerminalHost(terminalHost);
 
-    expect(sent.rendererId).toBe(RENDERER_ID);
-    expect(sent.request).toMatchObject({
-      operation: "openFile",
-      request: { path: "src/app.ts" },
-    });
-    expect(result).toEqual({
-      ok: true,
-      message: "Opened tab.",
-      tab: expect.objectContaining({
-        path: "/workspace/src/app.ts",
-        title: "app.ts",
-      }),
-    });
-  });
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        const result = await executeRuntimeCommand(
+            "test.terminal",
+            [{ cwd: "/workspace" }],
+            RENDERER_ID,
+        );
 
-  it("routes terminal session requests through the terminal host", async () => {
-    const extensionPath = createTempDirectory("axon-extension-terminal-");
-    fs.writeFileSync(
-      path.join(extensionPath, "extension.js"),
-      [
-        "exports.activate = (context, api) => {",
-        "  context.subscriptions.push(",
-        '    api.commands.registerCommand("test.terminal", (request) => api.terminals.createSession(request)),',
-        "  );",
-        "};",
-      ].join("\n"),
-    );
-    const extension = createExtension(extensionPath);
-    const sent: {
-      rendererId: number | null;
-      request: TerminalApiHostRequest | null;
-    } = { rendererId: null, request: null };
-    const terminalHost = createTerminalHost({
-      sendToRenderer: (rendererId, request) => {
-        sent.rendererId = rendererId;
-        sent.request = request;
-        queueMicrotask(() => {
-          terminalHost.handleResult(rendererId, {
-            requestId: request.requestId,
-            result: {
-              ok: true,
-              message: "Created terminal.",
-              session: {
+        expect(sent.rendererId).toBe(RENDERER_ID);
+        expect(sent.request).toMatchObject({
+            operation: "createSession",
+            payload: { extensionId: EXTENSION_ID, cwd: "/workspace" },
+        });
+        expect(result).toEqual({
+            ok: true,
+            message: "Created terminal.",
+            session: {
                 id: "terminal-1",
                 title: "workspace",
                 cwd: "/workspace",
-              },
             },
-          });
         });
-        return true;
-      },
     });
-    configureTerminalHost(terminalHost);
 
-    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
-    const result = await executeRuntimeCommand(
-      "test.terminal",
-      [{ cwd: "/workspace" }],
-      RENDERER_ID,
-    );
-
-    expect(sent.rendererId).toBe(RENDERER_ID);
-    expect(sent.request).toMatchObject({
-      operation: "createSession",
-      payload: { extensionId: EXTENSION_ID, cwd: "/workspace" },
-    });
-    expect(result).toEqual({
-      ok: true,
-      message: "Created terminal.",
-      session: {
-        id: "terminal-1",
-        title: "workspace",
-        cwd: "/workspace",
-      },
-    });
-  });
-
-  it("routes agent message requests through the agent host", async () => {
-    const extensionPath = createTempDirectory("axon-extension-agent-");
-    fs.writeFileSync(
-      path.join(extensionPath, "extension.js"),
-      [
-        "exports.activate = (context, api) => {",
-        "  context.subscriptions.push(",
-        '    api.commands.registerCommand("test.agent", (request) => api.agents.sendMessage(request)),',
-        "  );",
-        "};",
-      ].join("\n"),
-    );
-    const extension = createExtension(extensionPath);
-    const sent: {
-      rendererId: number | null;
-      request: AgentApiHostRequest | null;
-    } = { rendererId: null, request: null };
-    const agentHost = createAgentHost({
-      sendToRenderer: (rendererId, request) => {
-        sent.rendererId = rendererId;
-        sent.request = request;
-        queueMicrotask(() => {
-          agentHost.handleResult(rendererId, {
-            requestId: request.requestId,
-            result: {
-              ok: true,
-              message: "Started agent run.",
-              conversationId: "conversation-1",
-              runId: "run-1",
+    it("routes agent message requests through the agent host", async () => {
+        const extensionPath = createTempDirectory("axon-extension-agent-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.agent", (request) => api.agents.sendMessage(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const sent: {
+            rendererId: number | null;
+            request: AgentApiHostRequest | null;
+        } = { rendererId: null, request: null };
+        const agentHost = createAgentHost({
+            sendToRenderer: (rendererId, request) => {
+                sent.rendererId = rendererId;
+                sent.request = request;
+                queueMicrotask(() => {
+                    agentHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result: {
+                            ok: true,
+                            message: "Started agent run.",
+                            conversationId: "conversation-1",
+                            runId: "run-1",
+                        },
+                    });
+                });
+                return true;
             },
-          });
+            listAgents: async () => [],
         });
-        return true;
-      },
-      listAgents: async () => [],
-    });
-    configureAgentHost(agentHost);
+        configureAgentHost(agentHost);
 
-    await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
-    const result = await executeRuntimeCommand(
-      "test.agent",
-      [{ prompt: "Explain this file" }],
-      RENDERER_ID,
-    );
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        const result = await executeRuntimeCommand(
+            "test.agent",
+            [{ prompt: "Explain this file" }],
+            RENDERER_ID,
+        );
 
-    expect(sent.rendererId).toBe(RENDERER_ID);
-    expect(sent.request).toMatchObject({
-      operation: "sendMessage",
-      extensionId: EXTENSION_ID,
-      request: { prompt: "Explain this file" },
+        expect(sent.rendererId).toBe(RENDERER_ID);
+        expect(sent.request).toMatchObject({
+            operation: "sendMessage",
+            extensionId: EXTENSION_ID,
+            request: { prompt: "Explain this file" },
+        });
+        expect(result).toEqual({
+            ok: true,
+            message: "Started agent run.",
+            conversationId: "conversation-1",
+            runId: "run-1",
+        });
     });
-    expect(result).toEqual({
-      ok: true,
-      message: "Started agent run.",
-      conversationId: "conversation-1",
-      runId: "run-1",
-    });
-  });
 });

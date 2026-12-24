@@ -10,28 +10,30 @@ import { useEffect, useState } from "react";
 import { AXON_ZEN_COMMAND_EVENT } from "../../../../shared/commands/zenCommandLine";
 
 export default function ZenCommandLine() {
-  const [notice, setNotice] = useState<{ label: string; nonce: number } | null>(
-    null,
-  );
+    const [notice, setNotice] = useState<{
+        label: string;
+        nonce: number;
+    } | null>(null);
 
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const label = (event as CustomEvent<string>).detail;
-      if (!label) return;
-      setNotice((previous) => ({
-        label,
-        nonce: (previous?.nonce ?? 0) + 1,
-      }));
-    };
-    window.addEventListener(AXON_ZEN_COMMAND_EVENT, handler);
-    return () => window.removeEventListener(AXON_ZEN_COMMAND_EVENT, handler);
-  }, []);
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const label = (event as CustomEvent<string>).detail;
+            if (!label) return;
+            setNotice((previous) => ({
+                label,
+                nonce: (previous?.nonce ?? 0) + 1,
+            }));
+        };
+        window.addEventListener(AXON_ZEN_COMMAND_EVENT, handler);
+        return () =>
+            window.removeEventListener(AXON_ZEN_COMMAND_EVENT, handler);
+    }, []);
 
-  if (!notice) return null;
+    if (!notice) return null;
 
-  return (
-    <div key={notice.nonce} className="axon-zen-cmdline" role="status">
-      <span className="truncate">{notice.label}</span>
-    </div>
-  );
+    return (
+        <div key={notice.nonce} className="axon-zen-cmdline" role="status">
+            <span className="truncate">{notice.label}</span>
+        </div>
+    );
 }

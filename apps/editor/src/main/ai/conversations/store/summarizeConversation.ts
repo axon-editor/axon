@@ -7,16 +7,16 @@ import { type AgentConversationRecord } from "../../../../shared/ai/agentConvers
 import { type StoredConversationSummary } from "../types";
 
 export function summarizeConversation(
-  conversation: AgentConversationRecord,
-  file: string,
+    conversation: AgentConversationRecord,
+    file: string,
 ): StoredConversationSummary {
-  return {
-    id: conversation.id,
-    title: conversation.title,
-    createdAt: conversation.createdAt,
-    updatedAt: conversation.updatedAt,
-    pinned: conversation.pinned,
-    action: conversation.action,
-    file,
-  };
+    return {
+        id: conversation.id,
+        title: conversation.title,
+        createdAt: conversation.createdAt,
+        updatedAt: conversation.updatedAt,
+        pinned: conversation.pinned,
+        action: conversation.action,
+        file,
+    };
 }

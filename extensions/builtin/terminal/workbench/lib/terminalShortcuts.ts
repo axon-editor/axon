@@ -6,18 +6,18 @@
 import type { TerminalSuggestionAcceptKey } from "@axon-editor/platform/terminal/protocol/terminalProtocol";
 
 type TerminalKeyEvent = Pick<
-  KeyboardEvent,
-  "altKey" | "ctrlKey" | "key" | "metaKey" | "shiftKey"
+    KeyboardEvent,
+    "altKey" | "ctrlKey" | "key" | "metaKey" | "shiftKey"
 >;
 
 export function shouldClearTerminal(event: TerminalKeyEvent) {
-  return (
-    event.key.toLowerCase() === "k" &&
-    event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    !event.shiftKey
-  );
+    return (
+        event.key.toLowerCase() === "k" &&
+        event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey
+    );
 }
 
 // Tab and Right-arrow accept an inline suggestion, but only when one is visible.
@@ -26,12 +26,12 @@ export function shouldClearTerminal(event: TerminalKeyEvent) {
 // only offered at the end of the line, which the suggestion controller checks
 // against the cursor position before it accepts.
 export function getCommandSuggestionAcceptKey(
-  event: TerminalKeyEvent,
+    event: TerminalKeyEvent,
 ): TerminalSuggestionAcceptKey | null {
-  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+        return null;
+    }
+    if (event.key === "Tab") return "Tab";
+    if (event.key === "ArrowRight") return "ArrowRight";
     return null;
-  }
-  if (event.key === "Tab") return "Tab";
-  if (event.key === "ArrowRight") return "ArrowRight";
-  return null;
 }

@@ -7,20 +7,24 @@
 // searches such as "scm" for source control working without a full fuzzy
 // scoring table.
 export function fuzzyMatch(target: string, query: string): boolean {
-  const normalizedTarget = target.toLowerCase();
-  const normalizedQuery = query.toLowerCase();
-  let targetIndex = 0;
+    const normalizedTarget = target.toLowerCase();
+    const normalizedQuery = query.toLowerCase();
+    let targetIndex = 0;
 
-  for (let queryIndex = 0; queryIndex < normalizedQuery.length; queryIndex++) {
-    while (
-      targetIndex < normalizedTarget.length &&
-      normalizedTarget[targetIndex] !== normalizedQuery[queryIndex]
+    for (
+        let queryIndex = 0;
+        queryIndex < normalizedQuery.length;
+        queryIndex++
     ) {
-      targetIndex++;
+        while (
+            targetIndex < normalizedTarget.length &&
+            normalizedTarget[targetIndex] !== normalizedQuery[queryIndex]
+        ) {
+            targetIndex++;
+        }
+        if (targetIndex >= normalizedTarget.length) return false;
+        targetIndex++;
     }
-    if (targetIndex >= normalizedTarget.length) return false;
-    targetIndex++;
-  }
 
-  return true;
+    return true;
 }

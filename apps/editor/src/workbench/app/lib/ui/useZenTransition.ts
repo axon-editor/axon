@@ -10,40 +10,41 @@ import { useEffect, useRef, useState } from "react";
 // draining its chrome for `durationMs`, then unmounts it; on the way out it does
 // the reverse so the editor and chrome exchange smoothly in both directions.
 export function useZenTransition(zenMode: boolean, durationMs = 200) {
-  const [chromeMounted, setChromeMounted] = useState(!zenMode);
-  const [zenActive, setZenActive] = useState(zenMode);
-  const prevZen = useRef(zenMode);
-  const timerRef = useRef<number | null>(null);
+    const [chromeMounted, setChromeMounted] = useState(!zenMode);
+    const [zenActive, setZenActive] = useState(zenMode);
+    const prevZen = useRef(zenMode);
+    const timerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    const wasOn = prevZen.current;
-    prevZen.current = zenMode;
-    if (wasOn === zenMode) return;
+    useEffect(() => {
+        const wasOn = prevZen.current;
+        prevZen.current = zenMode;
+        if (wasOn === zenMode) return;
 
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+        if (timerRef.current !== null) window.clearTimeout(timerRef.current);
 
-    if (zenMode) {
-      setZenActive(true);
-      setChromeMounted(true);
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        setChromeMounted(false);
-      }, durationMs);
-    } else {
-      setChromeMounted(true);
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        setZenActive(false);
-      }, durationMs);
-    }
-  }, [zenMode, durationMs]);
+        if (zenMode) {
+            setZenActive(true);
+            setChromeMounted(true);
+            timerRef.current = window.setTimeout(() => {
+                timerRef.current = null;
+                setChromeMounted(false);
+            }, durationMs);
+        } else {
+            setChromeMounted(true);
+            timerRef.current = window.setTimeout(() => {
+                timerRef.current = null;
+                setZenActive(false);
+            }, durationMs);
+        }
+    }, [zenMode, durationMs]);
 
-  useEffect(
-    () => () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    },
-    [],
-  );
+    useEffect(
+        () => () => {
+            if (timerRef.current !== null)
+                window.clearTimeout(timerRef.current);
+        },
+        [],
+    );
 
-  return { zenActive, chromeMounted };
+    return { zenActive, chromeMounted };
 }

@@ -18,47 +18,45 @@ import { type ReactNode } from "react";
 type SettingsButtonTone = "primary" | "ghost" | "danger";
 
 const BASE_CLASS =
-  "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-[12px] text-[var(--axon-editor-foreground)] transition-colors disabled:cursor-not-allowed disabled:opacity-35";
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-[12px] text-[var(--axon-editor-foreground)] transition-colors disabled:cursor-not-allowed disabled:opacity-35";
 
 const TONE_CLASS: Record<SettingsButtonTone, string> = {
-  primary:
-    "border border-[var(--axon-panel-border)] bg-[var(--axon-panel-overlay-hover)] hover:border-[var(--axon-accent)] hover:bg-[var(--axon-editor-background)]",
-  ghost:
-    "opacity-65 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100 disabled:hover:bg-transparent",
-  danger:
-    "opacity-55 hover:bg-[var(--axon-danger-background)] hover:text-[var(--axon-danger-foreground)] hover:opacity-100 disabled:hover:bg-transparent",
+    primary:
+        "border border-[var(--axon-panel-border)] bg-[var(--axon-panel-overlay-hover)] hover:border-[var(--axon-accent)] hover:bg-[var(--axon-editor-background)]",
+    ghost: "opacity-65 hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100 disabled:hover:bg-transparent",
+    danger: "opacity-55 hover:bg-[var(--axon-danger-background)] hover:text-[var(--axon-danger-foreground)] hover:opacity-100 disabled:hover:bg-transparent",
 };
 
 export default function SettingsButton({
-  label,
-  onClick,
-  icon,
-  tone = "primary",
-  disabled = false,
-  iconOnly = false,
-  ariaLabel,
-  title,
+    label,
+    onClick,
+    icon,
+    tone = "primary",
+    disabled = false,
+    iconOnly = false,
+    ariaLabel,
+    title,
 }: {
-  label: string;
-  onClick: () => void;
-  icon?: ReactNode;
-  tone?: SettingsButtonTone;
-  disabled?: boolean;
-  iconOnly?: boolean;
-  ariaLabel?: string;
-  title?: string;
+    label: string;
+    onClick: () => void;
+    icon?: ReactNode;
+    tone?: SettingsButtonTone;
+    disabled?: boolean;
+    iconOnly?: boolean;
+    ariaLabel?: string;
+    title?: string;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={disabled ? undefined : onClick}
-      disabled={disabled}
-      aria-label={ariaLabel ?? (iconOnly ? label : undefined)}
-      title={title ?? (iconOnly ? label : undefined)}
-      className={`${BASE_CLASS} ${TONE_CLASS[tone]} ${iconOnly ? "h-8 w-8 px-0" : ""}`}
-    >
-      {icon}
-      {!iconOnly && <span>{label}</span>}
-    </button>
-  );
+    return (
+        <button
+            type="button"
+            onClick={disabled ? undefined : onClick}
+            disabled={disabled}
+            aria-label={ariaLabel ?? (iconOnly ? label : undefined)}
+            title={title ?? (iconOnly ? label : undefined)}
+            className={`${BASE_CLASS} ${TONE_CLASS[tone]} ${iconOnly ? "h-8 w-8 px-0" : ""}`}
+        >
+            {icon}
+            {!iconOnly && <span>{label}</span>}
+        </button>
+    );
 }

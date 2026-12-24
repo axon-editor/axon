@@ -22,37 +22,44 @@ import AboutSurfaceRoot from "./about/AboutSurfaceRoot";
 document.body.classList.add("axon-react-ready");
 
 function renderStartupFailure(err: unknown) {
-  const message = err instanceof Error ? err.message : "Unknown startup error.";
-  document.getElementById("root")!.innerHTML = `
+    const message =
+        err instanceof Error ? err.message : "Unknown startup error.";
+    document.getElementById("root")!.innerHTML = `
     <div class="about-startup-failure">
       <div class="about-startup-failure__card">
         <div class="about-startup-failure__title">About could not start</div>
-        <div class="about-startup-failure__message">${message.replace(/[&<>"']/g, (char) => ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[char] ?? char)}</div>
+        <div class="about-startup-failure__message">${message.replace(
+            /[&<>"']/g,
+            (char) =>
+                ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;",
+                })[char] ?? char,
+        )}</div>
       </div>
     </div>
   `;
 }
 
 async function boot() {
-  try {
-    const axonApi = window.axon;
-    if (!axonApi) {
-      throw new Error(
-        "The About preload is not available. Open About through the Axon application menu, not the raw Vite browser URL.",
-      );
-    }
+    try {
+        const axonApi = window.axon;
+        if (!axonApi) {
+            throw new Error(
+                "The About preload is not available. Open About through the Axon application menu, not the raw Vite browser URL.",
+            );
+        }
 
-    createRoot(document.getElementById("root")!).render(<AboutSurfaceRoot />);
-  } catch (err) {
-    console.error("failed to boot the about surface:", err);
-    renderStartupFailure(err);
-  }
+        createRoot(document.getElementById("root")!).render(
+            <AboutSurfaceRoot />,
+        );
+    } catch (err) {
+        console.error("failed to boot the about surface:", err);
+        renderStartupFailure(err);
+    }
 }
 
 void boot();

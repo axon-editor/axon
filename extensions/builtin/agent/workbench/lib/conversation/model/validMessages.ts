@@ -8,23 +8,23 @@ import { validResult } from "./validResult";
 import { validTimeline } from "./validTimeline";
 
 export function validMessages(value: unknown): AgentMessage[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter(
-      (message): message is AgentMessage =>
-        typeof message === "object" &&
-        message !== null &&
-        typeof message.id === "number" &&
-        (message.role === "user" || message.role === "assistant") &&
-        typeof message.content === "string",
-    )
-    .slice(-40)
-    .map((message) => ({
-      id: message.id,
-      role: message.role,
-      content: message.content,
-      action: message.action,
-      result: validResult(message.result),
-      timeline: validTimeline(message.timeline),
-    }));
+    if (!Array.isArray(value)) return [];
+    return value
+        .filter(
+            (message): message is AgentMessage =>
+                typeof message === "object" &&
+                message !== null &&
+                typeof message.id === "number" &&
+                (message.role === "user" || message.role === "assistant") &&
+                typeof message.content === "string",
+        )
+        .slice(-40)
+        .map((message) => ({
+            id: message.id,
+            role: message.role,
+            content: message.content,
+            action: message.action,
+            result: validResult(message.result),
+            timeline: validTimeline(message.timeline),
+        }));
 }

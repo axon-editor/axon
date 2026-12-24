@@ -11,91 +11,102 @@ import { type TabsRegistry } from "@axon/tabs-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
 
 export interface Disposable {
-  dispose(): void;
+    dispose(): void;
 }
 
 export interface ExtensionContext {
-  extensionId: string;
-  extensionPath: string;
-  globalStoragePath: string;
-  workspaceStoragePath: string | null;
-  subscriptions: Disposable[];
+    extensionId: string;
+    extensionPath: string;
+    globalStoragePath: string;
+    workspaceStoragePath: string | null;
+    subscriptions: Disposable[];
 }
 
 export interface CommandRegistry {
-  registerCommand(
-    commandId: string,
-    handler: (...args: unknown[]) => unknown | Promise<unknown>,
-  ): Disposable;
-  executeCommand<T = unknown>(commandId: string, ...args: unknown[]): Promise<T>;
+    registerCommand(
+        commandId: string,
+        handler: (...args: unknown[]) => unknown | Promise<unknown>,
+    ): Disposable;
+    executeCommand<T = unknown>(
+        commandId: string,
+        ...args: unknown[]
+    ): Promise<T>;
 }
 
 export interface ViewRegistry {
-  registerSidebarView(viewId: string, provider: ExtensionViewProvider): Disposable;
-  registerPanelView(viewId: string, provider: ExtensionViewProvider): Disposable;
+    registerSidebarView(
+        viewId: string,
+        provider: ExtensionViewProvider,
+    ): Disposable;
+    registerPanelView(
+        viewId: string,
+        provider: ExtensionViewProvider,
+    ): Disposable;
 }
 
 export interface ExtensionViewProvider {
-  render(surface: ExtensionViewSurface): void | Disposable;
+    render(surface: ExtensionViewSurface): void | Disposable;
 }
 
 export interface ExtensionViewSurface {
-  mount(element: unknown): void;
-  unmount(): void;
+    mount(element: unknown): void;
+    unmount(): void;
 }
 
 export interface DebugRegistry {
-  registerDebugProvider(
-    debugType: string,
-    provider: ExtensionDebugProvider,
-  ): Disposable;
+    registerDebugProvider(
+        debugType: string,
+        provider: ExtensionDebugProvider,
+    ): Disposable;
 }
 
 export interface ExtensionDebugProvider {
-  resolveConfiguration(
-    configuration: Record<string, unknown>,
-  ): Record<string, unknown> | Promise<Record<string, unknown>>;
+    resolveConfiguration(
+        configuration: Record<string, unknown>,
+    ): Record<string, unknown> | Promise<Record<string, unknown>>;
 }
 
 export interface WorkspaceIndexRegistry {
-  registerWorkspaceIndexProvider(
-    providerId: string,
-    provider: ExtensionWorkspaceIndexProvider,
-  ): Disposable;
+    registerWorkspaceIndexProvider(
+        providerId: string,
+        provider: ExtensionWorkspaceIndexProvider,
+    ): Disposable;
 }
 
 export interface ExtensionWorkspaceIndexProvider {
-  indexWorkspace(request: ExtensionWorkspaceIndexRequest): Promise<void> | void;
+    indexWorkspace(
+        request: ExtensionWorkspaceIndexRequest,
+    ): Promise<void> | void;
 }
 
 export interface ExtensionWorkspaceIndexRequest {
-  workspacePath: string;
-  signal?: AbortSignal;
+    workspacePath: string;
+    signal?: AbortSignal;
 }
 
 export interface AxonExtensionApi {
-  commands: CommandRegistry;
-  views: ViewRegistry;
-  // Terminals are owned by @axon/terminal-api and routed to the renderer that
-  // invoked the extension command.
-  terminals: TerminalRegistry;
-  debug: DebugRegistry;
-  workspace: WorkspaceIndexRegistry;
-  // Previews are owned by @axon/previews-api; the extension API only exposes
-  // the handle so extension code does not import renderer internals.
-  previews: PreviewRegistry;
-  // Tabs are owned by @axon/tabs-api and routed to the renderer that invoked
-  // the extension command. Extensions never mutate layout state directly.
-  tabs: TabsRegistry;
-  // Agents are owned by @axon/agent-api; the host owns chat UI, conversations,
-  // tool approvals, and provider routing.
-  agents: AgentRegistry;
+    commands: CommandRegistry;
+    views: ViewRegistry;
+    // Terminals are owned by @axon/terminal-api and routed to the renderer that
+    // invoked the extension command.
+    terminals: TerminalRegistry;
+    debug: DebugRegistry;
+    workspace: WorkspaceIndexRegistry;
+    // Previews are owned by @axon/previews-api; the extension API only exposes
+    // the handle so extension code does not import renderer internals.
+    previews: PreviewRegistry;
+    // Tabs are owned by @axon/tabs-api and routed to the renderer that invoked
+    // the extension command. Extensions never mutate layout state directly.
+    tabs: TabsRegistry;
+    // Agents are owned by @axon/agent-api; the host owns chat UI, conversations,
+    // tool approvals, and provider routing.
+    agents: AgentRegistry;
 }
 
 export interface AxonExtensionModule {
-  activate?(
-    context: ExtensionContext,
-    api: AxonExtensionApi,
-  ): void | Disposable | Promise<void | Disposable>;
-  deactivate?(): void | Promise<void>;
+    activate?(
+        context: ExtensionContext,
+        api: AxonExtensionApi,
+    ): void | Disposable | Promise<void | Disposable>;
+    deactivate?(): void | Promise<void>;
 }

@@ -11,21 +11,24 @@ const socketFactory = vi.hoisted(() => ({ createConnection: vi.fn() }));
 vi.mock("net", () => ({ default: socketFactory }));
 
 describe("connectTcpTransport", () => {
-  it("connects the DAP transport to a loopback adapter socket", async () => {
-    const socket = new EventEmitter() as EventEmitter & { write: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn> };
-    socket.write = vi.fn();
-    socket.destroy = vi.fn();
-    socketFactory.createConnection.mockReturnValue(socket);
-    const transportPromise = connectTcpTransport(42);
-    socket.emit("connect");
-    const transport = await transportPromise;
-    const received = vi.fn();
-    transport.onData(received);
-    transport.write(Buffer.from("dap-packet"));
-    socket.emit("data", Buffer.from("dap-response"));
-    expect(socket.write).toHaveBeenCalledWith(Buffer.from("dap-packet"));
-    expect(received).toHaveBeenCalledWith(Buffer.from("dap-response"));
-    transport.close();
-    expect(socket.destroy).toHaveBeenCalledOnce();
-  });
+    it("connects the DAP transport to a loopback adapter socket", async () => {
+        const socket = new EventEmitter() as EventEmitter & {
+            write: ReturnType<typeof vi.fn>;
+            destroy: ReturnType<typeof vi.fn>;
+        };
+        socket.write = vi.fn();
+        socket.destroy = vi.fn();
+        socketFactory.createConnection.mockReturnValue(socket);
+        const transportPromise = connectTcpTransport(42);
+        socket.emit("connect");
+        const transport = await transportPromise;
+        const received = vi.fn();
+        transport.onData(received);
+        transport.write(Buffer.from("dap-packet"));
+        socket.emit("data", Buffer.from("dap-response"));
+        expect(socket.write).toHaveBeenCalledWith(Buffer.from("dap-packet"));
+        expect(received).toHaveBeenCalledWith(Buffer.from("dap-response"));
+        transport.close();
+        expect(socket.destroy).toHaveBeenCalledOnce();
+    });
 });

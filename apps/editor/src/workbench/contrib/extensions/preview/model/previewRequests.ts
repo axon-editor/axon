@@ -12,20 +12,20 @@ import type { PreviewOpenRequest } from "@axon/previews-api";
 const previewRequests = new Map<string, PreviewOpenRequest>();
 
 export const registerExtensionPreviewRequest = (
-  previewId: string,
-  request: PreviewOpenRequest,
+    previewId: string,
+    request: PreviewOpenRequest,
 ) => {
-  // Each open call gets a fresh preview id, so overwriting here only happens
-  // if the host deliberately reuses an id and wants the newer payload.
-  previewRequests.set(previewId, request);
+    // Each open call gets a fresh preview id, so overwriting here only happens
+    // if the host deliberately reuses an id and wants the newer payload.
+    previewRequests.set(previewId, request);
 };
 
 export const getExtensionPreviewRequest = (previewId: string) =>
-  previewRequests.get(previewId) ?? null;
+    previewRequests.get(previewId) ?? null;
 
 export const clearExtensionPreviewRequest = (previewId: string) => {
-  // Closing a tab does not call this yet because the layout layer owns tab
-  // close events. Keeping the helper lets the host clean up when that hook
-  // lands without changing the store shape.
-  previewRequests.delete(previewId);
+    // Closing a tab does not call this yet because the layout layer owns tab
+    // close events. Keeping the helper lets the host clean up when that hook
+    // lands without changing the store shape.
+    previewRequests.delete(previewId);
 };

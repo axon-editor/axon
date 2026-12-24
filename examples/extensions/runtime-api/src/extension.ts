@@ -3,142 +3,153 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AxonExtensionModule } from "@axon/extension-api" with {
-  "resolution-mode": "import",
-};
+import type { AxonExtensionModule } from "@axon/extension-api" with { "resolution-mode": "import" };
 
 const extension: AxonExtensionModule = {
-  activate(context, api) {
-    context.subscriptions.push(
-      api.commands.registerCommand("examples.runtime.askAgent", (prompt) => {
-        const message =
-          typeof prompt === "string" && prompt.trim().length > 0
-            ? prompt
-            : "Summarize this workspace.";
-        // The host owns the chat surface and conversation state. The extension
-        // only supplies the prompt and receives serializable run metadata.
-        return api.agents.sendMessage({ prompt: message });
-      }),
-    );
+    activate(context, api) {
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.askAgent",
+                (prompt) => {
+                    const message =
+                        typeof prompt === "string" && prompt.trim().length > 0
+                            ? prompt
+                            : "Summarize this workspace.";
+                    // The host owns the chat surface and conversation state. The extension
+                    // only supplies the prompt and receives serializable run metadata.
+                    return api.agents.sendMessage({ prompt: message });
+                },
+            ),
+        );
 
-    context.subscriptions.push(
-      api.agents.registerTool(
-        {
-          name: "examples_echo",
-          title: "Echo",
-          description: "Echoes a string back to the host agent.",
-          parameters: {
-            text: { type: "string", description: "Text to echo." },
-          },
-          required: ["text"],
-        },
-        (call) => ({
-          ok: true,
-          result:
-            typeof call.arguments.text === "string"
-              ? call.arguments.text
-              : "",
-        }),
-      ),
-    );
+        context.subscriptions.push(
+            api.agents.registerTool(
+                {
+                    name: "examples_echo",
+                    title: "Echo",
+                    description: "Echoes a string back to the host agent.",
+                    parameters: {
+                        text: { type: "string", description: "Text to echo." },
+                    },
+                    required: ["text"],
+                },
+                (call) => ({
+                    ok: true,
+                    result:
+                        typeof call.arguments.text === "string"
+                            ? call.arguments.text
+                            : "",
+                }),
+            ),
+        );
 
-    context.subscriptions.push(
-      api.commands.registerCommand("examples.runtime.openTerminal", (cwd) => {
-        // Terminal sessions are host-owned. The extension supplies the profile
-        // and optional cwd, while Axon creates the tab, PTY, and websocket.
-        return api.terminals.createSession({
-          profileId: "examples.runtime.node",
-          cwd: typeof cwd === "string" ? cwd : undefined,
-        });
-      }),
-    );
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.openTerminal",
+                (cwd) => {
+                    // Terminal sessions are host-owned. The extension supplies the profile
+                    // and optional cwd, while Axon creates the tab, PTY, and websocket.
+                    return api.terminals.createSession({
+                        profileId: "examples.runtime.node",
+                        cwd: typeof cwd === "string" ? cwd : undefined,
+                    });
+                },
+            ),
+        );
 
-    context.subscriptions.push(
-      api.commands.registerCommand("examples.runtime.hello", async (value) => {
-        const requestedName = typeof value === "string" ? value.trim() : "";
-        const name = requestedName || "Axon";
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.hello",
+                async (value) => {
+                    const requestedName =
+                        typeof value === "string" ? value.trim() : "";
+                    const name = requestedName || "Axon";
 
-        // Command results cross the extension-host boundary back to the
-        // workbench. Returning plain serializable data keeps that boundary
-        // deterministic; renderer objects, DOM nodes, and Electron handles
-        // would couple an extension to the host process that happens to run it.
-        return {
-          extensionId: context.extensionId,
-          message: `Hello, ${name}.`,
-        };
-      }),
-    );
+                    // Command results cross the extension-host boundary back to the
+                    // workbench. Returning plain serializable data keeps that boundary
+                    // deterministic; renderer objects, DOM nodes, and Electron handles
+                    // would couple an extension to the host process that happens to run it.
+                    return {
+                        extensionId: context.extensionId,
+                        message: `Hello, ${name}.`,
+                    };
+                },
+            ),
+        );
 
-    context.subscriptions.push(
-      api.commands.registerCommand("examples.runtime.preview", (content) => {
-        const markdown =
-          typeof content === "string" && content.trim().length > 0
-            ? content
-            : "# Axon extension preview\n\nRendered by the host.";
-        // Preview rendering stays host-owned. The extension sends plain data
-        // and Axon opens the built-in markdown preview tab in response.
-        return api.previews.open({
-          kind: "markdown",
-          content: markdown,
-          title: "Extension API preview",
-        });
-      }),
-    );
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.preview",
+                (content) => {
+                    const markdown =
+                        typeof content === "string" && content.trim().length > 0
+                            ? content
+                            : "# Axon extension preview\n\nRendered by the host.";
+                    // Preview rendering stays host-owned. The extension sends plain data
+                    // and Axon opens the built-in markdown preview tab in response.
+                    return api.previews.open({
+                        kind: "markdown",
+                        content: markdown,
+                        title: "Extension API preview",
+                    });
+                },
+            ),
+        );
 
-    context.subscriptions.push(
-      api.commands.registerCommand("examples.runtime.openTab", (path) => {
-        if (typeof path !== "string" || path.trim().length === 0) {
-          return { ok: false, message: "No tab path was provided." };
-        }
-        // Tab operations are host-routed. The extension passes a path and Axon
-        // resolves the workspace root, trust check, and layout mutation.
-        return api.tabs.openFile({ path });
-      }),
-    );
+        context.subscriptions.push(
+            api.commands.registerCommand("examples.runtime.openTab", (path) => {
+                if (typeof path !== "string" || path.trim().length === 0) {
+                    return { ok: false, message: "No tab path was provided." };
+                }
+                // Tab operations are host-routed. The extension passes a path and Axon
+                // resolves the workspace root, trust check, and layout mutation.
+                return api.tabs.openFile({ path });
+            }),
+        );
 
-    context.subscriptions.push(
-      api.terminals.registerTerminalProfile("examples.runtime.node", {
-        createProfile() {
-          return {
-            command: "node",
-            args: ["--interactive"],
-            env: { AXON_EXTENSION_EXAMPLE: "1" },
-          };
-        },
-      }),
-    );
+        context.subscriptions.push(
+            api.terminals.registerTerminalProfile("examples.runtime.node", {
+                createProfile() {
+                    return {
+                        command: "node",
+                        args: ["--interactive"],
+                        env: { AXON_EXTENSION_EXAMPLE: "1" },
+                    };
+                },
+            }),
+        );
 
-    context.subscriptions.push(
-      api.debug.registerDebugProvider("examples.node", {
-        resolveConfiguration(configuration) {
-          // A provider should preserve user fields it does not own. Adding
-          // defaults through object spread prevents future launch attributes
-          // from being silently discarded by an older extension.
-          return {
-            request: "launch",
-            ...configuration,
-            type: "examples.node",
-          };
-        },
-      }),
-    );
+        context.subscriptions.push(
+            api.debug.registerDebugProvider("examples.node", {
+                resolveConfiguration(configuration) {
+                    // A provider should preserve user fields it does not own. Adding
+                    // defaults through object spread prevents future launch attributes
+                    // from being silently discarded by an older extension.
+                    return {
+                        request: "launch",
+                        ...configuration,
+                        type: "examples.node",
+                    };
+                },
+            }),
+        );
 
-    context.subscriptions.push(
-      api.workspace.registerWorkspaceIndexProvider(
-        "examples.runtime.index",
-        {
-          async indexWorkspace(request) {
-            // Workspace indexers can outlive the view that requested them. A
-            // real provider must observe the supplied AbortSignal before and
-            // during expensive work so closing a workspace does not leave a
-            // stale scan consuming CPU in the extension host.
-            if (request.signal?.aborted) return;
-            void request.workspacePath;
-          },
-        },
-      ),
-    );
-  },
+        context.subscriptions.push(
+            api.workspace.registerWorkspaceIndexProvider(
+                "examples.runtime.index",
+                {
+                    async indexWorkspace(request) {
+                        // Workspace indexers can outlive the view that requested them. A
+                        // real provider must observe the supplied AbortSignal before and
+                        // during expensive work so closing a workspace does not leave a
+                        // stale scan consuming CPU in the extension host.
+                        if (request.signal?.aborted) return;
+                        void request.workspacePath;
+                    },
+                },
+            ),
+        );
+    },
 };
 
 export = extension;

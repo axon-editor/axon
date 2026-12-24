@@ -4,6 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface SubagentSessionTracker {
-  register: (sessionID: string, parentID: string) => void;
-  isDescendant: (sessionID: string) => boolean;
+    register: (sessionID: string, parentID: string) => void;
+    isDescendant: (sessionID: string) => boolean;
 }

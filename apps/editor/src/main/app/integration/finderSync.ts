@@ -18,65 +18,68 @@ import path from "node:path";
 export const FINDER_SYNC_PREFERENCE_FILE = "finder-open-in-axon.json";
 
 export function finderSyncPreferencePath(userDataPath: string): string {
-  return path.join(userDataPath, FINDER_SYNC_PREFERENCE_FILE);
+    return path.join(userDataPath, FINDER_SYNC_PREFERENCE_FILE);
 }
 
 export function parseFinderSyncEnabled(content: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(content);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      typeof (parsed as { enabled?: unknown }).enabled === "boolean"
-    ) {
-      return (parsed as { enabled: boolean }).enabled;
+    try {
+        const parsed: unknown = JSON.parse(content);
+        if (
+            typeof parsed === "object" &&
+            parsed !== null &&
+            typeof (parsed as { enabled?: unknown }).enabled === "boolean"
+        ) {
+            return (parsed as { enabled: boolean }).enabled;
+        }
+    } catch {
+        // A corrupt preference must not disable the menu item silently.
     }
-  } catch {
-    // A corrupt preference must not disable the menu item silently.
-  }
-  return true;
+    return true;
 }
 
 export async function readFinderSyncEnabled(
-  userDataPath: string,
+    userDataPath: string,
 ): Promise<boolean> {
-  try {
-    const content = await fs.readFile(
-      finderSyncPreferencePath(userDataPath),
-      "utf8",
-    );
-    return parseFinderSyncEnabled(content);
-  } catch {
-    return true;
-  }
+    try {
+        const content = await fs.readFile(
+            finderSyncPreferencePath(userDataPath),
+            "utf8",
+        );
+        return parseFinderSyncEnabled(content);
+    } catch {
+        return true;
+    }
 }
 
 export async function writeFinderSyncEnabled(
-  userDataPath: string,
-  enabled: boolean,
+    userDataPath: string,
+    enabled: boolean,
 ): Promise<void> {
-  await fs.mkdir(userDataPath, { recursive: true });
-  await fs.writeFile(
-    finderSyncPreferencePath(userDataPath),
-    JSON.stringify({ enabled }, null, "  "),
-    "utf8",
-  );
+    await fs.mkdir(userDataPath, { recursive: true });
+    await fs.writeFile(
+        finderSyncPreferencePath(userDataPath),
+        JSON.stringify({ enabled }, null, "  "),
+        "utf8",
+    );
 }
 
 export interface FinderSyncHandlerPort {
-  handle: (channel: string, listener: (...args: unknown[]) => unknown) => void;
+    handle: (
+        channel: string,
+        listener: (...args: unknown[]) => unknown,
+    ) => void;
 }
 
 export function registerFinderSyncHandlers(
-  ipc: FinderSyncHandlerPort,
-  userDataPathFor: () => string,
+    ipc: FinderSyncHandlerPort,
+    userDataPathFor: () => string,
 ): void {
-  ipc.handle("finderSync:getEnabled", () =>
-    readFinderSyncEnabled(userDataPathFor()),
-  );
-  ipc.handle("finderSync:setEnabled", (_event, enabled: unknown) =>
-    writeFinderSyncEnabled(userDataPathFor(), Boolean(enabled)).then(() =>
-      readFinderSyncEnabled(userDataPathFor()),
-    ),
-  );
+    ipc.handle("finderSync:getEnabled", () =>
+        readFinderSyncEnabled(userDataPathFor()),
+    );
+    ipc.handle("finderSync:setEnabled", (_event, enabled: unknown) =>
+        writeFinderSyncEnabled(userDataPathFor(), Boolean(enabled)).then(() =>
+            readFinderSyncEnabled(userDataPathFor()),
+        ),
+    );
 }

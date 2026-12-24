@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface DapTransport {
-  write(packet: Buffer): void;
-  close(): void;
-  onData(listener: (chunk: Buffer) => void): void;
-  onError(listener: (error: Error) => void): void;
-  onClose(listener: () => void): void;
+    write(packet: Buffer): void;
+    close(): void;
+    onData(listener: (chunk: Buffer) => void): void;
+    onError(listener: (error: Error) => void): void;
+    onClose(listener: () => void): void;
 }

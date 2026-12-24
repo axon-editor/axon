@@ -12,8 +12,8 @@ import path from "node:path";
 // unpackaged launch can never overwrite the installed app's core identity,
 // conversations, or agent configuration.
 export const getAxonStateDirectory = () => {
-  const override = process.env.AXON_STATE_DIR?.trim();
-  if (override) return path.resolve(override);
+    const override = process.env.AXON_STATE_DIR?.trim();
+    if (override) return path.resolve(override);
 
-  return path.join(os.homedir(), app.isPackaged ? ".axon" : ".axon-dev");
-}
+    return path.join(os.homedir(), app.isPackaged ? ".axon" : ".axon-dev");
+};

@@ -9,10 +9,10 @@ import { type AgentTimelineEntry } from "../types/agentConversation";
 // text or a thought. Keeping it after that content arrives leaves a generic
 // status line above the real explanation, so drop it when the content lands.
 export function withoutThinkingPlaceholder(
-  timeline: AgentTimelineEntry[],
+    timeline: AgentTimelineEntry[],
 ): AgentTimelineEntry[] {
-  const last = timeline[timeline.length - 1];
-  return last?.kind === "status" && last.label === "Thinking..."
-    ? timeline.slice(0, -1)
-    : timeline;
+    const last = timeline[timeline.length - 1];
+    return last?.kind === "status" && last.label === "Thinking..."
+        ? timeline.slice(0, -1)
+        : timeline;
 }

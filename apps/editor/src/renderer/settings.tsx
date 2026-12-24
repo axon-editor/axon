@@ -25,37 +25,44 @@ import SettingsSurfaceRoot from "./settings/SettingsSurfaceRoot";
 document.body.classList.add("axon-react-ready");
 
 function renderStartupFailure(err: unknown) {
-  const message = err instanceof Error ? err.message : "Unknown startup error.";
-  document.getElementById("root")!.innerHTML = `
+    const message =
+        err instanceof Error ? err.message : "Unknown startup error.";
+    document.getElementById("root")!.innerHTML = `
     <div class="settings-startup-failure">
       <div class="settings-startup-failure__card">
         <div class="settings-startup-failure__title">Settings could not start</div>
-        <div class="settings-startup-failure__message">${message.replace(/[&<>"']/g, (char) => ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[char] ?? char)}</div>
+        <div class="settings-startup-failure__message">${message.replace(
+            /[&<>"']/g,
+            (char) =>
+                ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;",
+                })[char] ?? char,
+        )}</div>
       </div>
     </div>
   `;
 }
 
 async function boot() {
-  try {
-    const axonApi = window.axon;
-    if (!axonApi) {
-      throw new Error(
-        "The Settings preload is not available. Open Settings through the editor window, not the raw Vite browser URL.",
-      );
-    }
+    try {
+        const axonApi = window.axon;
+        if (!axonApi) {
+            throw new Error(
+                "The Settings preload is not available. Open Settings through the editor window, not the raw Vite browser URL.",
+            );
+        }
 
-    createRoot(document.getElementById("root")!).render(<SettingsSurfaceRoot />);
-  } catch (err) {
-    console.error("failed to boot the settings surface:", err);
-    renderStartupFailure(err);
-  }
+        createRoot(document.getElementById("root")!).render(
+            <SettingsSurfaceRoot />,
+        );
+    } catch (err) {
+        console.error("failed to boot the settings surface:", err);
+        renderStartupFailure(err);
+    }
 }
 
 void boot();

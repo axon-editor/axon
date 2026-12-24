@@ -10,22 +10,22 @@ import { definedToolUpdate } from "./definedToolUpdate";
 import { timelineTools } from "./timelineTools";
 
 export function updateAgentTool(
-  message: AgentMessage,
-  toolId: string,
-  update: AgentToolUpdate,
+    message: AgentMessage,
+    toolId: string,
+    update: AgentToolUpdate,
 ): AgentMessage {
-  const timeline = agentTimeline(message);
-  const patch = definedToolUpdate(update);
+    const timeline = agentTimeline(message);
+    const patch = definedToolUpdate(update);
 
-  return {
-    ...message,
-    toolCalls: (message.toolCalls ?? timelineTools(timeline)).map((tool) =>
-      tool.id === toolId ? { ...tool, ...patch } : tool,
-    ),
-    timeline: timeline.map((entry) =>
-      entry.kind === "tool" && entry.tool.id === toolId
-        ? { ...entry, tool: { ...entry.tool, ...patch } }
-        : entry,
-    ),
-  };
+    return {
+        ...message,
+        toolCalls: (message.toolCalls ?? timelineTools(timeline)).map((tool) =>
+            tool.id === toolId ? { ...tool, ...patch } : tool,
+        ),
+        timeline: timeline.map((entry) =>
+            entry.kind === "tool" && entry.tool.id === toolId
+                ? { ...entry, tool: { ...entry.tool, ...patch } }
+                : entry,
+        ),
+    };
 }

@@ -6,8 +6,10 @@
 import { type AgentTimelineEntry } from "../types/agentConversation";
 import { isTimelineEntry } from "./isTimelineEntry";
 
-export function validTimeline(value: unknown): AgentTimelineEntry[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const entries = value.filter(isTimelineEntry).slice(-100);
-  return entries.length ? entries : undefined;
+export function validTimeline(
+    value: unknown,
+): AgentTimelineEntry[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const entries = value.filter(isTimelineEntry).slice(-100);
+    return entries.length ? entries : undefined;
 }

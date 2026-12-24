@@ -11,10 +11,9 @@
 // root-relative paths like /axon.png again, which work in dev but disappear in
 // release builds because file:///axon.png points at the filesystem root.
 export function publicAsset(path: string) {
-  const base = import.meta.env.BASE_URL || "./";
-  const cleanBase = base.endsWith("/") ? base : `${base}/`;
-  const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+    const base = import.meta.env.BASE_URL || "./";
+    const cleanBase = base.endsWith("/") ? base : `${base}/`;
+    const cleanPath = path.startsWith("/") ? path.slice(1) : path;
 
-  return `${cleanBase}${cleanPath}`;
+    return `${cleanBase}${cleanPath}`;
 }
-

@@ -11,29 +11,29 @@ import type { InlineToken } from "../../../parser/types";
 // Renders an image token. Uses the context to resolve relative paths
 // to workspace assets. External URLs pass through unchanged.
 export function renderImage(
-  token: InlineToken,
-  resolveAsset: (src: string) => string,
+    token: InlineToken,
+    resolveAsset: (src: string) => string,
 ): string {
-  if (token.type !== "image") return "";
+    if (token.type !== "image") return "";
 
-  const resolvedSrc = resolveAsset(token.src);
-  if (!resolvedSrc) return "";
+    const resolvedSrc = resolveAsset(token.src);
+    if (!resolvedSrc) return "";
 
-  return `<img src="${escapeAttr(resolvedSrc)}" alt="${escapeAttr(token.alt)}" ${token.title ? `title="${escapeAttr(token.title)}"` : ""} class="my-4 inline-block align-middle" />`;
+    return `<img src="${escapeAttr(resolvedSrc)}" alt="${escapeAttr(token.alt)}" ${token.title ? `title="${escapeAttr(token.title)}"` : ""} class="my-4 inline-block align-middle" />`;
 }
 
 // Renders a video element. Videos get a border and background to
 // distinguish them from images.
 export function renderVideo(
-  src: string,
-  resolveAsset: (src: string) => string,
+    src: string,
+    resolveAsset: (src: string) => string,
 ): string {
-  const resolvedSrc = resolveAsset(src);
-  if (!resolvedSrc) return "";
+    const resolvedSrc = resolveAsset(src);
+    if (!resolvedSrc) return "";
 
-  return `<video src="${escapeAttr(resolvedSrc)}" controls class="my-4 inline-block rounded-md border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] align-middle" style="max-width: 100%" />`;
+    return `<video src="${escapeAttr(resolvedSrc)}" controls class="my-4 inline-block rounded-md border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] align-middle" style="max-width: 100%" />`;
 }
 
 function escapeAttr(text: string): string {
-  return text.replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    return text.replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }

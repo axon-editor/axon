@@ -10,8 +10,8 @@ import { COMMAND_TOOL_NAMES } from "../names/toolNames";
 // part that matters. The approval card shows the full command in its own block
 // so the user can read exactly what will run.
 export function commandContent(tool: AgentToolCallState) {
-  if (!COMMAND_TOOL_NAMES.has(tool.name)) return null;
-  return typeof tool.arguments.command === "string"
-    ? tool.arguments.command
-    : null;
+    if (!COMMAND_TOOL_NAMES.has(tool.name)) return null;
+    return typeof tool.arguments.command === "string"
+        ? tool.arguments.command
+        : null;
 }

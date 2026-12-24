@@ -12,8 +12,8 @@ import { type Layout } from "../types";
 // Preserving object identity here lets React bail out while still activating a
 // real sibling pane when the user moves focus across a split editor.
 export function activatePane(layout: Layout, paneId: string): Layout {
-  if (layout.activePaneId === paneId) return layout;
-  if (!layout.panes.some((pane) => pane.id === paneId)) return layout;
+    if (layout.activePaneId === paneId) return layout;
+    if (!layout.panes.some((pane) => pane.id === paneId)) return layout;
 
-  return { ...layout, activePaneId: paneId };
+    return { ...layout, activePaneId: paneId };
 }

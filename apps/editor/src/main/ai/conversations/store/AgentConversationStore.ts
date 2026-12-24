@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  type AgentConversationRecord,
-  type AgentConversationSnapshot,
+    type AgentConversationRecord,
+    type AgentConversationSnapshot,
 } from "../../../../shared/ai/agentConversations";
 import { workspaceDirectory } from "../files/workspaceId";
 import { loadWorkspace } from "./loadWorkspace";
@@ -13,25 +13,25 @@ import { saveConversation } from "./saveConversation";
 import { saveWorkspace } from "./saveWorkspace";
 
 export class AgentConversationStore {
-  constructor(private readonly sessionsRoot: string) {}
+    constructor(private readonly sessionsRoot: string) {}
 
-  load(folderPath: string | null) {
-    return loadWorkspace(this.sessionsRoot, folderPath);
-  }
+    load(folderPath: string | null) {
+        return loadWorkspace(this.sessionsRoot, folderPath);
+    }
 
-  save(folderPath: string | null, state: AgentConversationSnapshot) {
-    saveWorkspace(this.sessionsRoot, folderPath, state);
-  }
+    save(folderPath: string | null, state: AgentConversationSnapshot) {
+        saveWorkspace(this.sessionsRoot, folderPath, state);
+    }
 
-  saveConversation(
-    folderPath: string | null,
-    conversation: AgentConversationRecord,
-    activeId: string,
-  ) {
-    saveConversation(this.sessionsRoot, folderPath, conversation, activeId);
-  }
+    saveConversation(
+        folderPath: string | null,
+        conversation: AgentConversationRecord,
+        activeId: string,
+    ) {
+        saveConversation(this.sessionsRoot, folderPath, conversation, activeId);
+    }
 
-  pathFor(folderPath: string | null) {
-    return workspaceDirectory(this.sessionsRoot, folderPath);
-  }
+    pathFor(folderPath: string | null) {
+        return workspaceDirectory(this.sessionsRoot, folderPath);
+    }
 }

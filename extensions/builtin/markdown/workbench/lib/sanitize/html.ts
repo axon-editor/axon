@@ -10,48 +10,48 @@ import DOMPurify from "dompurify";
 // preview uses the same DOM sanitizer everywhere instead of three slightly
 // different tag/attribute blacklists.
 const FORBIDDEN_TAGS = [
-  "script",
-  "style",
-  "iframe",
-  "object",
-  "embed",
-  "form",
-  "input",
-  "textarea",
-  "select",
-  "button",
-  "link",
-  "meta",
-  "base",
+    "script",
+    "style",
+    "iframe",
+    "object",
+    "embed",
+    "form",
+    "input",
+    "textarea",
+    "select",
+    "button",
+    "link",
+    "meta",
+    "base",
 ];
 
 const FORBIDDEN_ATTRIBUTES = [
-  "style",
-  "srcset",
-  "formaction",
-  "srcdoc",
-  "xlink:href",
+    "style",
+    "srcset",
+    "formaction",
+    "srcdoc",
+    "xlink:href",
 ];
 
 export function sanitizeHtml(html: string): string {
-  // Renderer-only code still gets imported by tests and readme tooling. Escaping
-  // is the safe fallback when DOMPurify has no window to parse against.
-  if (typeof window === "undefined") {
-    return escapeHtml(html);
-  }
-  return DOMPurify.sanitize(html, {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: FORBIDDEN_TAGS,
-    FORBID_ATTR: FORBIDDEN_ATTRIBUTES,
-    ALLOW_DATA_ATTR: false,
-  });
+    // Renderer-only code still gets imported by tests and readme tooling. Escaping
+    // is the safe fallback when DOMPurify has no window to parse against.
+    if (typeof window === "undefined") {
+        return escapeHtml(html);
+    }
+    return DOMPurify.sanitize(html, {
+        USE_PROFILES: { html: true },
+        FORBID_TAGS: FORBIDDEN_TAGS,
+        FORBID_ATTR: FORBIDDEN_ATTRIBUTES,
+        ALLOW_DATA_ATTR: false,
+    });
 }
 
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+    return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 }

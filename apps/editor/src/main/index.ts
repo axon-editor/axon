@@ -7,13 +7,13 @@ import { app, BrowserWindow, protocol } from "electron";
 import fs from "fs";
 import path from "path";
 import {
-  readBootAppearance,
-  type BootAppearance,
+    readBootAppearance,
+    type BootAppearance,
 } from "./settings/boot/bootAppearance";
 import {
-  getWindowGlassBackground,
-  getWindowGlassConstructorOptions,
-  synchronizeNativeGlassAppearance,
+    getWindowGlassBackground,
+    getWindowGlassConstructorOptions,
+    synchronizeNativeGlassAppearance,
 } from "./window/glass/windowGlass";
 
 // Development and installed builds can expose different bundled extension
@@ -23,20 +23,20 @@ import {
 // uses a distinct profile so every main-process service observes the same
 // isolated user-data root.
 if (!app.isPackaged) {
-  app.setPath(
-    "userData",
-    path.join(app.getPath("appData"), "Axon Development"),
-  );
+    app.setPath(
+        "userData",
+        path.join(app.getPath("appData"), "Axon Development"),
+    );
 }
 
 let bootSplashWindow: BrowserWindow | null = null;
 const pendingNativeOpenPaths: string[] = [];
 
 type AxonBootGlobals = typeof globalThis & {
-  closeAxonBootSplash?: () => void;
-  queueAxonNativeOpenPath?: (filePath: string) => void;
-  takeAxonBootWindow?: () => BrowserWindow | null;
-  takePendingAxonNativeOpenPaths?: () => string[];
+    closeAxonBootSplash?: () => void;
+    queueAxonNativeOpenPath?: (filePath: string) => void;
+    takeAxonBootWindow?: () => BrowserWindow | null;
+    takePendingAxonNativeOpenPaths?: () => string[];
 };
 
 // macOS can send open-file before app.whenReady resolves. appMain is loaded
@@ -45,56 +45,57 @@ type AxonBootGlobals = typeof globalThis & {
 // The entrypoint captures paths immediately and hands them to appMain once its
 // window coordinator exists.
 app.on("open-file", (event, filePath) => {
-  event.preventDefault();
-  const queueOpenPath = (globalThis as AxonBootGlobals).queueAxonNativeOpenPath;
-  if (queueOpenPath) {
-    queueOpenPath(filePath);
-    return;
-  }
-  pendingNativeOpenPaths.push(filePath);
+    event.preventDefault();
+    const queueOpenPath = (globalThis as AxonBootGlobals)
+        .queueAxonNativeOpenPath;
+    if (queueOpenPath) {
+        queueOpenPath(filePath);
+        return;
+    }
+    pendingNativeOpenPaths.push(filePath);
 });
 
 // `axon://` has to be declared before Electron reaches the ready state. The
 // rest of the main process now loads after the boot splash exists, so this
 // early protocol declaration stays in the tiny entrypoint instead of appMain.
 protocol.registerSchemesAsPrivileged([
-  {
-    scheme: "axon",
-    privileges: {
-      secure: true,
-      standard: true,
-      stream: true,
-      supportFetchAPI: true,
-      corsEnabled: true,
+    {
+        scheme: "axon",
+        privileges: {
+            secure: true,
+            standard: true,
+            stream: true,
+            supportFetchAPI: true,
+            corsEnabled: true,
+        },
     },
-  },
 ]);
 
 function bootSplashImageDataUrl() {
-  const candidates = [
-    path.join(__dirname, "../renderer/axon.png"),
-    path.join(app.getAppPath(), "dist", "renderer", "axon.png"),
-    path.join(app.getAppPath(), "public", "axon.png"),
-    path.join(app.getAppPath(), "build", "axon.png"),
-  ];
-  const imagePath = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!imagePath) return "";
+    const candidates = [
+        path.join(__dirname, "../renderer/axon.png"),
+        path.join(app.getAppPath(), "dist", "renderer", "axon.png"),
+        path.join(app.getAppPath(), "public", "axon.png"),
+        path.join(app.getAppPath(), "build", "axon.png"),
+    ];
+    const imagePath = candidates.find((candidate) => fs.existsSync(candidate));
+    if (!imagePath) return "";
 
-  try {
-    const image = fs.readFileSync(imagePath);
-    return `data:image/png;base64,${image.toString("base64")}`;
-  } catch (err) {
-    console.error("failed to read Axon boot splash image:", err);
-    return "";
-  }
+    try {
+        const image = fs.readFileSync(imagePath);
+        return `data:image/png;base64,${image.toString("base64")}`;
+    } catch (err) {
+        console.error("failed to read Axon boot splash image:", err);
+        return "";
+    }
 }
 
 function bootSplashHtml(imageUrl: string, appearance: BootAppearance) {
-  const imageMarkup = imageUrl
-    ? `<img class="axon-splash__mark" src="${imageUrl}" alt="" />`
-    : `<div class="axon-splash__fallback-mark">A</div>`;
+    const imageMarkup = imageUrl
+        ? `<img class="axon-splash__mark" src="${imageUrl}" alt="" />`
+        : `<div class="axon-splash__fallback-mark">A</div>`;
 
-  return `<!doctype html>
+    return `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
@@ -218,91 +219,91 @@ function bootSplashHtml(imageUrl: string, appearance: BootAppearance) {
 }
 
 async function createBootSplashWindow() {
-  const appearance = readBootAppearance();
-  synchronizeNativeGlassAppearance(
-    appearance.glassMode,
-    appearance.appearance,
-  );
-  // This is the real editor window during its boot phase, not a second splash
-  // window. The important detail is that the window is not shown until the
-  // tiny splash document has loaded. If the BrowserWindow is shown first,
-  // Chromium paints the empty native background for a moment, then React shows
-  // what looks like a fake loader later. Loading the boot document first makes
-  // the splash the first visible frame of the app.
-  bootSplashWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 800,
-    minHeight: 600,
-    resizable: true,
-    movable: true,
-    show: false,
-    frame: false,
-    title: "Axon",
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
-    trafficLightPosition:
-      process.platform === "darwin" ? { x: 14, y: 13 } : undefined,
-    ...getWindowGlassConstructorOptions(appearance.glassMode),
-    backgroundColor: getWindowGlassBackground(
-      appearance.glassMode,
-      appearance.background,
-    ),
-    transparent: false,
-    webPreferences: {
-      preload: path.join(__dirname, "../preload/index.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      // This BrowserWindow becomes the real editor window after the splash, so
-      // its renderer scheduling policy must match createWindow's normal path.
-      // Without this setting the production-only reused window still throttles
-      // terminal output whenever Axon loses focus.
-      backgroundThrottling: false,
-    },
-  });
-
-  const splashWindow = bootSplashWindow;
-  bootSplashWindow.on("closed", () => {
-    bootSplashWindow = null;
-  });
-
-  try {
-    await splashWindow.loadURL(
-      `data:text/html;charset=utf-8,${encodeURIComponent(
-        bootSplashHtml(bootSplashImageDataUrl(), appearance),
-      )}`,
+    const appearance = readBootAppearance();
+    synchronizeNativeGlassAppearance(
+        appearance.glassMode,
+        appearance.appearance,
     );
-  } catch (err) {
-    console.error("failed to load Axon boot splash:", err);
-  }
+    // This is the real editor window during its boot phase, not a second splash
+    // window. The important detail is that the window is not shown until the
+    // tiny splash document has loaded. If the BrowserWindow is shown first,
+    // Chromium paints the empty native background for a moment, then React shows
+    // what looks like a fake loader later. Loading the boot document first makes
+    // the splash the first visible frame of the app.
+    bootSplashWindow = new BrowserWindow({
+        width: 1280,
+        height: 800,
+        minWidth: 800,
+        minHeight: 600,
+        resizable: true,
+        movable: true,
+        show: false,
+        frame: false,
+        title: "Axon",
+        titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
+        trafficLightPosition:
+            process.platform === "darwin" ? { x: 14, y: 13 } : undefined,
+        ...getWindowGlassConstructorOptions(appearance.glassMode),
+        backgroundColor: getWindowGlassBackground(
+            appearance.glassMode,
+            appearance.background,
+        ),
+        transparent: false,
+        webPreferences: {
+            preload: path.join(__dirname, "../preload/index.js"),
+            contextIsolation: true,
+            nodeIntegration: false,
+            // This BrowserWindow becomes the real editor window after the splash, so
+            // its renderer scheduling policy must match createWindow's normal path.
+            // Without this setting the production-only reused window still throttles
+            // terminal output whenever Axon loses focus.
+            backgroundThrottling: false,
+        },
+    });
 
-  if (!splashWindow.isDestroyed()) {
-    splashWindow.show();
-  }
+    const splashWindow = bootSplashWindow;
+    bootSplashWindow.on("closed", () => {
+        bootSplashWindow = null;
+    });
+
+    try {
+        await splashWindow.loadURL(
+            `data:text/html;charset=utf-8,${encodeURIComponent(
+                bootSplashHtml(bootSplashImageDataUrl(), appearance),
+            )}`,
+        );
+    } catch (err) {
+        console.error("failed to load Axon boot splash:", err);
+    }
+
+    if (!splashWindow.isDestroyed()) {
+        splashWindow.show();
+    }
 }
 
 function closeBootSplashWindow() {
-  const splashWindow = bootSplashWindow;
-  if (!splashWindow || splashWindow.isDestroyed()) return;
-  bootSplashWindow = null;
-  splashWindow.close();
+    const splashWindow = bootSplashWindow;
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    bootSplashWindow = null;
+    splashWindow.close();
 }
 
 (globalThis as AxonBootGlobals).closeAxonBootSplash = closeBootSplashWindow;
 
 (globalThis as AxonBootGlobals).takeAxonBootWindow = () => {
-  const splashWindow = bootSplashWindow;
-  bootSplashWindow = null;
-  return splashWindow && !splashWindow.isDestroyed() ? splashWindow : null;
+    const splashWindow = bootSplashWindow;
+    bootSplashWindow = null;
+    return splashWindow && !splashWindow.isDestroyed() ? splashWindow : null;
 };
 
 (globalThis as AxonBootGlobals).takePendingAxonNativeOpenPaths = () =>
-  pendingNativeOpenPaths.splice(0);
+    pendingNativeOpenPaths.splice(0);
 
 app.whenReady().then(async () => {
-  await createBootSplashWindow();
+    await createBootSplashWindow();
 
-  // Load the real main process only after the boot splash exists. `require`
-  // stays inside this callback on purpose: a static import would put the heavy
-  // module graph back on the critical path and recreate the blank window delay.
-  require("./appMain");
+    // Load the real main process only after the boot splash exists. `require`
+    // stays inside this callback on purpose: a static import would put the heavy
+    // module graph back on the critical path and recreate the blank window delay.
+    require("./appMain");
 });

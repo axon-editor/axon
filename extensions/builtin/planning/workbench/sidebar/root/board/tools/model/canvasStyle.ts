@@ -6,20 +6,20 @@
 import { PLANNING_BOARD_DEFAULTS } from "@axon-editor/shared/planning/planning";
 
 export interface CanvasStyle {
-  color: string;
-  width: number;
-  filled: boolean;
-  stickyColor: string;
+    color: string;
+    width: number;
+    filled: boolean;
+    stickyColor: string;
 }
 
 export interface ColorOption {
-  value: string;
-  label: string;
+    value: string;
+    label: string;
 }
 
 export interface WidthOption {
-  value: number;
-  label: string;
+    value: number;
+    label: string;
 }
 
 // Selection outline and focus ring color shared by the overlay, the inline
@@ -29,40 +29,40 @@ export const SELECTION_COLOR = "#3b82f6";
 // Ink starts as the theme foreground so the default pen follows light and
 // dark mode without rewriting stored strokes when the theme changes.
 export const INK_COLORS: ColorOption[] = [
-  { value: PLANNING_BOARD_DEFAULTS.inkColor, label: "Ink" },
-  { value: "#ef4444", label: "Red" },
-  { value: "#f97316", label: "Orange" },
-  { value: "#eab308", label: "Yellow" },
-  { value: "#22c55e", label: "Green" },
-  { value: SELECTION_COLOR, label: "Blue" },
-  { value: "#a855f7", label: "Purple" },
+    { value: PLANNING_BOARD_DEFAULTS.inkColor, label: "Ink" },
+    { value: "#ef4444", label: "Red" },
+    { value: "#f97316", label: "Orange" },
+    { value: "#eab308", label: "Yellow" },
+    { value: "#22c55e", label: "Green" },
+    { value: SELECTION_COLOR, label: "Blue" },
+    { value: "#a855f7", label: "Purple" },
 ];
 
 // Pastel fills keep dark sticky text readable in both themes.
 export const STICKY_COLORS: ColorOption[] = [
-  { value: PLANNING_BOARD_DEFAULTS.stickyColor, label: "Amber" },
-  { value: "#fbcfe8", label: "Pink" },
-  { value: "#bfdbfe", label: "Blue" },
-  { value: "#bbf7d0", label: "Green" },
-  { value: "#fed7aa", label: "Peach" },
-  { value: "#ddd6fe", label: "Violet" },
+    { value: PLANNING_BOARD_DEFAULTS.stickyColor, label: "Amber" },
+    { value: "#fbcfe8", label: "Pink" },
+    { value: "#bfdbfe", label: "Blue" },
+    { value: "#bbf7d0", label: "Green" },
+    { value: "#fed7aa", label: "Peach" },
+    { value: "#ddd6fe", label: "Violet" },
 ];
 
 // Three pen widths cover sketching, normal notes, and emphasis without
 // turning the style bar into a slider. Values double as SVG stroke widths.
 export const STROKE_WIDTHS: WidthOption[] = [
-  { value: PLANNING_BOARD_DEFAULTS.strokeWidth, label: "Fine" },
-  { value: 4, label: "Medium" },
-  { value: 8, label: "Bold" },
+    { value: PLANNING_BOARD_DEFAULTS.strokeWidth, label: "Fine" },
+    { value: 4, label: "Medium" },
+    { value: 8, label: "Bold" },
 ];
 
 export const DEFAULT_CANVAS_STYLE: CanvasStyle = {
-  // First ink color is the theme token, not a fixed hex, so the initial pen
-  // stays legible when the appearance switches.
-  color: INK_COLORS[0].value,
-  width: STROKE_WIDTHS[0].value,
-  filled: false,
-  stickyColor: STICKY_COLORS[0].value,
+    // First ink color is the theme token, not a fixed hex, so the initial pen
+    // stays legible when the appearance switches.
+    color: INK_COLORS[0].value,
+    width: STROKE_WIDTHS[0].value,
+    filled: false,
+    stickyColor: STICKY_COLORS[0].value,
 };
 
 // Sticky notes always use dark text because their backgrounds are pastel;

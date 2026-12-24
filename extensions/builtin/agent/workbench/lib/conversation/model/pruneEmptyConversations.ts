@@ -11,21 +11,21 @@ import { isConversationEmpty } from "./isConversationEmpty";
 // Keeping only the active blank one clears any trail that is already saved while
 // still leaving the user with an empty thread to type into.
 export function pruneEmptyConversations(
-  state: AgentConversationState,
+    state: AgentConversationState,
 ): AgentConversationState {
-  const conversations = state.conversations.filter(
-    (conversation) =>
-      conversation.id === state.activeId ||
-      !isConversationEmpty(conversation) ||
-      conversation.pinned,
-  );
-  if (conversations.length === state.conversations.length) return state;
-  return {
-    activeId: conversations.some(
-      (conversation) => conversation.id === state.activeId,
-    )
-      ? state.activeId
-      : conversations[conversations.length - 1].id,
-    conversations,
-  };
+    const conversations = state.conversations.filter(
+        (conversation) =>
+            conversation.id === state.activeId ||
+            !isConversationEmpty(conversation) ||
+            conversation.pinned,
+    );
+    if (conversations.length === state.conversations.length) return state;
+    return {
+        activeId: conversations.some(
+            (conversation) => conversation.id === state.activeId,
+        )
+            ? state.activeId
+            : conversations[conversations.length - 1].id,
+        conversations,
+    };
 }

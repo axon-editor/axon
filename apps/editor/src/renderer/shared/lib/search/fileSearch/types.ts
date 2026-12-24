@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface SearchableFile {
-  path: string;
+    path: string;
 }
 
 export interface ScoredFile<T extends SearchableFile> {
-  file: T;
-  score: number;
+    file: T;
+    score: number;
 }

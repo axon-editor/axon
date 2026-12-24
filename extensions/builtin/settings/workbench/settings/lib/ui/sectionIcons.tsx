@@ -6,26 +6,26 @@
 // One Lucide icon per settings section, kept out of the sidebar and the
 // settings page so future sections only touch this map and settingsData.
 import {
-  FolderOpen,
-  Image,
-  NotebookPen,
-  Palette,
-  Sparkles,
-  SquareTerminal,
-  Type,
-  Wifi,
-  type LucideIcon,
+    FolderOpen,
+    Image,
+    NotebookPen,
+    Palette,
+    Sparkles,
+    SquareTerminal,
+    Type,
+    Wifi,
+    type LucideIcon,
 } from "lucide-react";
 import { type SettingsSectionId } from "../data/settingsData";
 
 export const SETTINGS_SECTION_ICONS: Record<SettingsSectionId, LucideIcon> = {
-  appearance: Palette,
-  editor: Type,
-  terminal: SquareTerminal,
-  background: Image,
-  fonts: Type,
-  ai: Sparkles,
-  planning: NotebookPen,
-  languageServers: Wifi,
-  finder: FolderOpen,
+    appearance: Palette,
+    editor: Type,
+    terminal: SquareTerminal,
+    background: Image,
+    fonts: Type,
+    ai: Sparkles,
+    planning: NotebookPen,
+    languageServers: Wifi,
+    finder: FolderOpen,
 };

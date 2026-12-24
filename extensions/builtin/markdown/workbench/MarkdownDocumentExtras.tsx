@@ -3,5 +3,9 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export { FrontmatterPanel, MarkdownCallout, MarkdownReferences } from "./components/MarkdownDocumentExtras";
+export {
+    FrontmatterPanel,
+    MarkdownCallout,
+    MarkdownReferences,
+} from "./components/MarkdownDocumentExtras";
 export type { MarkdownReference } from "./components/MarkdownDocumentExtras";

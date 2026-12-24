@@ -4,59 +4,59 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type {
-  AgentActionResult,
-  AgentCancelRequest,
-  AgentConversationInfo,
-  AgentEvent,
-  AgentInfo,
-  AgentOpenRequest,
-  AgentOpenResult,
-  AgentSendMessageRequest,
-  AgentSendMessageResult,
+    AgentActionResult,
+    AgentCancelRequest,
+    AgentConversationInfo,
+    AgentEvent,
+    AgentInfo,
+    AgentOpenRequest,
+    AgentOpenResult,
+    AgentSendMessageRequest,
+    AgentSendMessageResult,
 } from "@axon/agent-api";
 
 export type {
-  AgentActionResult,
-  AgentCancelRequest,
-  AgentConversationInfo,
-  AgentEvent,
-  AgentInfo,
-  AgentOpenRequest,
-  AgentOpenResult,
-  AgentSendMessageRequest,
-  AgentSendMessageResult,
+    AgentActionResult,
+    AgentCancelRequest,
+    AgentConversationInfo,
+    AgentEvent,
+    AgentInfo,
+    AgentOpenRequest,
+    AgentOpenResult,
+    AgentSendMessageRequest,
+    AgentSendMessageResult,
 };
 
 export type AgentApiHostPayload =
-  | { operation: "listAgents" }
-  | { operation: "open"; request: AgentOpenRequest }
-  | { operation: "sendMessage"; request: AgentSendMessageRequest }
-  | { operation: "cancel"; request: AgentCancelRequest }
-  | { operation: "listConversations" }
-  | { operation: "getActiveConversation" };
+    | { operation: "listAgents" }
+    | { operation: "open"; request: AgentOpenRequest }
+    | { operation: "sendMessage"; request: AgentSendMessageRequest }
+    | { operation: "cancel"; request: AgentCancelRequest }
+    | { operation: "listConversations" }
+    | { operation: "getActiveConversation" };
 
 export type AgentApiHostRequest = AgentApiHostPayload & {
-  requestId: string;
-  extensionId: string;
+    requestId: string;
+    extensionId: string;
 };
 
 export interface AgentApiHostResult {
-  ok: boolean;
-  message: string;
-  agent?: AgentInfo;
-  agents?: AgentInfo[];
-  conversationId?: string;
-  runId?: string;
-  conversation?: AgentConversationInfo | null;
-  conversations?: AgentConversationInfo[];
+    ok: boolean;
+    message: string;
+    agent?: AgentInfo;
+    agents?: AgentInfo[];
+    conversationId?: string;
+    runId?: string;
+    conversation?: AgentConversationInfo | null;
+    conversations?: AgentConversationInfo[];
 }
 
 export interface AgentApiHostResponse {
-  requestId: string;
-  result: AgentApiHostResult;
+    requestId: string;
+    result: AgentApiHostResult;
 }
 
 export interface AgentApiEventMessage {
-  extensionId: string;
-  event: AgentEvent;
+    extensionId: string;
+    event: AgentEvent;
 }

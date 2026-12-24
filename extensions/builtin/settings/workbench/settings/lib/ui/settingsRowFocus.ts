@@ -9,12 +9,12 @@
 // a later frame. The flash class is themed: it tints the row with the accent
 // muted fill for a moment and then eases back to transparent.
 export function revealSettingsRow(rowKey: string) {
-  const row = document.querySelector<HTMLElement>(
-    `[data-settings-row="${rowKey}"]`,
-  );
-  if (!row) return;
+    const row = document.querySelector<HTMLElement>(
+        `[data-settings-row="${rowKey}"]`,
+    );
+    if (!row) return;
 
-  row.scrollIntoView({ behavior: "smooth", block: "center" });
-  row.classList.add("settings-row-flash");
-  window.setTimeout(() => row.classList.remove("settings-row-flash"), 1400);
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    row.classList.add("settings-row-flash");
+    window.setTimeout(() => row.classList.remove("settings-row-flash"), 1400);
 }

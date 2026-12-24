@@ -9,23 +9,23 @@ import { type AxonSettings } from "../../../shared/core/settings";
 // and every other chrome preference stay in the user file so opening a project
 // cannot repaint the app, and a theme save cannot create a project file.
 export interface WorkspaceSettingsOverlay {
-  lsp: AxonSettings["lsp"];
+    lsp: AxonSettings["lsp"];
 }
 
 // The read side accepts a partial overlay because workspace files can be hand
 // edited or left over from older builds that wrote the entire settings document.
 export interface WorkspaceSettingsPatch {
-  lsp?: Partial<AxonSettings["lsp"]>;
+    lsp?: Partial<AxonSettings["lsp"]>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+    return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function pickWorkspaceOverlay(
-  settings: AxonSettings,
+    settings: AxonSettings,
 ): WorkspaceSettingsOverlay {
-  return { lsp: settings.lsp };
+    return { lsp: settings.lsp };
 }
 
 /**
@@ -34,43 +34,43 @@ export function pickWorkspaceOverlay(
  * into the app.
  */
 export function parseWorkspaceOverlay(
-  raw: unknown,
+    raw: unknown,
 ): WorkspaceSettingsPatch | null {
-  if (!isRecord(raw) || !isRecord(raw.lsp)) return null;
+    if (!isRecord(raw) || !isRecord(raw.lsp)) return null;
 
-  const lsp: Partial<AxonSettings["lsp"]> = {};
-  if (typeof raw.lsp.enabled === "boolean") {
-    lsp.enabled = raw.lsp.enabled;
-  }
-  if (typeof raw.lsp.pythonVirtualEnvPath === "string") {
-    lsp.pythonVirtualEnvPath = raw.lsp.pythonVirtualEnvPath.trim();
-  }
-  if (typeof raw.lsp.pythonInterpreterPath === "string") {
-    lsp.pythonInterpreterPath = raw.lsp.pythonInterpreterPath.trim();
-  }
+    const lsp: Partial<AxonSettings["lsp"]> = {};
+    if (typeof raw.lsp.enabled === "boolean") {
+        lsp.enabled = raw.lsp.enabled;
+    }
+    if (typeof raw.lsp.pythonVirtualEnvPath === "string") {
+        lsp.pythonVirtualEnvPath = raw.lsp.pythonVirtualEnvPath.trim();
+    }
+    if (typeof raw.lsp.pythonInterpreterPath === "string") {
+        lsp.pythonInterpreterPath = raw.lsp.pythonInterpreterPath.trim();
+    }
 
-  return Object.keys(lsp).length > 0 ? { lsp } : null;
+    return Object.keys(lsp).length > 0 ? { lsp } : null;
 }
 
 export function mergeWorkspaceOverlay(
-  appSettings: AxonSettings,
-  overlay: WorkspaceSettingsPatch | null,
+    appSettings: AxonSettings,
+    overlay: WorkspaceSettingsPatch | null,
 ): AxonSettings {
-  if (!overlay?.lsp) return appSettings;
+    if (!overlay?.lsp) return appSettings;
 
-  return {
-    ...appSettings,
-    lsp: { ...appSettings.lsp, ...overlay.lsp },
-  };
+    return {
+        ...appSettings,
+        lsp: { ...appSettings.lsp, ...overlay.lsp },
+    };
 }
 
 export function lspSettingsEqual(
-  a: AxonSettings["lsp"],
-  b: AxonSettings["lsp"],
+    a: AxonSettings["lsp"],
+    b: AxonSettings["lsp"],
 ) {
-  return (
-    a.enabled === b.enabled &&
-    a.pythonVirtualEnvPath === b.pythonVirtualEnvPath &&
-    a.pythonInterpreterPath === b.pythonInterpreterPath
-  );
+    return (
+        a.enabled === b.enabled &&
+        a.pythonVirtualEnvPath === b.pythonVirtualEnvPath &&
+        a.pythonInterpreterPath === b.pythonInterpreterPath
+    );
 }

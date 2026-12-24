@@ -11,34 +11,36 @@ import { AlertCircle, Check, LoaderCircle } from "lucide-react";
 import { type SettingsSaveState } from "../types";
 
 export default function SettingsSaveStatus({
-  dirty,
-  saveState,
+    dirty,
+    saveState,
 }: {
-  dirty: boolean;
-  saveState: SettingsSaveState;
+    dirty: boolean;
+    saveState: SettingsSaveState;
 }) {
-  if (saveState === "saving") {
-    return (
-      <span className="flex items-center gap-1.5 opacity-65">
-        <LoaderCircle size={12} className="animate-spin" />
-        Saving settings...
-      </span>
-    );
-  }
+    if (saveState === "saving") {
+        return (
+            <span className="flex items-center gap-1.5 opacity-65">
+                <LoaderCircle size={12} className="animate-spin" />
+                Saving settings...
+            </span>
+        );
+    }
 
-  if (saveState === "error") {
-    return (
-      <span className="flex items-center gap-1.5 text-[var(--axon-danger-foreground)]">
-        <AlertCircle size={12} />
-        Settings could not be saved
-      </span>
-    );
-  }
+    if (saveState === "error") {
+        return (
+            <span className="flex items-center gap-1.5 text-[var(--axon-danger-foreground)]">
+                <AlertCircle size={12} />
+                Settings could not be saved
+            </span>
+        );
+    }
 
-  return (
-    <span className="flex items-center gap-1.5 opacity-55">
-      <Check size={12} />
-      {dirty ? "Changes saved automatically" : "Settings save automatically"}
-    </span>
-  );
+    return (
+        <span className="flex items-center gap-1.5 opacity-55">
+            <Check size={12} />
+            {dirty
+                ? "Changes saved automatically"
+                : "Settings save automatically"}
+        </span>
+    );
 }

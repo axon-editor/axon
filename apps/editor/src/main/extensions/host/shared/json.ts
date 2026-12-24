@@ -10,10 +10,10 @@ import fs from "fs";
 // asynchronously keeps a slow disk or a large marketplace from blocking every
 // renderer IPC message while the editor is first appearing.
 export async function readJsonFile<T>(filePath: string): Promise<T | null> {
-  try {
-    const raw = await fs.promises.readFile(filePath, "utf-8");
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
+    try {
+        const raw = await fs.promises.readFile(filePath, "utf-8");
+        return JSON.parse(raw) as T;
+    } catch {
+        return null;
+    }
 }

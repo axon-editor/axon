@@ -4,22 +4,22 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  type AgentConversation,
-  type AgentMessage,
+    type AgentConversation,
+    type AgentMessage,
 } from "../types/agentConversation";
 import { conversationTitle } from "./conversationTitle";
 
 export function newConversation(
-  messages: AgentMessage[] = [],
+    messages: AgentMessage[] = [],
 ): AgentConversation {
-  const now = Date.now();
-  return {
-    id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
-    title: conversationTitle(messages),
-    createdAt: now,
-    updatedAt: now,
-    pinned: false,
-    action: "agent",
-    messages,
-  };
+    const now = Date.now();
+    return {
+        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        title: conversationTitle(messages),
+        createdAt: now,
+        updatedAt: now,
+        pinned: false,
+        action: "agent",
+        messages,
+    };
 }

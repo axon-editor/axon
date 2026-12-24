@@ -7,41 +7,43 @@ import { describe, expect, it } from "vitest";
 import { readOpenCodeEvents } from "../client/sse";
 
 function responseFrom(text: string) {
-  const encoder = new TextEncoder();
-  return new Response(
-    new ReadableStream({
-      start(controller) {
-        controller.enqueue(encoder.encode(text));
-        controller.close();
-      },
-    }),
-  );
+    const encoder = new TextEncoder();
+    return new Response(
+        new ReadableStream({
+            start(controller) {
+                controller.enqueue(encoder.encode(text));
+                controller.close();
+            },
+        }),
+    );
 }
 
 describe("readOpenCodeEvents", () => {
-  it("parses data frames and ignores heartbeat comments", async () => {
-    const events = [];
-    for await (const event of readOpenCodeEvents(
-      responseFrom(
-        ': heartbeat\n\ndata: {"type":"session.text.delta","data":{"delta":"hi"}}\n\n',
-      ),
-    )) {
-      events.push(event);
-    }
+    it("parses data frames and ignores heartbeat comments", async () => {
+        const events = [];
+        for await (const event of readOpenCodeEvents(
+            responseFrom(
+                ': heartbeat\n\ndata: {"type":"session.text.delta","data":{"delta":"hi"}}\n\n',
+            ),
+        )) {
+            events.push(event);
+        }
 
-    expect(events).toEqual([
-      { type: "session.text.delta", data: { delta: "hi" } },
-    ]);
-  });
+        expect(events).toEqual([
+            { type: "session.text.delta", data: { delta: "hi" } },
+        ]);
+    });
 
-  it("handles CRLF frames and multi-line data", async () => {
-    const events = [];
-    for await (const event of readOpenCodeEvents(
-      responseFrom('data: {"type":"a",\r\ndata: "data":{"value":1}}\r\n\r\n'),
-    )) {
-      events.push(event);
-    }
+    it("handles CRLF frames and multi-line data", async () => {
+        const events = [];
+        for await (const event of readOpenCodeEvents(
+            responseFrom(
+                'data: {"type":"a",\r\ndata: "data":{"value":1}}\r\n\r\n',
+            ),
+        )) {
+            events.push(event);
+        }
 
-    expect(events).toEqual([{ type: "a", data: { value: 1 } }]);
-  });
+        expect(events).toEqual([{ type: "a", data: { value: 1 } }]);
+    });
 });

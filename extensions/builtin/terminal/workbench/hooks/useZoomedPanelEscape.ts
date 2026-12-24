@@ -14,30 +14,30 @@ import { useEffect } from "react";
 const TERMINAL_SURFACE_SELECTOR = ".xterm, .xterm-screen, .terminal-host";
 
 export function useZoomedPanelEscape(
-  zoomed: boolean,
-  setZoomed: (value: boolean) => void,
+    zoomed: boolean,
+    setZoomed: (value: boolean) => void,
 ): void {
-  useEffect(() => {
-    if (!zoomed) return;
+    useEffect(() => {
+        if (!zoomed) return;
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (event.defaultPrevented) return;
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        target.closest(TERMINAL_SURFACE_SELECTOR)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      setZoomed(false);
-    };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            if (event.defaultPrevented) return;
+            const target = event.target;
+            if (
+                target instanceof HTMLElement &&
+                target.closest(TERMINAL_SURFACE_SELECTOR)
+            ) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            setZoomed(false);
+        };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [setZoomed, zoomed]);
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [setZoomed, zoomed]);
 }

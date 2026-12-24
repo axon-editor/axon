@@ -6,5 +6,5 @@
 import { type AgentToolCallState } from "../types/agentConversation";
 
 export type AgentToolUpdate = Partial<
-  Pick<AgentToolCallState, "status" | "message" | "result">
+    Pick<AgentToolCallState, "status" | "message" | "result">
 >;

@@ -9,40 +9,40 @@ import { nextTimelineEntryId } from "./entryId";
 import { withoutThinkingPlaceholder } from "./withoutThinkingPlaceholder";
 
 export function appendAgentThought(
-  message: AgentMessage,
-  content: string,
+    message: AgentMessage,
+    content: string,
 ): AgentMessage {
-  if (!content.trim()) return message;
+    if (!content.trim()) return message;
 
-  const timeline = withoutThinkingPlaceholder(agentTimeline(message));
-  const last = timeline[timeline.length - 1];
+    const timeline = withoutThinkingPlaceholder(agentTimeline(message));
+    const last = timeline[timeline.length - 1];
 
-  // Streaming thinking arrives as token-sized chunks. Appending a new block per
-  // chunk would flood the timeline, so consecutive chunks extend the open
-  // thought. Chunks are kept verbatim because trimming each one would join
-  // words that were split across the chunk boundary. A status or tool event
-  // between planning turns closes the block.
-  if (last?.kind === "thought") {
+    // Streaming thinking arrives as token-sized chunks. Appending a new block per
+    // chunk would flood the timeline, so consecutive chunks extend the open
+    // thought. Chunks are kept verbatim because trimming each one would join
+    // words that were split across the chunk boundary. A status or tool event
+    // between planning turns closes the block.
+    if (last?.kind === "thought") {
+        return {
+            ...message,
+            activity: undefined,
+            timeline: [
+                ...timeline.slice(0, -1),
+                { ...last, content: last.content + content },
+            ],
+        };
+    }
+
     return {
-      ...message,
-      activity: undefined,
-      timeline: [
-        ...timeline.slice(0, -1),
-        { ...last, content: last.content + content },
-      ],
+        ...message,
+        activity: undefined,
+        timeline: [
+            ...timeline,
+            {
+                id: nextTimelineEntryId(message.id, timeline, "thought"),
+                kind: "thought",
+                content,
+            },
+        ],
     };
-  }
-
-  return {
-    ...message,
-    activity: undefined,
-    timeline: [
-      ...timeline,
-      {
-        id: nextTimelineEntryId(message.id, timeline, "thought"),
-        kind: "thought",
-        content,
-      },
-    ],
-  };
 }

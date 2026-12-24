@@ -4,26 +4,28 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  type AgentMessage,
-  type AgentToolCallState,
+    type AgentMessage,
+    type AgentToolCallState,
 } from "../types/agentConversation";
 import { agentTimeline } from "./agentTimeline";
 import { timelineTools } from "./timelineTools";
 
 export function appendAgentTool(
-  message: AgentMessage,
-  tool: AgentToolCallState,
+    message: AgentMessage,
+    tool: AgentToolCallState,
 ): AgentMessage {
-  const timeline = agentTimeline(message);
-  if (
-    timeline.some((entry) => entry.kind === "tool" && entry.tool.id === tool.id)
-  ) {
-    return message;
-  }
+    const timeline = agentTimeline(message);
+    if (
+        timeline.some(
+            (entry) => entry.kind === "tool" && entry.tool.id === tool.id,
+        )
+    ) {
+        return message;
+    }
 
-  return {
-    ...message,
-    toolCalls: [...(message.toolCalls ?? timelineTools(timeline)), tool],
-    timeline: [...timeline, { id: `tool-${tool.id}`, kind: "tool", tool }],
-  };
+    return {
+        ...message,
+        toolCalls: [...(message.toolCalls ?? timelineTools(timeline)), tool],
+        timeline: [...timeline, { id: `tool-${tool.id}`, kind: "tool", tool }],
+    };
 }

@@ -13,9 +13,9 @@ import { lspApiBridge } from "../lsp/api";
 // preload entry stays a composition boundary and each feature owns the channel
 // names and argument shapes it exposes to the renderer.
 export const capabilityBridges = {
-  ...extensionPreviewBridge,
-  ...tabsBridge,
-  ...terminalApiBridge,
-  ...agentApiBridge,
-  ...lspApiBridge,
+    ...extensionPreviewBridge,
+    ...tabsBridge,
+    ...terminalApiBridge,
+    ...agentApiBridge,
+    ...lspApiBridge,
 };

@@ -4,48 +4,48 @@
  *--------------------------------------------------------------------------------------------*/
 
 export const EXTENSION_IPC_CHANNELS = {
-  list: "extensions:list",
-  activate: "extensions:activate",
-  setEnabled: "extensions:setEnabled",
-  reload: "extensions:reload",
-  marketplace: "extensions:marketplace",
-  themeMarketplace: "extensions:themeMarketplace",
-  install: "extensions:install",
-  installTheme: "extensions:installTheme",
-  uninstall: "extensions:uninstall",
-  getReadme: "extensions:getReadme",
-  getReadmeAssetUrls: "extensions:getReadmeAssetUrls",
-  openFolder: "extensions:openFolder",
-  executeCommand: "extensions:executeCommand",
-  previewOpen: "extensions:previewOpen",
-  previewOpenResult: "extensions:previewOpenResult",
+    list: "extensions:list",
+    activate: "extensions:activate",
+    setEnabled: "extensions:setEnabled",
+    reload: "extensions:reload",
+    marketplace: "extensions:marketplace",
+    themeMarketplace: "extensions:themeMarketplace",
+    install: "extensions:install",
+    installTheme: "extensions:installTheme",
+    uninstall: "extensions:uninstall",
+    getReadme: "extensions:getReadme",
+    getReadmeAssetUrls: "extensions:getReadmeAssetUrls",
+    openFolder: "extensions:openFolder",
+    executeCommand: "extensions:executeCommand",
+    previewOpen: "extensions:previewOpen",
+    previewOpenResult: "extensions:previewOpenResult",
 } as const;
 
 export type ExtensionIpcChannel =
-  (typeof EXTENSION_IPC_CHANNELS)[keyof typeof EXTENSION_IPC_CHANNELS];
+    (typeof EXTENSION_IPC_CHANNELS)[keyof typeof EXTENSION_IPC_CHANNELS];
 
 export const TABS_IPC_CHANNELS = {
-  request: "tabs:request",
-  result: "tabs:result",
+    request: "tabs:request",
+    result: "tabs:result",
 } as const;
 
 export type TabsIpcChannel =
-  (typeof TABS_IPC_CHANNELS)[keyof typeof TABS_IPC_CHANNELS];
+    (typeof TABS_IPC_CHANNELS)[keyof typeof TABS_IPC_CHANNELS];
 
 export const TERMINAL_API_IPC_CHANNELS = {
-  request: "terminal-api:request",
-  result: "terminal-api:result",
-  event: "terminal-api:event",
+    request: "terminal-api:request",
+    result: "terminal-api:result",
+    event: "terminal-api:event",
 } as const;
 
 export type TerminalApiIpcChannel =
-  (typeof TERMINAL_API_IPC_CHANNELS)[keyof typeof TERMINAL_API_IPC_CHANNELS];
+    (typeof TERMINAL_API_IPC_CHANNELS)[keyof typeof TERMINAL_API_IPC_CHANNELS];
 
 export const AGENT_API_IPC_CHANNELS = {
-  request: "agent-api:request",
-  result: "agent-api:result",
-  event: "agent-api:event",
+    request: "agent-api:request",
+    result: "agent-api:result",
+    event: "agent-api:event",
 } as const;
 
 export type AgentApiIpcChannel =
-  (typeof AGENT_API_IPC_CHANNELS)[keyof typeof AGENT_API_IPC_CHANNELS];
+    (typeof AGENT_API_IPC_CHANNELS)[keyof typeof AGENT_API_IPC_CHANNELS];

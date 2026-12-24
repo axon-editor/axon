@@ -12,31 +12,28 @@ const URI_SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
 // handling, while the capability registry still decides whether it is inside
 // the workspace.
 function resolveAgentToolPath(
-  folderPath: string,
-  rawPath: string,
-  toolName: string,
-  pathKind: string,
+    folderPath: string,
+    rawPath: string,
+    toolName: string,
+    pathKind: string,
 ) {
-  const trimmedPath = rawPath.trim();
-  if (!trimmedPath) throw new Error(`No ${pathKind} path was provided.`);
-  if (URI_SCHEME_PATTERN.test(trimmedPath)) {
-    throw new Error(`${toolName} needs a filesystem path, not a tab URI.`);
-  }
-  return path.resolve(folderPath, trimmedPath);
+    const trimmedPath = rawPath.trim();
+    if (!trimmedPath) throw new Error(`No ${pathKind} path was provided.`);
+    if (URI_SCHEME_PATTERN.test(trimmedPath)) {
+        throw new Error(`${toolName} needs a filesystem path, not a tab URI.`);
+    }
+    return path.resolve(folderPath, trimmedPath);
 }
 
 export function resolveAgentWritePath(folderPath: string, rawPath: string) {
-  return resolveAgentToolPath(folderPath, rawPath, "write_file", "file");
+    return resolveAgentToolPath(folderPath, rawPath, "write_file", "file");
 }
 
-export function resolveAgentDirectoryPath(
-  folderPath: string,
-  rawPath: string,
-) {
-  return resolveAgentToolPath(
-    folderPath,
-    rawPath,
-    "create_directory",
-    "folder",
-  );
+export function resolveAgentDirectoryPath(folderPath: string, rawPath: string) {
+    return resolveAgentToolPath(
+        folderPath,
+        rawPath,
+        "create_directory",
+        "folder",
+    );
 }

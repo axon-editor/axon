@@ -7,5 +7,5 @@
 // Windows separators as "/", or folder operations and git decorations
 // silently miss matches when paths come from different sources.
 export function normalizeTreePath(path: string) {
-  return path.replace(/\\/g, "/").replace(/\/+$/, "");
+    return path.replace(/\\/g, "/").replace(/\/+$/, "");
 }

@@ -10,72 +10,72 @@
 // with its own API.
 
 export interface TerminalDisposable {
-  dispose(): void;
+    dispose(): void;
 }
 
 export interface TerminalProfile {
-  title?: string;
-  command: string;
-  args?: string[];
-  cwd?: string;
-  env?: Record<string, string>;
+    title?: string;
+    command: string;
+    args?: string[];
+    cwd?: string;
+    env?: Record<string, string>;
 }
 
 export interface TerminalProfileProvider {
-  createProfile(): TerminalProfile | Promise<TerminalProfile>;
+    createProfile(): TerminalProfile | Promise<TerminalProfile>;
 }
 
 export interface TerminalCreateSessionRequest {
-  profileId?: string;
-  cwd?: string;
-  env?: Record<string, string>;
+    profileId?: string;
+    cwd?: string;
+    env?: Record<string, string>;
 }
 
 export interface TerminalSessionInfo {
-  id: string;
-  profileId?: string;
-  title: string;
-  cwd: string;
+    id: string;
+    profileId?: string;
+    title: string;
+    cwd: string;
 }
 
 export interface TerminalSessionResult {
-  ok: boolean;
-  message: string;
-  session?: TerminalSessionInfo;
+    ok: boolean;
+    message: string;
+    session?: TerminalSessionInfo;
 }
 
 export interface TerminalActionResult {
-  ok: boolean;
-  message: string;
+    ok: boolean;
+    message: string;
 }
 
 export interface TerminalDataEvent {
-  sessionId: string;
-  data: string;
+    sessionId: string;
+    data: string;
 }
 
 export interface TerminalExitEvent {
-  sessionId: string;
-  exitCode: number | null;
-  signal?: string;
+    sessionId: string;
+    exitCode: number | null;
+    signal?: string;
 }
 
 export interface TerminalRegistry {
-  registerTerminalProfile(
-    profileId: string,
-    provider: TerminalProfileProvider,
-  ): TerminalDisposable;
-  createSession(
-    request: TerminalCreateSessionRequest,
-  ): Promise<TerminalSessionResult>;
-  sendInput(sessionId: string, data: string): Promise<TerminalActionResult>;
-  resize(
-    sessionId: string,
-    cols: number,
-    rows: number,
-  ): Promise<TerminalActionResult>;
-  killSession(sessionId: string): Promise<TerminalActionResult>;
-  listSessions(): Promise<TerminalSessionInfo[]>;
-  onData(listener: (event: TerminalDataEvent) => void): TerminalDisposable;
-  onExit(listener: (event: TerminalExitEvent) => void): TerminalDisposable;
+    registerTerminalProfile(
+        profileId: string,
+        provider: TerminalProfileProvider,
+    ): TerminalDisposable;
+    createSession(
+        request: TerminalCreateSessionRequest,
+    ): Promise<TerminalSessionResult>;
+    sendInput(sessionId: string, data: string): Promise<TerminalActionResult>;
+    resize(
+        sessionId: string,
+        cols: number,
+        rows: number,
+    ): Promise<TerminalActionResult>;
+    killSession(sessionId: string): Promise<TerminalActionResult>;
+    listSessions(): Promise<TerminalSessionInfo[]>;
+    onData(listener: (event: TerminalDataEvent) => void): TerminalDisposable;
+    onExit(listener: (event: TerminalExitEvent) => void): TerminalDisposable;
 }

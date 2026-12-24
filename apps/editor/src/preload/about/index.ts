@@ -9,34 +9,39 @@
 
 import { contextBridge, ipcRenderer } from "electron";
 import {
-  type AppGlassMode,
-  type AxonSettings,
+    type AppGlassMode,
+    type AxonSettings,
 } from "../../shared/core/settings";
 import { type ExtensionState } from "../../shared/extensions/extensions";
 import { type UpdateInfo } from "../../shared/core/updates";
 
 contextBridge.exposeInMainWorld("axon", {
-  surface: "about",
-  platform: process.platform,
-  getAppInfo: () => ipcRenderer.invoke("app:getInfo"),
-  getSettings: (folderPath?: string | null): Promise<AxonSettings> =>
-    ipcRenderer.invoke("settings:get", folderPath),
-  listExtensions: (folderPath?: string | null): Promise<ExtensionState> =>
-    ipcRenderer.invoke("extensions:list", folderPath),
-  checkForUpdates: (): Promise<UpdateInfo> =>
-    ipcRenderer.invoke("app:checkForUpdates"),
-  copyText: (text: string): Promise<void> =>
-    ipcRenderer.invoke("clipboard:writeText", text),
-  openUpdatePage: (releaseUrl?: string): Promise<void> =>
-    ipcRenderer.invoke("app:openUpdatePage", releaseUrl),
-  openUpdateNotes: (): Promise<boolean> =>
-    ipcRenderer.invoke("about:openUpdateNotes"),
-  setWindowGlass: (
-    mode: AppGlassMode,
-    opaqueBackground: string,
-    appearance: "light" | "dark",
-  ): Promise<void> =>
-    ipcRenderer.invoke("window:setGlass", mode, opaqueBackground, appearance),
-  refreshWindowGlass: (): Promise<void> =>
-    ipcRenderer.invoke("window:refreshGlass"),
+    surface: "about",
+    platform: process.platform,
+    getAppInfo: () => ipcRenderer.invoke("app:getInfo"),
+    getSettings: (folderPath?: string | null): Promise<AxonSettings> =>
+        ipcRenderer.invoke("settings:get", folderPath),
+    listExtensions: (folderPath?: string | null): Promise<ExtensionState> =>
+        ipcRenderer.invoke("extensions:list", folderPath),
+    checkForUpdates: (): Promise<UpdateInfo> =>
+        ipcRenderer.invoke("app:checkForUpdates"),
+    copyText: (text: string): Promise<void> =>
+        ipcRenderer.invoke("clipboard:writeText", text),
+    openUpdatePage: (releaseUrl?: string): Promise<void> =>
+        ipcRenderer.invoke("app:openUpdatePage", releaseUrl),
+    openUpdateNotes: (): Promise<boolean> =>
+        ipcRenderer.invoke("about:openUpdateNotes"),
+    setWindowGlass: (
+        mode: AppGlassMode,
+        opaqueBackground: string,
+        appearance: "light" | "dark",
+    ): Promise<void> =>
+        ipcRenderer.invoke(
+            "window:setGlass",
+            mode,
+            opaqueBackground,
+            appearance,
+        ),
+    refreshWindowGlass: (): Promise<void> =>
+        ipcRenderer.invoke("window:refreshGlass"),
 });

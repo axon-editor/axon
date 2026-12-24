@@ -4,14 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface ExtensionWebviewTarget {
-  extensionId: string;
-  rootPath: string;
-  serverId: string;
-  url: string;
+    extensionId: string;
+    rootPath: string;
+    serverId: string;
+    url: string;
 }
 
 export interface ExtensionWebviewActionResult {
-  ok: boolean;
-  message?: string;
-  target?: ExtensionWebviewTarget;
+    ok: boolean;
+    message?: string;
+    target?: ExtensionWebviewTarget;
 }

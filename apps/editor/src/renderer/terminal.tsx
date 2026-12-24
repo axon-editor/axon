@@ -24,21 +24,22 @@ import TerminalWindowApp from "./terminal/TerminalWindowApp";
 document.body.classList.add("axon-react-ready");
 
 function renderStartupFailure(err: unknown) {
-  const message = err instanceof Error ? err.message : "Unknown startup error.";
-  document.getElementById("root")!.innerHTML = `
+    const message =
+        err instanceof Error ? err.message : "Unknown startup error.";
+    document.getElementById("root")!.innerHTML = `
     <div class="terminal-startup-failure">
       <div class="terminal-startup-failure__card">
         <div class="terminal-startup-failure__title">Terminal could not start</div>
         <div class="terminal-startup-failure__message">${message.replace(
-          /[&<>"']/g,
-          (char) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            })[char] ?? char,
+            /[&<>"']/g,
+            (char) =>
+                ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;",
+                })[char] ?? char,
         )}</div>
       </div>
     </div>
@@ -46,19 +47,21 @@ function renderStartupFailure(err: unknown) {
 }
 
 async function boot() {
-  try {
-    const axonApi = window.axon;
-    if (!axonApi) {
-      throw new Error(
-        "The Terminal preload is not available. Open the terminal window through the editor, not the raw Vite browser URL.",
-      );
-    }
+    try {
+        const axonApi = window.axon;
+        if (!axonApi) {
+            throw new Error(
+                "The Terminal preload is not available. Open the terminal window through the editor, not the raw Vite browser URL.",
+            );
+        }
 
-    createRoot(document.getElementById("root")!).render(<TerminalWindowApp />);
-  } catch (err) {
-    console.error("failed to boot the terminal surface:", err);
-    renderStartupFailure(err);
-  }
+        createRoot(document.getElementById("root")!).render(
+            <TerminalWindowApp />,
+        );
+    } catch (err) {
+        console.error("failed to boot the terminal surface:", err);
+        renderStartupFailure(err);
+    }
 }
 
 void boot();

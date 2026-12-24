@@ -6,9 +6,9 @@
 import { type AgentConversationState } from "../types/agentConversation";
 
 export function activeAgentConversation(state: AgentConversationState) {
-  return (
-    state.conversations.find(
-      (conversation) => conversation.id === state.activeId,
-    ) ?? state.conversations[state.conversations.length - 1]
-  );
+    return (
+        state.conversations.find(
+            (conversation) => conversation.id === state.activeId,
+        ) ?? state.conversations[state.conversations.length - 1]
+    );
 }

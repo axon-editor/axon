@@ -23,9 +23,9 @@ without Axon.
 `;
 
 export function ensureSessionsRoot(sessionsRoot: string) {
-  fs.mkdirSync(sessionsRoot, { recursive: true, mode: 0o700 });
-  const readmePath = path.join(sessionsRoot, "README.md");
-  if (!fs.existsSync(readmePath)) {
-    fs.writeFileSync(readmePath, README, { encoding: "utf8", mode: 0o600 });
-  }
+    fs.mkdirSync(sessionsRoot, { recursive: true, mode: 0o700 });
+    const readmePath = path.join(sessionsRoot, "README.md");
+    if (!fs.existsSync(readmePath)) {
+        fs.writeFileSync(readmePath, README, { encoding: "utf8", mode: 0o600 });
+    }
 }

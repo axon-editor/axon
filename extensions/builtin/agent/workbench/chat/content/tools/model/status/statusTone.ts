@@ -6,11 +6,11 @@
 import { type AgentToolCallState } from "../../../../../lib/conversation";
 
 export function statusTone(status: AgentToolCallState["status"]) {
-  if (status === "done") {
-    return "bg-[var(--axon-git-added)]/12 text-[var(--axon-git-added)]";
-  }
-  if (status === "rejected" || status === "error") {
-    return "bg-[var(--axon-danger-foreground)]/12 text-[var(--axon-danger-foreground)]";
-  }
-  return "bg-[var(--axon-syntax-function)]/15 text-[var(--axon-syntax-function)]";
+    if (status === "done") {
+        return "bg-[var(--axon-git-added)]/12 text-[var(--axon-git-added)]";
+    }
+    if (status === "rejected" || status === "error") {
+        return "bg-[var(--axon-danger-foreground)]/12 text-[var(--axon-danger-foreground)]";
+    }
+    return "bg-[var(--axon-syntax-function)]/15 text-[var(--axon-syntax-function)]";
 }

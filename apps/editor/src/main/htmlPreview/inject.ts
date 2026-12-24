@@ -4,13 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 export function createHtmlPreviewClientScript(
-  serverId: string,
-  accessPath: string,
+    serverId: string,
+    accessPath: string,
 ) {
-  const encodedServerId = JSON.stringify(serverId);
-  const encodedAccessPath = JSON.stringify(accessPath);
+    const encodedServerId = JSON.stringify(serverId);
+    const encodedAccessPath = JSON.stringify(accessPath);
 
-  return `
+    return `
 <script data-axon-html-preview>
 (() => {
   const serverId = ${encodedServerId};
@@ -59,17 +59,17 @@ export function createHtmlPreviewClientScript(
 }
 
 export function injectHtmlPreviewClient(
-  html: string,
-  serverId: string,
-  accessPath: string,
+    html: string,
+    serverId: string,
+    accessPath: string,
 ) {
-  const script = createHtmlPreviewClientScript(serverId, accessPath);
-  if (html.includes("data-axon-html-preview")) return html;
-  if (html.includes("</head>")) {
-    return html.replace("</head>", `${script}</head>`);
-  }
-  if (html.includes("</body>")) {
-    return html.replace("</body>", `${script}</body>`);
-  }
-  return `${html}${script}`;
+    const script = createHtmlPreviewClientScript(serverId, accessPath);
+    if (html.includes("data-axon-html-preview")) return html;
+    if (html.includes("</head>")) {
+        return html.replace("</head>", `${script}</head>`);
+    }
+    if (html.includes("</body>")) {
+        return html.replace("</body>", `${script}</body>`);
+    }
+    return `${html}${script}`;
 }

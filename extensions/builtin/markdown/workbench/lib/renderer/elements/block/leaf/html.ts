@@ -11,6 +11,6 @@ import { sanitizeHtml } from "../../../../sanitize/html";
 // added after sanitizing, which keeps the source-line attribute out of the
 // untrusted input path.
 export function renderHtmlBlock(token: HtmlBlockToken): string {
-  const sanitized = sanitizeHtml(token.content);
-  return `<div data-source-line="${token.line}">${sanitized}</div>`;
+    const sanitized = sanitizeHtml(token.content);
+    return `<div data-source-line="${token.line}">${sanitized}</div>`;
 }

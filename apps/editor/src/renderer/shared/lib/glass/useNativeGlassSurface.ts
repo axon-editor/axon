@@ -13,43 +13,52 @@ import { type AppGlassMode } from "../../../../shared/core/settings";
 // gives Chromium a clean surface for the workbench cards and popup backdrops
 // instead of letting them sample the old opaque frame.
 function scheduleGlassSurfaceRefresh() {
-  requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      void window.axon.refreshWindowGlass().catch((error) => {
-        console.warn("failed to refresh the native glass surface:", error);
-      });
+        requestAnimationFrame(() => {
+            void window.axon.refreshWindowGlass().catch((error) => {
+                console.warn(
+                    "failed to refresh the native glass surface:",
+                    error,
+                );
+            });
+        });
     });
-  });
 }
 
 export function useNativeGlassSurface(
-  mode: AppGlassMode | null,
-  opaqueBackground: string,
-  appearance: "light" | "dark",
+    mode: AppGlassMode | null,
+    opaqueBackground: string,
+    appearance: "light" | "dark",
 ) {
-  const previousMode = useRef<AppGlassMode | null>(null);
+    const previousMode = useRef<AppGlassMode | null>(null);
 
-  useEffect(() => {
-    if (!mode) return;
+    useEffect(() => {
+        if (!mode) return;
 
-    const glassActive = mode !== "off";
-    const wasOff = previousMode.current === "off";
-    previousMode.current = mode;
+        const glassActive = mode !== "off";
+        const wasOff = previousMode.current === "off";
+        previousMode.current = mode;
 
-    document.documentElement.classList.toggle("axon-native-glass", glassActive);
+        document.documentElement.classList.toggle(
+            "axon-native-glass",
+            glassActive,
+        );
 
-    const synchronize = window.axon
-      .setWindowGlass(mode, opaqueBackground, appearance)
-      .catch((error) => {
-        console.warn("failed to synchronize native window glass:", error);
-      });
+        const synchronize = window.axon
+            .setWindowGlass(mode, opaqueBackground, appearance)
+            .catch((error) => {
+                console.warn(
+                    "failed to synchronize native window glass:",
+                    error,
+                );
+            });
 
-    if (glassActive && wasOff) {
-      void synchronize.then(scheduleGlassSurfaceRefresh);
-    }
+        if (glassActive && wasOff) {
+            void synchronize.then(scheduleGlassSurfaceRefresh);
+        }
 
-    return () => {
-      document.documentElement.classList.remove("axon-native-glass");
-    };
-  }, [appearance, mode, opaqueBackground]);
+        return () => {
+            document.documentElement.classList.remove("axon-native-glass");
+        };
+    }, [appearance, mode, opaqueBackground]);
 }

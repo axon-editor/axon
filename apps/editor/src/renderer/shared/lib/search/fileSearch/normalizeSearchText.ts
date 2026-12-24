@@ -4,5 +4,5 @@
  *--------------------------------------------------------------------------------------------*/
 
 export function normalizeSearchText(value: string) {
-  return value.toLowerCase().replace(/[-_.\\/]+/g, " ");
+    return value.toLowerCase().replace(/[-_.\\/]+/g, " ");
 }

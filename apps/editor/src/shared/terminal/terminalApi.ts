@@ -4,62 +4,62 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type {
-  TerminalActionResult,
-  TerminalDataEvent,
-  TerminalExitEvent,
-  TerminalSessionInfo,
+    TerminalActionResult,
+    TerminalDataEvent,
+    TerminalExitEvent,
+    TerminalSessionInfo,
 } from "@axon/terminal-api";
 import type { TerminalLaunchOptions } from "./terminalLaunch";
 
 export type {
-  TerminalActionResult,
-  TerminalDataEvent,
-  TerminalExitEvent,
-  TerminalSessionInfo,
+    TerminalActionResult,
+    TerminalDataEvent,
+    TerminalExitEvent,
+    TerminalSessionInfo,
 };
 
 export interface TerminalApiCreatePayload {
-  extensionId: string;
-  cwd?: string;
-  profileId?: string;
-  title?: string;
-  launch?: TerminalLaunchOptions;
+    extensionId: string;
+    cwd?: string;
+    profileId?: string;
+    title?: string;
+    launch?: TerminalLaunchOptions;
 }
 
 export type TerminalApiHostPayload =
-  | { operation: "createSession"; payload: TerminalApiCreatePayload }
-  | {
-      operation: "sendInput";
-      extensionId: string;
-      sessionId: string;
-      data: string;
-    }
-  | {
-      operation: "resize";
-      extensionId: string;
-      sessionId: string;
-      cols: number;
-      rows: number;
-    }
-  | { operation: "killSession"; extensionId: string; sessionId: string }
-  | { operation: "listSessions"; extensionId: string };
+    | { operation: "createSession"; payload: TerminalApiCreatePayload }
+    | {
+          operation: "sendInput";
+          extensionId: string;
+          sessionId: string;
+          data: string;
+      }
+    | {
+          operation: "resize";
+          extensionId: string;
+          sessionId: string;
+          cols: number;
+          rows: number;
+      }
+    | { operation: "killSession"; extensionId: string; sessionId: string }
+    | { operation: "listSessions"; extensionId: string };
 
 export type TerminalApiHostRequest = TerminalApiHostPayload & {
-  requestId: string;
+    requestId: string;
 };
 
 export interface TerminalApiHostResult {
-  ok: boolean;
-  message: string;
-  session?: TerminalSessionInfo;
-  sessions?: TerminalSessionInfo[];
+    ok: boolean;
+    message: string;
+    session?: TerminalSessionInfo;
+    sessions?: TerminalSessionInfo[];
 }
 
 export interface TerminalApiHostResponse {
-  requestId: string;
-  result: TerminalApiHostResult;
+    requestId: string;
+    result: TerminalApiHostResult;
 }
 
 export type TerminalApiEvent =
-  | { event: "data"; sessionId: string; data: string }
-  | { event: "exit"; sessionId: string; exitCode: number | null };
+    | { event: "data"; sessionId: string; data: string }
+    | { event: "exit"; sessionId: string; exitCode: number | null };

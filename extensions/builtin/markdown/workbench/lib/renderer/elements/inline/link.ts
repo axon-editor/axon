@@ -15,72 +15,72 @@ const EXTERNAL_LINK_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="11" h
 // Renders a link token. External links get the external link icon.
 // Wiki links and citations get data attributes for event delegation.
 export function renderLink(token: InlineToken): string {
-  if (token.type !== "link") return "";
+    if (token.type !== "link") return "";
 
-  const contentHtml = token.children.map(renderInline).join("");
-  const isExternal = /^(https?:|mailto:|tel:)/i.test(token.href);
+    const contentHtml = token.children.map(renderInline).join("");
+    const isExternal = /^(https?:|mailto:|tel:)/i.test(token.href);
 
-  if (isExternal) {
-    return `<a href="${escapeAttr(token.href)}" ${token.title ? `title="${escapeAttr(token.title)}"` : ""} rel="noreferrer" class="inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline">${contentHtml}${EXTERNAL_LINK_ICON}</a>`;
-  }
+    if (isExternal) {
+        return `<a href="${escapeAttr(token.href)}" ${token.title ? `title="${escapeAttr(token.title)}"` : ""} rel="noreferrer" class="inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline">${contentHtml}${EXTERNAL_LINK_ICON}</a>`;
+    }
 
-  return `<a href="${escapeAttr(token.href)}" ${token.title ? `title="${escapeAttr(token.title)}"` : ""} rel="noreferrer" class="inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline">${contentHtml}</a>`;
+    return `<a href="${escapeAttr(token.href)}" ${token.title ? `title="${escapeAttr(token.title)}"` : ""} rel="noreferrer" class="inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline">${contentHtml}</a>`;
 }
 
 // Renders a wiki link token. Wiki links use data attributes for
 // event delegation. The React component handles the click.
 export function renderWikiLink(token: InlineToken): string {
-  if (token.type !== "wikiLink") return "";
+    if (token.type !== "wikiLink") return "";
 
-  const label = token.label ?? token.target;
-  return `<a class="wiki-link inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline" data-target="${escapeAttr(token.target)}">${escapeHtml(label)}</a>`;
+    const label = token.label ?? token.target;
+    return `<a class="wiki-link inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline" data-target="${escapeAttr(token.target)}">${escapeHtml(label)}</a>`;
 }
 
 // Renders a citation token. Citations use data attributes for
 // event delegation.
 export function renderCitation(token: InlineToken): string {
-  if (token.type !== "citation") return "";
+    if (token.type !== "citation") return "";
 
-  return `<a class="citation inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline" data-citation-id="${escapeAttr(token.id)}">[${escapeHtml(token.id)}]</a>`;
+    return `<a class="citation inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline" data-citation-id="${escapeAttr(token.id)}">[${escapeHtml(token.id)}]</a>`;
 }
 
 // Inline renderer for link content.
 function renderInline(token: InlineToken): string {
-  switch (token.type) {
-    case "text":
-      return escapeHtml(token.content);
-    case "strong":
-      return `<strong>${token.children.map(renderInline).join("")}</strong>`;
-    case "emphasis":
-      return `<em>${token.children.map(renderInline).join("")}</em>`;
-    case "delete":
-      return `<del>${token.children.map(renderInline).join("")}</del>`;
-    case "inlineCode":
-      return `<code class="rounded bg-[var(--axon-panel-overlay-hover)] px-1.5 py-0.5 text-[13px] text-[var(--axon-syntax-function)]">${escapeHtml(token.content)}</code>`;
-    case "image":
-      return `<img src="${escapeAttr(token.src)}" alt="${escapeAttr(token.alt)}" class="my-4 inline-block align-middle" />`;
-    case "math":
-      return `<span class="math-inline">$${escapeHtml(token.content)}$</span>`;
-    case "htmlInline":
-      return token.content;
-    case "softBreak":
-      return " ";
-    case "hardBreak":
-      return "<br />";
-    default:
-      return "";
-  }
+    switch (token.type) {
+        case "text":
+            return escapeHtml(token.content);
+        case "strong":
+            return `<strong>${token.children.map(renderInline).join("")}</strong>`;
+        case "emphasis":
+            return `<em>${token.children.map(renderInline).join("")}</em>`;
+        case "delete":
+            return `<del>${token.children.map(renderInline).join("")}</del>`;
+        case "inlineCode":
+            return `<code class="rounded bg-[var(--axon-panel-overlay-hover)] px-1.5 py-0.5 text-[13px] text-[var(--axon-syntax-function)]">${escapeHtml(token.content)}</code>`;
+        case "image":
+            return `<img src="${escapeAttr(token.src)}" alt="${escapeAttr(token.alt)}" class="my-4 inline-block align-middle" />`;
+        case "math":
+            return `<span class="math-inline">$${escapeHtml(token.content)}$</span>`;
+        case "htmlInline":
+            return token.content;
+        case "softBreak":
+            return " ";
+        case "hardBreak":
+            return "<br />";
+        default:
+            return "";
+    }
 }
 
 function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
 }
 
 function escapeAttr(text: string): string {
-  return text.replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    return text.replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }

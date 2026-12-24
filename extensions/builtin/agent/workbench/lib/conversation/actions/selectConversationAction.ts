@@ -8,18 +8,18 @@ import { saveAgentConversationState } from "../storage/saveAgentConversationStat
 import { type AgentConversationState } from "../types/agentConversation";
 
 export function selectConversationAction(
-  folderPath: string | null,
-  state: AgentConversationState,
-  action: AiActionId,
+    folderPath: string | null,
+    state: AgentConversationState,
+    action: AiActionId,
 ) {
-  const nextState = {
-    ...state,
-    conversations: state.conversations.map((conversation) =>
-      conversation.id === state.activeId
-        ? { ...conversation, action }
-        : conversation,
-    ),
-  };
-  saveAgentConversationState(folderPath, nextState);
-  return nextState;
+    const nextState = {
+        ...state,
+        conversations: state.conversations.map((conversation) =>
+            conversation.id === state.activeId
+                ? { ...conversation, action }
+                : conversation,
+        ),
+    };
+    saveAgentConversationState(folderPath, nextState);
+    return nextState;
 }

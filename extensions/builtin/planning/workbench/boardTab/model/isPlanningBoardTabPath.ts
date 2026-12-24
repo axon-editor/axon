@@ -8,5 +8,5 @@ import { AXON_PLANNING_BOARD_TAB_PATH } from "./boardTabPath";
 // Single matcher for the board tab path so tab labels, restore filtering, and
 // the PaneInstance render branch all change together if the path ever moves.
 export function isPlanningBoardTabPath(tabPath: string) {
-  return tabPath === AXON_PLANNING_BOARD_TAB_PATH;
+    return tabPath === AXON_PLANNING_BOARD_TAB_PATH;
 }

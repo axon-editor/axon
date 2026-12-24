@@ -17,8 +17,8 @@ export { REVEAL_INTERVAL_MS };
 // answer take too long, so the step grows with the backlog and the whole reveal
 // still finishes in roughly two seconds.
 export function revealStep(remaining: number) {
-  return Math.max(
-    REVEAL_CHARS_PER_TICK,
-    Math.ceil(remaining / REVEAL_CATCH_UP_TICKS),
-  );
+    return Math.max(
+        REVEAL_CHARS_PER_TICK,
+        Math.ceil(remaining / REVEAL_CATCH_UP_TICKS),
+    );
 }

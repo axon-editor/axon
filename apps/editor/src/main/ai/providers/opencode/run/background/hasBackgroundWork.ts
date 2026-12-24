@@ -13,29 +13,29 @@ const BACKGROUND_JOB_TIMEOUT_MS = 2_000;
 // sidebar can receive that wake-up instead of showing a finished answer
 // without the child's follow-up.
 export const hasOpenCodeBackgroundWork = async (
-  client: OpenCodeClient,
-  sessionID: string,
-  runSignal: AbortSignal,
+    client: OpenCodeClient,
+    sessionID: string,
+    runSignal: AbortSignal,
 ): Promise<boolean | null> => {
-  const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(),
-    BACKGROUND_JOB_TIMEOUT_MS,
-  );
-  const abortFromRun = () => controller.abort();
-  if (runSignal.aborted) controller.abort();
-  else runSignal.addEventListener("abort", abortFromRun, { once: true });
+    const controller = new AbortController();
+    const timeout = setTimeout(
+        () => controller.abort(),
+        BACKGROUND_JOB_TIMEOUT_MS,
+    );
+    const abortFromRun = () => controller.abort();
+    if (runSignal.aborted) controller.abort();
+    else runSignal.addEventListener("abort", abortFromRun, { once: true });
 
-  try {
-    const jobs = await client.backgroundJobs(sessionID, controller.signal);
-    return jobs.length > 0;
-  } catch {
-    // Older servers do not expose the experimental job endpoint. Returning
-    // null tells the caller to finish the turn the way it did before instead
-    // of waiting for a wake-up that may never arrive.
-    return null;
-  } finally {
-    clearTimeout(timeout);
-    runSignal.removeEventListener("abort", abortFromRun);
-  }
+    try {
+        const jobs = await client.backgroundJobs(sessionID, controller.signal);
+        return jobs.length > 0;
+    } catch {
+        // Older servers do not expose the experimental job endpoint. Returning
+        // null tells the caller to finish the turn the way it did before instead
+        // of waiting for a wake-up that may never arrive.
+        return null;
+    } finally {
+        clearTimeout(timeout);
+        runSignal.removeEventListener("abort", abortFromRun);
+    }
 };

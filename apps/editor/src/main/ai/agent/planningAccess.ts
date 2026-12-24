@@ -4,20 +4,20 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  type PlanningBoardItem,
-  type PlanningDocument,
-  type SavePlanningBoardItemInput,
-  type SavePlanningDocumentInput,
+    type PlanningBoardItem,
+    type PlanningDocument,
+    type SavePlanningBoardItemInput,
+    type SavePlanningDocumentInput,
 } from "../../../shared/planning/planning";
 
 export interface AgentPlanningAccess {
-  list: () => PlanningDocument[];
-  save: (input: SavePlanningDocumentInput) => PlanningDocument;
-  delete: (id: string) => boolean;
-  // Board access mirrors the renderer's IPC surface so agent writes and
-  // human edits pass through the same SQLite rows and validation rules.
-  listBoardItems: () => PlanningBoardItem[];
-  saveBoardItem: (input: SavePlanningBoardItemInput) => PlanningBoardItem;
-  deleteBoardItem: (id: string) => boolean;
-  confirmWrites: boolean;
+    list: () => PlanningDocument[];
+    save: (input: SavePlanningDocumentInput) => PlanningDocument;
+    delete: (id: string) => boolean;
+    // Board access mirrors the renderer's IPC surface so agent writes and
+    // human edits pass through the same SQLite rows and validation rules.
+    listBoardItems: () => PlanningBoardItem[];
+    saveBoardItem: (input: SavePlanningBoardItemInput) => PlanningBoardItem;
+    deleteBoardItem: (id: string) => boolean;
+    confirmWrites: boolean;
 }

@@ -11,5 +11,5 @@
 export const AXON_SETTINGS_TAB_PATH = "axon-settings:";
 
 export function isSettingsTabPath(tabPath: string) {
-  return tabPath === AXON_SETTINGS_TAB_PATH;
+    return tabPath === AXON_SETTINGS_TAB_PATH;
 }

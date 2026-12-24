@@ -6,9 +6,9 @@
 import { type AgentMessage } from "../types/agentConversation";
 
 export function conversationTitle(messages: AgentMessage[]) {
-  const firstUserMessage = messages.find(
-    (message) => message.role === "user" && message.content.trim(),
-  );
-  const title = firstUserMessage?.content.trim() || "New conversation";
-  return title.length > 48 ? `${title.slice(0, 45)}...` : title;
+    const firstUserMessage = messages.find(
+        (message) => message.role === "user" && message.content.trim(),
+    );
+    const title = firstUserMessage?.content.trim() || "New conversation";
+    return title.length > 48 ? `${title.slice(0, 45)}...` : title;
 }

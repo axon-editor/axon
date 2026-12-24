@@ -10,22 +10,22 @@ import { type GitStatusResult } from "../../../../../shared/workspace/git";
 // changes and branch keeps Git line paint and Source Control usable until the
 // next successful scan replaces them.
 export function mergeGitStatusResult(
-  previous: GitStatusResult | null,
-  next: GitStatusResult,
+    previous: GitStatusResult | null,
+    next: GitStatusResult,
 ): GitStatusResult {
-  if (
-    !next.degraded ||
-    !previous?.isRepository ||
-    !next.root ||
-    previous.root !== next.root
-  ) {
-    return next;
-  }
+    if (
+        !next.degraded ||
+        !previous?.isRepository ||
+        !next.root ||
+        previous.root !== next.root
+    ) {
+        return next;
+    }
 
-  return {
-    ...next,
-    branch: previous.branch ?? next.branch,
-    changes: previous.changes,
-    ignoredPaths: previous.ignoredPaths,
-  };
+    return {
+        ...next,
+        branch: previous.branch ?? next.branch,
+        changes: previous.changes,
+        ignoredPaths: previous.ignoredPaths,
+    };
 }

@@ -8,6 +8,6 @@
 // one-character words dropped because they are noise while typing ("a", "i"),
 // and keeping them would flash "everything matches" on the first keystroke.
 export function tokenizeQuery(query: string) {
-  const tokens = query.trim().toLowerCase().split(/\s+/);
-  return tokens.filter((token) => token.length > 1);
+    const tokens = query.trim().toLowerCase().split(/\s+/);
+    return tokens.filter((token) => token.length > 1);
 }

@@ -9,9 +9,9 @@ import { type AgentTimelineEntry } from "../types/agentConversation";
 // current length avoids a random UUID call for every status line while still
 // keeping React from reusing a key after a tool or text block is inserted.
 export function nextTimelineEntryId(
-  messageId: number,
-  timeline: AgentTimelineEntry[],
-  kind: string,
+    messageId: number,
+    timeline: AgentTimelineEntry[],
+    kind: string,
 ) {
-  return `${kind}-${messageId}-${timeline.length}`;
+    return `${kind}-${messageId}-${timeline.length}`;
 }

@@ -3,20 +3,17 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type {
-  PreviewOpenRequest,
-  PreviewOpenResult,
-} from "@axon/previews-api";
+import type { PreviewOpenRequest, PreviewOpenResult } from "@axon/previews-api";
 
 export type { PreviewOpenRequest, PreviewOpenResult };
 
 export interface ExtensionPreviewOpenEvent {
-  requestId: string;
-  previewId: string;
-  request: PreviewOpenRequest;
+    requestId: string;
+    previewId: string;
+    request: PreviewOpenRequest;
 }
 
 export interface ExtensionPreviewOpenResultMessage {
-  requestId: string;
-  result: PreviewOpenResult;
+    requestId: string;
+    result: PreviewOpenResult;
 }

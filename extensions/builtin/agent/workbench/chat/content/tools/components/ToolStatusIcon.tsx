@@ -8,14 +8,14 @@ import BrailleSpinner from "../../../indicators/BrailleSpinner";
 import { type AgentToolCallState } from "../../../../lib/conversation";
 
 interface Props {
-  status: AgentToolCallState["status"];
+    status: AgentToolCallState["status"];
 }
 
 export default function ToolStatusIcon({ status }: Props) {
-  if (status === "running") {
-    return <BrailleSpinner />;
-  }
-  if (status === "done") return <Check size={11} />;
-  if (status === "rejected" || status === "error") return <X size={11} />;
-  return <Play size={10} />;
+    if (status === "running") {
+        return <BrailleSpinner />;
+    }
+    if (status === "done") return <Check size={11} />;
+    if (status === "rejected" || status === "error") return <X size={11} />;
+    return <Play size={10} />;
 }

@@ -9,5 +9,5 @@ type GitTreeTone = "added" | "modified" | "deleted" | "mixed";
 // folder's descendants disagree, which mergeGitDecorations produces while
 // walking changes up the tree (see buildGitDecorationMap).
 export interface GitTreeDecoration {
-  tone: GitTreeTone;
+    tone: GitTreeTone;
 }

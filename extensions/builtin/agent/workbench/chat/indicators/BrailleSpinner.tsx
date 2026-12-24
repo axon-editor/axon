@@ -9,21 +9,21 @@ const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "
 const FRAME_DURATION_MS = 80;
 
 export default function BrailleSpinner() {
-  const [frame, setFrame] = useState(0);
+    const [frame, setFrame] = useState(0);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setFrame((current) => (current + 1) % FRAMES.length);
-    }, FRAME_DURATION_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+    useEffect(() => {
+        const timer = window.setInterval(() => {
+            setFrame((current) => (current + 1) % FRAMES.length);
+        }, FRAME_DURATION_MS);
+        return () => window.clearInterval(timer);
+    }, []);
 
-  return (
-    <span
-      aria-hidden="true"
-      className="w-3 shrink-0 text-center font-mono text-[10px] leading-none text-[var(--axon-syntax-function)]"
-    >
-      {FRAMES[frame]}
-    </span>
-  );
+    return (
+        <span
+            aria-hidden="true"
+            className="w-3 shrink-0 text-center font-mono text-[10px] leading-none text-[var(--axon-syntax-function)]"
+        >
+            {FRAMES[frame]}
+        </span>
+    );
 }

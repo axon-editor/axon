@@ -7,8 +7,8 @@ import { type AgentToolCallState } from "../../../../../lib/conversation";
 import { WRITE_TOOL_NAMES } from "../names/toolNames";
 
 export function writeContent(tool: AgentToolCallState) {
-  if (!WRITE_TOOL_NAMES.has(tool.name)) return null;
-  return typeof tool.arguments.content === "string"
-    ? tool.arguments.content
-    : null;
+    if (!WRITE_TOOL_NAMES.has(tool.name)) return null;
+    return typeof tool.arguments.content === "string"
+        ? tool.arguments.content
+        : null;
 }

@@ -6,9 +6,9 @@
 import { type AiUsageInfo } from "../../../../../../../shared/ai/ai";
 
 export interface OpenCodeUsageState {
-  usage: AiUsageInfo;
-  // Marks that the provider sent session totals. Until it does, per-step
-  // events are summed because older servers only emit step.ended.
-  sessionTotalsSeen: boolean;
-  lastContextRead: number;
+    usage: AiUsageInfo;
+    // Marks that the provider sent session totals. Until it does, per-step
+    // events are summed because older servers only emit step.ended.
+    sessionTotalsSeen: boolean;
+    lastContextRead: number;
 }

@@ -4,20 +4,20 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface ZenTreeEntry {
-  name: string;
-  path: string;
-  is_dir: boolean;
+    name: string;
+    path: string;
+    is_dir: boolean;
 }
 
 export interface ZenProjectFile {
-  name: string;
-  path: string;
-  is_dir: false;
+    name: string;
+    path: string;
+    is_dir: false;
 }
 
 export interface ZenSearchResult {
-  file: ZenProjectFile;
-  score: number;
+    file: ZenProjectFile;
+    score: number;
 }
 
 export type GitTone = "added" | "modified" | "deleted" | "mixed";

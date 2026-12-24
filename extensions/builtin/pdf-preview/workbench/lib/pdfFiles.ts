@@ -9,14 +9,14 @@
 // text-safety and preview routing without duplicating path parsing there.
 
 export const getPdfFileName = (filePath: string) => {
-  return filePath.split(/[\\/]/).filter(Boolean).pop() ?? filePath;
+    return filePath.split(/[\\/]/).filter(Boolean).pop() ?? filePath;
 };
 
 export const isPdfFile = (filePath: string) => {
-  const fileName = getPdfFileName(filePath);
-  const extensionIndex = fileName.lastIndexOf(".");
-  if (extensionIndex <= 0 || extensionIndex === fileName.length - 1) {
-    return false;
-  }
-  return fileName.slice(extensionIndex + 1).toLowerCase() === "pdf";
+    const fileName = getPdfFileName(filePath);
+    const extensionIndex = fileName.lastIndexOf(".");
+    if (extensionIndex <= 0 || extensionIndex === fileName.length - 1) {
+        return false;
+    }
+    return fileName.slice(extensionIndex + 1).toLowerCase() === "pdf";
 };

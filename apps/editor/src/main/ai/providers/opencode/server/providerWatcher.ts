@@ -11,10 +11,8 @@ import { type OpenCodeServerHandle } from "./lifecycle";
 const watchers = new Map<string, AbortController>();
 let listener: (() => void) | null = null;
 
-export function setOpenCodeProvidersChangedListener(
-  next: (() => void) | null,
-) {
-  listener = next;
+export function setOpenCodeProvidersChangedListener(next: (() => void) | null) {
+    listener = next;
 }
 
 // OpenCode reloads its provider and credential state while the server keeps
@@ -22,27 +20,27 @@ export function setOpenCodeProvidersChangedListener(
 // up immediately instead of waiting for the next periodic refresh. The watcher
 // is best-effort: the poll remains the fallback when the stream drops.
 export function watchOpenCodeProviders(server: OpenCodeServerHandle) {
-  if (watchers.has(server.baseUrl)) return;
+    if (watchers.has(server.baseUrl)) return;
 
-  const controller = new AbortController();
-  watchers.set(server.baseUrl, controller);
-  const client = createOpenCodeClient(server);
+    const controller = new AbortController();
+    watchers.set(server.baseUrl, controller);
+    const client = createOpenCodeClient(server);
 
-  void (async () => {
-    try {
-      const response = await client.events(controller.signal);
-      for await (const event of readOpenCodeEvents(response)) {
-        if (controller.signal.aborted) break;
-        if (isOpenCodeCatalogEvent(event.type)) {
-          listener?.();
+    void (async () => {
+        try {
+            const response = await client.events(controller.signal);
+            for await (const event of readOpenCodeEvents(response)) {
+                if (controller.signal.aborted) break;
+                if (isOpenCodeCatalogEvent(event.type)) {
+                    listener?.();
+                }
+            }
+        } catch {
+            // The server stopped or the stream dropped. The periodic runtime refresh
+            // still detects the next healthy server, so no second reconnect loop is
+            // needed here.
+        } finally {
+            watchers.delete(server.baseUrl);
         }
-      }
-    } catch {
-      // The server stopped or the stream dropped. The periodic runtime refresh
-      // still detects the next healthy server, so no second reconnect loop is
-      // needed here.
-    } finally {
-      watchers.delete(server.baseUrl);
-    }
-  })();
+    })();
 }

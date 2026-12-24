@@ -10,7 +10,7 @@
 export const AXON_ZEN_COMMAND_EVENT = "axon:zen-command";
 
 export function announceZenCommand(label: string) {
-  window.dispatchEvent(
-    new CustomEvent<string>(AXON_ZEN_COMMAND_EVENT, { detail: label }),
-  );
+    window.dispatchEvent(
+        new CustomEvent<string>(AXON_ZEN_COMMAND_EVENT, { detail: label }),
+    );
 }

@@ -7,9 +7,9 @@ import { type AgentConversationState } from "../types/agentConversation";
 import { newConversation } from "./newConversation";
 
 export function emptyAgentConversationState(): AgentConversationState {
-  const conversation = newConversation();
-  return {
-    activeId: conversation.id,
-    conversations: [conversation],
-  };
+    const conversation = newConversation();
+    return {
+        activeId: conversation.id,
+        conversations: [conversation],
+    };
 }

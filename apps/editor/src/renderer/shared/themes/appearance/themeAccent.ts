@@ -20,47 +20,49 @@ import { type ThemeTokenMap } from "../types";
 // on whether the surrounding theme itself is light or dark.
 
 export interface ThemeAccent {
-  accent: string;
-  accentForeground: string;
-  accentMuted: string;
+    accent: string;
+    accentForeground: string;
+    accentMuted: string;
 }
 
 interface RgbChannels {
-  red: number;
-  green: number;
-  blue: number;
+    red: number;
+    green: number;
+    blue: number;
 }
 
 function parseRgbChannels(color: string): RgbChannels | null {
-  const match = color
-    .trim()
-    .match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
-  if (!match) return null;
+    const match = color
+        .trim()
+        .match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+    if (!match) return null;
 
-  let hex = match[1];
-  // Shorthand #rgb/#rgba expands to the doubled #rrggbb/#rrggbbaa form so the
-  // channel math below only has to understand 6 and 8 digit input.
-  if (hex.length === 3 || hex.length === 4) {
-    hex = [...hex].map((channel) => channel + channel).join("");
-  }
+    let hex = match[1];
+    // Shorthand #rgb/#rgba expands to the doubled #rrggbb/#rrggbbaa form so the
+    // channel math below only has to understand 6 and 8 digit input.
+    if (hex.length === 3 || hex.length === 4) {
+        hex = [...hex].map((channel) => channel + channel).join("");
+    }
 
-  return {
-    red: Number.parseInt(hex.slice(0, 2), 16),
-    green: Number.parseInt(hex.slice(2, 4), 16),
-    blue: Number.parseInt(hex.slice(4, 6), 16),
-  };
+    return {
+        red: Number.parseInt(hex.slice(0, 2), 16),
+        green: Number.parseInt(hex.slice(2, 4), 16),
+        blue: Number.parseInt(hex.slice(4, 6), 16),
+    };
 }
 
 function relativeLuminance({ red, green, blue }: RgbChannels) {
-  const linearize = (channel: number) => {
-    const value = channel / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return (
-    linearize(red) * 0.2126 +
-    linearize(green) * 0.7152 +
-    linearize(blue) * 0.0722
-  );
+    const linearize = (channel: number) => {
+        const value = channel / 255;
+        return value <= 0.04045
+            ? value / 12.92
+            : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return (
+        linearize(red) * 0.2126 +
+        linearize(green) * 0.7152 +
+        linearize(blue) * 0.0722
+    );
 }
 
 // The fallback is a calm steel blue used only when a theme supplies a color in
@@ -70,16 +72,17 @@ function relativeLuminance({ red, green, blue }: RgbChannels) {
 const FALLBACK_ACCENT: RgbChannels = { red: 96, green: 160, blue: 200 };
 
 export function resolveThemeAccent(
-  tokens: Pick<ThemeTokenMap, "syntax.function">,
+    tokens: Pick<ThemeTokenMap, "syntax.function">,
 ): ThemeAccent {
-  const channels = parseRgbChannels(tokens["syntax.function"]) ?? FALLBACK_ACCENT;
-  const luminance = relativeLuminance(channels);
-  const accentForeground = luminance > 0.45 ? "#101010" : "#f2f6fa";
-  const accentMuted = `rgba(${channels.red}, ${channels.green}, ${channels.blue}, 0.14)`;
+    const channels =
+        parseRgbChannels(tokens["syntax.function"]) ?? FALLBACK_ACCENT;
+    const luminance = relativeLuminance(channels);
+    const accentForeground = luminance > 0.45 ? "#101010" : "#f2f6fa";
+    const accentMuted = `rgba(${channels.red}, ${channels.green}, ${channels.blue}, 0.14)`;
 
-  return {
-    accent: tokens["syntax.function"],
-    accentForeground,
-    accentMuted,
-  };
+    return {
+        accent: tokens["syntax.function"],
+        accentForeground,
+        accentMuted,
+    };
 }

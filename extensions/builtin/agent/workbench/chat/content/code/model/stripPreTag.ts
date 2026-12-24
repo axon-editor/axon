@@ -7,5 +7,5 @@
 // the scroll container and padding. Stripping the wrapper lets the inner markup
 // inherit the card layout instead of nesting two pre elements.
 export function stripPreTag(html: string): string {
-  return html.replace(/<pre[^>]*>/, "").replace(/<\/pre>$/, "");
+    return html.replace(/<pre[^>]*>/, "").replace(/<\/pre>$/, "");
 }

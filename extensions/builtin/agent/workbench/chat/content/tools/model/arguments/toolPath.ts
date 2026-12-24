@@ -10,9 +10,9 @@ import { type AgentToolCallState } from "../../../../../lib/conversation";
 export const PATH_ARGUMENT_KEYS = ["path", "filePath", "file"];
 
 export function toolPath(tool: AgentToolCallState) {
-  for (const key of PATH_ARGUMENT_KEYS) {
-    const value = tool.arguments[key];
-    if (typeof value === "string" && value.trim()) return value;
-  }
-  return null;
+    for (const key of PATH_ARGUMENT_KEYS) {
+        const value = tool.arguments[key];
+        if (typeof value === "string" && value.trim()) return value;
+    }
+    return null;
 }

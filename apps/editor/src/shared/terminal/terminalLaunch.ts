@@ -8,7 +8,7 @@
 // shared shape prevents profile command, args, and env from drifting between
 // those layers.
 export interface TerminalLaunchOptions {
-  command?: string;
-  args?: string[];
-  env?: Record<string, string>;
+    command?: string;
+    args?: string[];
+    env?: Record<string, string>;
 }

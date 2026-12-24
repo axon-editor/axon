@@ -5,8 +5,8 @@
 
 import { randomBytes } from "node:crypto";
 import {
-  allowedAssetProtocolOrigin,
-  createAssetProtocolResponse,
+    allowedAssetProtocolOrigin,
+    createAssetProtocolResponse,
 } from "../../../security/assets/assetProtocol";
 
 // Extension package assets (README screenshots, icons) live outside every
@@ -24,86 +24,91 @@ import {
 const TICKET_LIFETIME_MS = 10 * 60 * 1000;
 
 interface ExtensionAssetTicket {
-  expiresAt: number;
-  filePath: string;
-  rendererId: number;
+    expiresAt: number;
+    filePath: string;
+    rendererId: number;
 }
 
 export class ExtensionAssetTicketRegistry {
-  private readonly tickets = new Map<string, ExtensionAssetTicket>();
-  private readonly ticketByRendererPath = new Map<string, string>();
+    private readonly tickets = new Map<string, ExtensionAssetTicket>();
+    private readonly ticketByRendererPath = new Map<string, string>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+    constructor(private readonly now: () => number = Date.now) {}
 
-  issue(rendererId: number, filePath: string) {
-    const rendererPathKey = `${rendererId}\0${filePath}`;
-    const existingToken = this.ticketByRendererPath.get(rendererPathKey);
-    const existingTicket = existingToken
-      ? this.tickets.get(existingToken)
-      : undefined;
-    if (
-      existingToken &&
-      existingTicket &&
-      existingTicket.expiresAt > this.now()
-    ) {
-      existingTicket.expiresAt = this.now() + TICKET_LIFETIME_MS;
-      return this.toUrl(existingToken);
+    issue(rendererId: number, filePath: string) {
+        const rendererPathKey = `${rendererId}\0${filePath}`;
+        const existingToken = this.ticketByRendererPath.get(rendererPathKey);
+        const existingTicket = existingToken
+            ? this.tickets.get(existingToken)
+            : undefined;
+        if (
+            existingToken &&
+            existingTicket &&
+            existingTicket.expiresAt > this.now()
+        ) {
+            existingTicket.expiresAt = this.now() + TICKET_LIFETIME_MS;
+            return this.toUrl(existingToken);
+        }
+
+        if (existingToken) this.tickets.delete(existingToken);
+        const token = randomBytes(32).toString("base64url");
+        this.tickets.set(token, {
+            expiresAt: this.now() + TICKET_LIFETIME_MS,
+            filePath,
+            rendererId,
+        });
+        this.ticketByRendererPath.set(rendererPathKey, token);
+        return this.toUrl(token);
     }
 
-    if (existingToken) this.tickets.delete(existingToken);
-    const token = randomBytes(32).toString("base64url");
-    this.tickets.set(token, {
-      expiresAt: this.now() + TICKET_LIFETIME_MS,
-      filePath,
-      rendererId,
-    });
-    this.ticketByRendererPath.set(rendererPathKey, token);
-    return this.toUrl(token);
-  }
-
-  resolve(token: string) {
-    const ticket = this.tickets.get(token);
-    if (!ticket) return null;
-    if (ticket.expiresAt <= this.now()) {
-      this.deleteTicket(token, ticket);
-      return null;
+    resolve(token: string) {
+        const ticket = this.tickets.get(token);
+        if (!ticket) return null;
+        if (ticket.expiresAt <= this.now()) {
+            this.deleteTicket(token, ticket);
+            return null;
+        }
+        return ticket.filePath;
     }
-    return ticket.filePath;
-  }
 
-  releaseRenderer(rendererId: number) {
-    for (const [token, ticket] of this.tickets) {
-      if (ticket.rendererId === rendererId) this.deleteTicket(token, ticket);
+    releaseRenderer(rendererId: number) {
+        for (const [token, ticket] of this.tickets) {
+            if (ticket.rendererId === rendererId)
+                this.deleteTicket(token, ticket);
+        }
     }
-  }
 
-  private deleteTicket(token: string, ticket: ExtensionAssetTicket) {
-    this.tickets.delete(token);
-    this.ticketByRendererPath.delete(`${ticket.rendererId}\0${ticket.filePath}`);
-  }
+    private deleteTicket(token: string, ticket: ExtensionAssetTicket) {
+        this.tickets.delete(token);
+        this.ticketByRendererPath.delete(
+            `${ticket.rendererId}\0${ticket.filePath}`,
+        );
+    }
 
-  private toUrl(token: string) {
-    return `axon://extension/${token}`;
-  }
+    private toUrl(token: string) {
+        return `axon://extension/${token}`;
+    }
 }
 
 export function createExtensionAssetProtocolResponse(
-  request: Request,
-  registry: ExtensionAssetTicketRegistry,
+    request: Request,
+    registry: ExtensionAssetTicketRegistry,
 ) {
-  if (request.method === "OPTIONS") {
-    const origin = request.headers.get("Origin");
-    if (!allowedAssetProtocolOrigin(origin)) {
-      return new Response("Origin is not allowed.", { status: 403 });
+    if (request.method === "OPTIONS") {
+        const origin = request.headers.get("Origin");
+        if (!allowedAssetProtocolOrigin(origin)) {
+            return new Response("Origin is not allowed.", { status: 403 });
+        }
+        return new Response(null, {
+            status: 204,
+            headers: {
+                "Access-Control-Allow-Origin": origin ?? "null",
+                "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type",
+            },
+        });
     }
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": origin ?? "null",
-        "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
-      },
-    });
-  }
-  return createAssetProtocolResponse(request, (token) => registry.resolve(token));
+    return createAssetProtocolResponse(request, (token) =>
+        registry.resolve(token),
+    );
 }

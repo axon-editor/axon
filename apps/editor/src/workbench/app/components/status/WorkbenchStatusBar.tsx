@@ -7,96 +7,114 @@ import StatusBar from "../../../../renderer/shared/components/status/StatusBar";
 import { AXON_COMMANDS } from "../../../../shared/commands/commands";
 import { isVirtualTabPath } from "../../../../renderer/features/editor/lib/layout/navigation/tabIdentity";
 import {
-  AXON_GIT_GRAPH_TAB_PATH,
-  isGitGraphTabPath,
+    AXON_GIT_GRAPH_TAB_PATH,
+    isGitGraphTabPath,
 } from "@axon-builtin-git/git/lib/gitGraphTab";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
 export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
-  const {
-    activePane,
-    agentSidebarOpen,
-    bottomPanelOpen,
-    bottomPanelTab,
-    cursorInfo,
-    diagnosticCounts,
-    folderPath,
-    gitChangeCount,
-    gitStatus,
-    handleFileSelect,
-    language,
-    languageToolsOpen,
-    runCommand,
-    setAgentSidebarOpen,
-    setLanguageToolsOpen,
-    setSidebarCollapsed,
-    setSidebarView,
-    settings,
-    sidebarCollapsed,
-    sidebarView,
-    terminalOpen,
-    themeTokens,
-    workspaceIndex,
-    visible = true,
-  } = props;
+    const {
+        activePane,
+        agentSidebarOpen,
+        bottomPanelOpen,
+        bottomPanelTab,
+        cursorInfo,
+        diagnosticCounts,
+        folderPath,
+        gitChangeCount,
+        gitStatus,
+        handleFileSelect,
+        language,
+        languageToolsOpen,
+        runCommand,
+        setAgentSidebarOpen,
+        setLanguageToolsOpen,
+        setSidebarCollapsed,
+        setSidebarView,
+        settings,
+        sidebarCollapsed,
+        sidebarView,
+        terminalOpen,
+        themeTokens,
+        workspaceIndex,
+        visible = true,
+    } = props;
 
-  if (!visible) return null;
+    if (!visible) return null;
 
-  return (
-    <StatusBar
-      activeFile={activePane?.activeFile ?? null}
-      codeSnapshotAvailable={Boolean(
-        activePane?.activeFile && !isVirtualTabPath(activePane.activeFile),
-      )}
-      hasWorkspace={!!folderPath}
-      language={language}
-      languageToolsOpen={languageToolsOpen}
-      cursor={cursorInfo}
-      sidebarCollapsed={sidebarCollapsed}
-      terminalOpen={terminalOpen}
-      aiEnabled={settings.ai.enabled}
-      agentSidebarOpen={agentSidebarOpen}
-      bottomPanelOpen={bottomPanelOpen}
-      bottomPanelTab={bottomPanelTab}
-      problemCount={diagnosticCounts.total}
-      errorCount={diagnosticCounts.error}
-      warningCount={diagnosticCounts.warning}
-      gitBranch={gitStatus?.branch ?? null}
-      gitChangeCount={gitChangeCount}
-      gitGraphOpen={isGitGraphTabPath(activePane?.activeFile ?? "")}
-      showGitGraph={settings.editor.showGitGraph}
-      showWorkspaceStats={settings.editor.showWorkspaceStats}
-      workspaceStats={workspaceIndex ? { files: workspaceIndex.indexedFileCount, folders: workspaceIndex.folderCount } : null}
-      themeTokens={themeTokens}
-      onToggleSidebar={() => setSidebarCollapsed((p: boolean) => !p)}
-      onOpenWorkspaceSearch={() =>
-        runCommand(AXON_COMMANDS.OPEN_WORKSPACE_SEARCH)
-      }
-      onToggleTerminal={() => runCommand(AXON_COMMANDS.TOGGLE_TERMINAL)}
-      onToggleAgentSidebar={() => setAgentSidebarOpen((open: boolean) => !open)}
-      onOpenProblems={() => runCommand(AXON_COMMANDS.OPEN_PROBLEMS_PANEL)}
-      onOpenBottomPanel={(tab) =>
-        runCommand(
-          tab === "output"
-            ? AXON_COMMANDS.OPEN_OUTPUT_PANEL
-            : AXON_COMMANDS.OPEN_PROBLEMS_PANEL,
-        )
-      }
-      onOpenCodeSnapshot={() => runCommand(AXON_COMMANDS.OPEN_CODE_SNAPSHOT)}
-      onOpenLanguageTools={() => setLanguageToolsOpen((open: boolean) => !open)}
-      onOpenSourceControl={() => runCommand(AXON_COMMANDS.OPEN_SOURCE_CONTROL)}
-      onOpenGitGraph={() => handleFileSelect(AXON_GIT_GRAPH_TAB_PATH)}
-      onOpenTests={() => runCommand(AXON_COMMANDS.OPEN_TEST_EXPLORER)}
-      planningEnabled={settings.planning.enabled && settings.planning.showInSidebar}
-      view={sidebarView}
-      onViewChange={(nextView) => {
-        if (nextView === "history") {
-          runCommand(AXON_COMMANDS.OPEN_GIT_HISTORY);
-        } else {
-          setSidebarView(nextView);
-        }
-        setSidebarCollapsed(false);
-      }}
-    />
-  );
+    return (
+        <StatusBar
+            activeFile={activePane?.activeFile ?? null}
+            codeSnapshotAvailable={Boolean(
+                activePane?.activeFile &&
+                    !isVirtualTabPath(activePane.activeFile),
+            )}
+            hasWorkspace={!!folderPath}
+            language={language}
+            languageToolsOpen={languageToolsOpen}
+            cursor={cursorInfo}
+            sidebarCollapsed={sidebarCollapsed}
+            terminalOpen={terminalOpen}
+            aiEnabled={settings.ai.enabled}
+            agentSidebarOpen={agentSidebarOpen}
+            bottomPanelOpen={bottomPanelOpen}
+            bottomPanelTab={bottomPanelTab}
+            problemCount={diagnosticCounts.total}
+            errorCount={diagnosticCounts.error}
+            warningCount={diagnosticCounts.warning}
+            gitBranch={gitStatus?.branch ?? null}
+            gitChangeCount={gitChangeCount}
+            gitGraphOpen={isGitGraphTabPath(activePane?.activeFile ?? "")}
+            showGitGraph={settings.editor.showGitGraph}
+            showWorkspaceStats={settings.editor.showWorkspaceStats}
+            workspaceStats={
+                workspaceIndex
+                    ? {
+                          files: workspaceIndex.indexedFileCount,
+                          folders: workspaceIndex.folderCount,
+                      }
+                    : null
+            }
+            themeTokens={themeTokens}
+            onToggleSidebar={() => setSidebarCollapsed((p: boolean) => !p)}
+            onOpenWorkspaceSearch={() =>
+                runCommand(AXON_COMMANDS.OPEN_WORKSPACE_SEARCH)
+            }
+            onToggleTerminal={() => runCommand(AXON_COMMANDS.TOGGLE_TERMINAL)}
+            onToggleAgentSidebar={() =>
+                setAgentSidebarOpen((open: boolean) => !open)
+            }
+            onOpenProblems={() => runCommand(AXON_COMMANDS.OPEN_PROBLEMS_PANEL)}
+            onOpenBottomPanel={(tab) =>
+                runCommand(
+                    tab === "output"
+                        ? AXON_COMMANDS.OPEN_OUTPUT_PANEL
+                        : AXON_COMMANDS.OPEN_PROBLEMS_PANEL,
+                )
+            }
+            onOpenCodeSnapshot={() =>
+                runCommand(AXON_COMMANDS.OPEN_CODE_SNAPSHOT)
+            }
+            onOpenLanguageTools={() =>
+                setLanguageToolsOpen((open: boolean) => !open)
+            }
+            onOpenSourceControl={() =>
+                runCommand(AXON_COMMANDS.OPEN_SOURCE_CONTROL)
+            }
+            onOpenGitGraph={() => handleFileSelect(AXON_GIT_GRAPH_TAB_PATH)}
+            onOpenTests={() => runCommand(AXON_COMMANDS.OPEN_TEST_EXPLORER)}
+            planningEnabled={
+                settings.planning.enabled && settings.planning.showInSidebar
+            }
+            view={sidebarView}
+            onViewChange={(nextView) => {
+                if (nextView === "history") {
+                    runCommand(AXON_COMMANDS.OPEN_GIT_HISTORY);
+                } else {
+                    setSidebarView(nextView);
+                }
+                setSidebarCollapsed(false);
+            }}
+        />
+    );
 }

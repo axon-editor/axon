@@ -13,23 +13,26 @@ const WORKSPACE_DIRECTORY = "workspaces";
 const DATABASE_NAME = "planning.sqlite";
 
 export function planningDatabasePath(folderPath: string) {
-  const normalized = path.resolve(folderPath);
-  const slug =
-    path
-      .basename(normalized)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "workspace";
-  const hash = createHash("sha256").update(normalized).digest("hex").slice(0, 16);
-  const directory = path.join(
-    getAxonStateDirectory(),
-    PLANNING_DIRECTORY,
-    WORKSPACE_DIRECTORY,
-    `${slug}-${hash}`,
-  );
+    const normalized = path.resolve(folderPath);
+    const slug =
+        path
+            .basename(normalized)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 48) || "workspace";
+    const hash = createHash("sha256")
+        .update(normalized)
+        .digest("hex")
+        .slice(0, 16);
+    const directory = path.join(
+        getAxonStateDirectory(),
+        PLANNING_DIRECTORY,
+        WORKSPACE_DIRECTORY,
+        `${slug}-${hash}`,
+    );
 
-  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  fs.chmodSync(directory, 0o700);
-  return path.join(directory, DATABASE_NAME);
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+    fs.chmodSync(directory, 0o700);
+    return path.join(directory, DATABASE_NAME);
 }

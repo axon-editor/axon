@@ -12,31 +12,34 @@ import { type StoredConversationFile } from "../types";
 import { isConversationRecord } from "../validation/conversationRecord";
 
 export interface StoredConversationEntry {
-  file: string;
-  conversation: AgentConversationRecord;
+    file: string;
+    conversation: AgentConversationRecord;
 }
 
 export function readConversationFiles(
-  directory: string,
+    directory: string,
 ): StoredConversationEntry[] {
-  let entries: string[];
-  try {
-    entries = fs.readdirSync(directory);
-  } catch {
-    return [];
-  }
-
-  const conversations: StoredConversationEntry[] = [];
-  for (const file of entries) {
-    if (!isConversationFileName(file)) continue;
-    const value = readJsonFile(path.join(directory, file));
-    if (typeof value !== "object" || value === null) continue;
-
-    const stored = value as Partial<StoredConversationFile>;
-    if (stored.version !== 1 || !isConversationRecord(stored.conversation)) {
-      continue;
+    let entries: string[];
+    try {
+        entries = fs.readdirSync(directory);
+    } catch {
+        return [];
     }
-    conversations.push({ file, conversation: stored.conversation });
-  }
-  return conversations;
+
+    const conversations: StoredConversationEntry[] = [];
+    for (const file of entries) {
+        if (!isConversationFileName(file)) continue;
+        const value = readJsonFile(path.join(directory, file));
+        if (typeof value !== "object" || value === null) continue;
+
+        const stored = value as Partial<StoredConversationFile>;
+        if (
+            stored.version !== 1 ||
+            !isConversationRecord(stored.conversation)
+        ) {
+            continue;
+        }
+        conversations.push({ file, conversation: stored.conversation });
+    }
+    return conversations;
 }

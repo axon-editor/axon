@@ -10,29 +10,29 @@ import { type SubagentSessionTracker } from "./types";
 // request from a nested subagent reach this run without exposing events from
 // other conversations sharing the same server.
 export const createSubagentTracker = (
-  rootSessionID: string,
+    rootSessionID: string,
 ): SubagentSessionTracker => {
-  const parentBySession = new Map<string, string>();
+    const parentBySession = new Map<string, string>();
 
-  const register = (sessionID: string, parentID: string) => {
-    if (sessionID && parentID && sessionID !== parentID) {
-      parentBySession.set(sessionID, parentID);
-    }
-  };
+    const register = (sessionID: string, parentID: string) => {
+        if (sessionID && parentID && sessionID !== parentID) {
+            parentBySession.set(sessionID, parentID);
+        }
+    };
 
-  const isDescendant = (sessionID: string) => {
-    if (!sessionID || sessionID === rootSessionID) return false;
-    const visited = new Set<string>();
-    let current = parentBySession.get(sessionID);
-    // A malformed provider payload could form a cycle. Tracking visited ids
-    // keeps a waiting permission request from turning into an infinite loop.
-    while (current && !visited.has(current)) {
-      if (current === rootSessionID) return true;
-      visited.add(current);
-      current = parentBySession.get(current);
-    }
-    return false;
-  };
+    const isDescendant = (sessionID: string) => {
+        if (!sessionID || sessionID === rootSessionID) return false;
+        const visited = new Set<string>();
+        let current = parentBySession.get(sessionID);
+        // A malformed provider payload could form a cycle. Tracking visited ids
+        // keeps a waiting permission request from turning into an infinite loop.
+        while (current && !visited.has(current)) {
+            if (current === rootSessionID) return true;
+            visited.add(current);
+            current = parentBySession.get(current);
+        }
+        return false;
+    };
 
-  return { register, isDescendant };
+    return { register, isDescendant };
 };

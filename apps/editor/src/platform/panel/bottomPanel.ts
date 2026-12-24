@@ -11,9 +11,9 @@ export type BottomPanelTab = "problems" | "output";
 export type OutputEntryLevel = "info" | "success" | "warning" | "error";
 
 export interface OutputEntry {
-  id: number;
-  time: string;
-  level: OutputEntryLevel;
-  source: string;
-  message: string;
+    id: number;
+    time: string;
+    level: OutputEntryLevel;
+    source: string;
+    message: string;
 }
