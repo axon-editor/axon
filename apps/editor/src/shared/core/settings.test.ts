@@ -47,6 +47,17 @@ describe("editor formatting settings", () => {
     expect(normalizeSettings({ editor: {} }).editor.autoSave).toBe(false);
   });
 
+  it("keeps project Prettier indentation opt-in for existing and new settings", () => {
+    expect(DEFAULT_SETTINGS.editor.prettierIndentationEnabled).toBe(false);
+    expect(
+      normalizeSettings({ editor: {} }).editor.prettierIndentationEnabled,
+    ).toBe(false);
+    expect(
+      normalizeSettings({ editor: { prettierIndentationEnabled: true } })
+        .editor.prettierIndentationEnabled,
+    ).toBe(true);
+  });
+
   it("preserves explicit indentation and guide preferences", () => {
     const settings = normalizeSettings({
       editor: {

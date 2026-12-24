@@ -87,6 +87,7 @@ export const SETTINGS_ROW_ITEMS: SettingsRowItem[] = [
 
   { rowKey: "auto-save", sectionId: "editor", subgroup: "Editor behavior", label: "Auto Save", keywords: ["autosave", "save automatically", "file write"] },
   { rowKey: "format-on-save", sectionId: "editor", subgroup: "Editor behavior", label: "Format on save", keywords: ["prettier", "formatter", "auto format"] },
+  { rowKey: "prettier-indentation", sectionId: "editor", subgroup: "Editor behavior", label: "Prettier indentation", keywords: ["prettier", "formatter", "tab width", "indent", "spaces", "tabs", "config"] },
   { rowKey: "snippets", sectionId: "editor", subgroup: "Editor behavior", label: "Snippets", keywords: ["completion snippet", "code templates"] },
   { rowKey: "emmet", sectionId: "editor", subgroup: "Editor behavior", label: "Emmet", keywords: ["abbreviation", "html expansion", "jsx"] },
   { rowKey: "multi-cursor-modifier", sectionId: "editor", subgroup: "Editor behavior", label: "Multi-cursor modifier", keywords: ["multiple cursors", "alt click", "ctrl click", "cmd"] },

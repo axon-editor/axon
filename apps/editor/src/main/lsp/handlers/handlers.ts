@@ -383,7 +383,10 @@ export function registerLspHandlers(
       );
       if (!settings.lsp.enabled) return { ok: true, edits: [] };
 
-      return formatLanguageServerDocument(authorizedRequest);
+      return formatLanguageServerDocument(authorizedRequest, {
+        prettierIndentationEnabled:
+          settings.editor.prettierIndentationEnabled,
+      });
     },
   );
 

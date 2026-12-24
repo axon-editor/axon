@@ -237,6 +237,7 @@ export interface EditorSettings {
   emmetEnabled: boolean;
   autoSave: boolean;
   formatOnSave: boolean;
+  prettierIndentationEnabled: boolean;
   minimapEnabled: boolean;
   multiCursorModifier: EditorMultiCursorModifier;
   cursorStyle: EditorCursorStyle;
@@ -347,6 +348,7 @@ export const DEFAULT_SETTINGS: AxonSettings = {
     emmetEnabled: true,
     autoSave: false,
     formatOnSave: false,
+    prettierIndentationEnabled: false,
     minimapEnabled: false,
     multiCursorModifier: "alt",
     cursorStyle: "line",
@@ -729,6 +731,12 @@ export function normalizeSettings(value: unknown): AxonSettings {
         typeof editor.formatOnSave === "boolean"
           ? editor.formatOnSave
           : DEFAULT_SETTINGS.editor.formatOnSave,
+      // Project Prettier indentation changes the output of formatting for
+      // existing workspaces, so it stays opt-in until the user turns it on.
+      prettierIndentationEnabled:
+        typeof editor.prettierIndentationEnabled === "boolean"
+          ? editor.prettierIndentationEnabled
+          : DEFAULT_SETTINGS.editor.prettierIndentationEnabled,
       minimapEnabled:
         typeof editor.minimapEnabled === "boolean"
           ? editor.minimapEnabled

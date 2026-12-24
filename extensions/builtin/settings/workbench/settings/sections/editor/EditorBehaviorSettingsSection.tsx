@@ -55,6 +55,22 @@ export default function EditorBehaviorSettingsSection({
       </SettingsField>
 
       <SettingsField
+        rowKey="prettier-indentation"
+        label="Prettier indentation"
+        description="Uses tab width and spaces/tabs from the project's Prettier config when formatting supported files. Turn off to use the editor Tab size and Indent with spaces settings."
+      >
+        <SettingsToggle
+          checked={draft.editor.prettierIndentationEnabled}
+          onChange={(checked) =>
+            onUpdateEditor("prettierIndentationEnabled", checked)
+          }
+          label={
+            draft.editor.prettierIndentationEnabled ? "Enabled" : "Disabled"
+          }
+        />
+      </SettingsField>
+
+      <SettingsField
         rowKey="snippets"
         label="Snippets"
         description="Shows Axon and language-server snippets in the completion popup."

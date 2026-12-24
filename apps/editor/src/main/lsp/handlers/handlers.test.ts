@@ -26,6 +26,12 @@ const featureMocks = vi.hoisted(() => ({
   stopRelevantLanguageServers: vi.fn(),
   syncDocumentWithLanguageServer: vi.fn(),
 }));
+const settingsMocks = vi.hoisted(() => ({
+  readSettingsForFolder: vi.fn(async () => ({
+    lsp: { enabled: true },
+    editor: { prettierIndentationEnabled: false },
+  })),
+}));
 
 vi.mock("electron", () => ({
   ipcMain: {
@@ -36,7 +42,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("../features", () => featureMocks);
 vi.mock("../../settings/store/io", () => ({
-  readSettingsForFolder: vi.fn(async () => ({ lsp: { enabled: true } })),
+  readSettingsForFolder: settingsMocks.readSettingsForFolder,
 }));
 
 import { registerLspHandlers } from "./handlers";
@@ -135,6 +141,38 @@ describe("language server IPC capabilities", () => {
       message: "Requested diagnostics from typescript.",
       serverIds: ["typescript"],
     });
+  });
+
+  it("passes the project Prettier indentation preference to formatting", async () => {
+    settingsMocks.readSettingsForFolder.mockResolvedValueOnce({
+      lsp: { enabled: true },
+      editor: { prettierIndentationEnabled: true },
+    });
+    featureMocks.formatLanguageServerDocument.mockResolvedValue({
+      ok: true,
+      edits: [],
+    });
+    const capabilities = createCapabilities();
+    registerLspHandlers(capabilities as any);
+    const folderPath = process.cwd();
+    const filePath = path.join(folderPath, "sample.ts");
+
+    await ipcHandlers.get("lsp:format")!(
+      { sender: { id: 45 } },
+      {
+        folderPath,
+        filePath,
+        languageId: "typescript",
+        content: "const value = 1;\n",
+        tabSize: 2,
+        insertSpaces: true,
+      },
+    );
+
+    expect(featureMocks.formatLanguageServerDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ folderPath, filePath }),
+      { prettierIndentationEnabled: true },
+    );
   });
 
   it("rejects rename edits that escape the renderer's writable paths", async () => {

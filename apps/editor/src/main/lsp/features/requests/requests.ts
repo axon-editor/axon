@@ -29,7 +29,10 @@ import {
 } from "../../../../shared/editor/language/lsp/lsp";
 import { normalizeLanguageServerCompletionItems } from "../../support/completionItems";
 import { LANGUAGE_SERVER_DEFINITIONS } from "../../definitions/catalog/servers";
-import { formatWithBundledPrettier } from "../../support/formatting";
+import {
+  formatWithBundledPrettier,
+  type BundledPrettierFormatOptions,
+} from "../../support/formatting";
 import {
   canRunCommand,
   emitLanguageServerLog,
@@ -412,10 +415,11 @@ export async function renameLanguageServerSymbol(
 
 export async function formatLanguageServerDocument(
   request: LanguageServerFormatRequest,
+  options: BundledPrettierFormatOptions = {},
 ): Promise<LanguageServerFormatResult> {
   let prettierError: unknown = null;
   try {
-    const prettierResult = await formatWithBundledPrettier(request);
+    const prettierResult = await formatWithBundledPrettier(request, options);
     if (prettierResult) return prettierResult;
   } catch (error) {
     prettierError = error;
