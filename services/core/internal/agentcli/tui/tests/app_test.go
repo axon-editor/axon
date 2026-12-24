@@ -20,7 +20,7 @@ import (
 
 func sizedModel(t *testing.T, resume bool, sessions *store.Store) app.Model {
 	t.Helper()
-	model := app.NewModel("/tmp/axon", "axon-code", nil, resume, sessions, "")
+	model := app.NewModel("/tmp/axon", "axon-code", nil, resume, sessions, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	return updated.(app.Model)
 }
@@ -119,7 +119,7 @@ func TestSlashModelSelectsExactIDImmediately(t *testing.T) {
 			Available:     true,
 		},
 	}
-	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
+	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models opencode/beam-free")
@@ -147,7 +147,7 @@ func TestSlashModelFiltersCatalog(t *testing.T) {
 			Available:     true,
 		},
 	}
-	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
+	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models beam")
@@ -166,7 +166,7 @@ func TestSlashModelReportsEmptyFilter(t *testing.T) {
 	catalog := []ai.ModelInfo{
 		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
 	}
-	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
+	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models zzz")
@@ -199,7 +199,7 @@ func TestModelsPickerFiltersWhileTyping(t *testing.T) {
 			Available:     true,
 		},
 	}
-	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
+	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 	model = typeText(model, "/models")
@@ -289,7 +289,7 @@ func TestModelsRefreshedMessageUpdatesCatalog(t *testing.T) {
 	catalog := []ai.ModelInfo{
 		{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
 	}
-	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "")
+	model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
 	model = updated.(app.Model)
 
@@ -346,6 +346,43 @@ func TestSlashResumeSeedsSearchQuery(t *testing.T) {
 	}
 	if !strings.Contains(view, "Search  beta") {
 		t.Fatalf("resume picker did not show the seeded query:\n%s", view)
+	}
+}
+
+func TestDirectResumeSessionIDSkipsPicker(t *testing.T) {
+	sessions, err := store.OpenAt(filepath.Join(t.TempDir(), "sessions.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = sessions.Close()
+	})
+	if err := sessions.UpsertSession(store.Session{
+		ID:        "saved-session",
+		Workspace: "/tmp/axon",
+		Title:     "Saved conversation",
+		Model:     "opencode/beam-free",
+		CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatalf("upsert session: %v", err)
+	}
+
+	model := app.NewModel(
+		"/tmp/axon",
+		"axon-code",
+		nil,
+		true,
+		sessions,
+		"",
+		"saved-session",
+	)
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
+	view := ansi.Strip(updated.(app.Model).View())
+	if strings.Contains(view, "type to search") {
+		t.Fatalf("direct resume opened the picker instead of the session:\n%s", view)
+	}
+	if !strings.Contains(view, "opencode/beam-free") {
+		t.Fatalf("direct resume did not load the saved model:\n%s", view)
 	}
 }
 

@@ -36,7 +36,7 @@ const (
 	noticeLineLimit        = 120
 )
 
-func Run(workspace string, resume bool) int {
+func Run(workspace string, resume bool, resumeSessionID string) int {
 	modelID, modelList, notice := resolveRuntime(workspace)
 	// The CLI owns any OpenCode server it starts. Leaving it behind would keep
 	// an unowned process and port alive after the terminal closes.
@@ -69,7 +69,7 @@ func Run(workspace string, resume bool) int {
 	}()
 
 	program := tea.NewProgram(
-		app.NewModel(workspace, modelID, modelList, resume, sessions, notice),
+		app.NewModel(workspace, modelID, modelList, resume, sessions, notice, resumeSessionID),
 		tea.WithAltScreen(),
 		// Wheel scrolling is the primary way to move through a transcript.
 		// Ctrl+Y temporarily disables mouse capture for native selection/copy.
@@ -91,9 +91,18 @@ func Run(workspace string, resume bool) int {
 		merged = append(merged, refreshed...)
 		program.Send(appcatalog.ModelsRefreshedMsg{Models: merged})
 	})
-	if _, err := program.Run(); err != nil {
+	finalModel, err := program.Run()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	// Bubble Tea restores the normal terminal buffer after Run returns. Printing
+	// the farewell here keeps the AXON wordmark and session recap in scrollback
+	// instead of painting an alternate screen that disappears on exit.
+	if model, ok := finalModel.(app.Model); ok {
+		fmt.Fprintln(os.Stdout)
+		fmt.Fprintln(os.Stdout, model.Farewell(time.Now()))
+		fmt.Fprintln(os.Stdout)
 	}
 	return 0
 }

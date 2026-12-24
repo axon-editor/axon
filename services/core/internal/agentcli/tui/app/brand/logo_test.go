@@ -34,6 +34,23 @@ func TestRenderCentersWordmark(t *testing.T) {
 	}
 }
 
+func TestRenderWordmarkReturnsCenteredArtworkOnly(t *testing.T) {
+	rendered := ansi.Strip(RenderWordmark(80))
+	lines := strings.Split(rendered, "\n")
+	if len(lines) != len(artwork) {
+		t.Fatalf("wordmark lines = %d, want %d", len(lines), len(artwork))
+	}
+	if !strings.Contains(rendered, "█████╗") || !strings.Contains(rendered, "╚═╝") {
+		t.Fatalf("wordmark missing from render:\n%s", rendered)
+	}
+	leading := len(artwork[0]) - len(strings.TrimLeft(artwork[0], " "))
+	offset := (80-artWidth)/2 + leading
+	if !strings.HasPrefix(lines[0], strings.Repeat(" ", offset)) ||
+		strings.HasPrefix(lines[0], strings.Repeat(" ", offset+1)) {
+		t.Fatalf("unexpected horizontal offset: %q", lines[0])
+	}
+}
+
 func TestRenderAnchoredKeepsWordmarkRowWhenPanelShrinksViewport(t *testing.T) {
 	full := strings.Split(ansi.Strip(RenderAnchored(80, 34, 34)), "\n")
 	shrunk := strings.Split(ansi.Strip(RenderAnchored(80, 22, 34)), "\n")

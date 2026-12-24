@@ -40,8 +40,9 @@ type Model struct {
 	pickerOpen        bool
 	usageOpen         bool
 
-	width  int
-	height int
+	startedAt time.Time
+	width     int
+	height    int
 	// viewportBaseHeight is the transcript height without auxiliary panels, so
 	// the empty AXON wordmark stays centered while panels open below it.
 	viewportBaseHeight int
@@ -91,6 +92,7 @@ func NewModel(
 	resume bool,
 	sessions *store.Store,
 	notice string,
+	resumeSessionID string,
 ) Model {
 	viewportModel := viewport.New(80, 20)
 	viewportModel.MouseWheelEnabled = true
@@ -114,6 +116,7 @@ func NewModel(
 	}
 
 	model := Model{
+		startedAt:        time.Now(),
 		workspace:        workspace,
 		modelID:          modelID,
 		models:           models,
@@ -129,13 +132,17 @@ func NewModel(
 	model.session.Model = modelID
 
 	if sessions != nil && resume {
-		options, err := model.session.Options()
-		if err == nil && len(options) > 0 {
-			model.sessionPicker = sessionpicker.New(options, model.session.ID)
-			model.sessionPickerOpen = true
-			model.status = "Select a conversation"
+		if id := strings.TrimSpace(resumeSessionID); id != "" {
+			model.loadSession(id)
 		} else {
-			model.status = "No saved conversations"
+			options, err := model.session.Options()
+			if err == nil && len(options) > 0 {
+				model.sessionPicker = sessionpicker.New(options, model.session.ID)
+				model.sessionPickerOpen = true
+				model.status = "Select a conversation"
+			} else {
+				model.status = "No saved conversations"
+			}
 		}
 	}
 

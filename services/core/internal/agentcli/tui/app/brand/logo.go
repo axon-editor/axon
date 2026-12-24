@@ -40,11 +40,13 @@ func Render(width, height int) string {
 	return RenderAnchored(width, height, height)
 }
 
-// RenderAnchored centers the wordmark against a stable transcript height when
-// possible. Panels open below the transcript by shrinking its height, so using
-// the unshrunk height as the anchor keeps the wordmark from jumping upward
-// every time a slash menu or report appears.
-func RenderAnchored(width, height, anchorHeight int) string {
+// RenderWordmark renders the unboxed AXON wordmark centered for a persistent
+// terminal farewell after the alternate screen closes.
+func RenderWordmark(width int) string {
+	return strings.Join(wordmarkLines(width), "\n")
+}
+
+func wordmarkLines(width int) []string {
 	leftPad := strings.Repeat(" ", max(0, (width-artWidth)/2))
 	lines := make([]string, 0, len(artwork))
 	for index, line := range artwork {
@@ -54,6 +56,15 @@ func RenderAnchored(width, height, anchorHeight int) string {
 		}
 		lines = append(lines, leftPad+style.Render(line))
 	}
+	return lines
+}
+
+// RenderAnchored centers the wordmark against a stable transcript height when
+// possible. Panels open below the transcript by shrinking its height, so using
+// the unshrunk height as the anchor keeps the wordmark from jumping upward
+// every time a slash menu or report appears.
+func RenderAnchored(width, height, anchorHeight int) string {
+	lines := wordmarkLines(width)
 
 	if height <= len(lines) {
 		return strings.Join(lines[:max(1, height)], "\n")

@@ -448,7 +448,7 @@ func TestStoreRoundTrip(t *testing.T) {
 }
 
 func TestModelViewRendersUsage(t *testing.T) {
-	model := app.NewModel("/tmp/axon", "axon-code", nil, false, nil, "")
+	model := app.NewModel("/tmp/axon", "axon-code", nil, false, nil, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
 	updated, _ = updated.(app.Model).HandleStreamEvent(client.Event{
 		Kind: client.Usage,
@@ -471,7 +471,7 @@ func TestModelViewRendersUsage(t *testing.T) {
 }
 
 func TestModelViewRendersHeader(t *testing.T) {
-	model := app.NewModel("/tmp/axon", "axon-code", nil, false, nil, "")
+	model := app.NewModel("/tmp/axon", "axon-code", nil, false, nil, "", "")
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	view := updated.(app.Model).View()
 
