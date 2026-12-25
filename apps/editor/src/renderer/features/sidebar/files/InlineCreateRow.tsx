@@ -85,7 +85,7 @@ export default function InlineCreateRow({
             <span className="flex shrink-0 items-center text-[var(--axon-syntax-function)]">
                 {target.kind === "folder"
                     ? getFolderIcon(trimmedName || "new-folder", false, 14)
-                    : getFileIcon(trimmedName || "new-file.ts", 14)}
+                    : getFileIcon(trimmedName || "new-file", 14)}
             </span>
             <input
                 ref={inputRef}
@@ -97,7 +97,7 @@ export default function InlineCreateRow({
                     if (event.key === "Escape") onCancel();
                 }}
                 placeholder={
-                    target.kind === "folder" ? "new-folder" : "new-file.ts"
+                    target.kind === "folder" ? "new-folder" : "new-file"
                 }
                 className={`h-6 min-w-0 flex-1 rounded border bg-[var(--axon-editor-background)] px-2 text-[12px] text-[var(--axon-editor-foreground)] outline-none transition-colors ${
                     isDuplicateName

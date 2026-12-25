@@ -448,7 +448,7 @@ export function useWorkspaceHandlers({
     const handleNewFile = async () => {
         if (!folderPath) return;
         try {
-            const name = `untitled-${Date.now()}.ts`;
+            const name = `untitled-${Date.now()}`;
             const path = `${folderPath}/${name}`;
             await createFile(path);
             await handleRefresh();
