@@ -18,6 +18,7 @@ import { getEnabledExtensionThemes } from "../../../../shared/extensions/extensi
 import { createGlassThemeCssVariables } from "../glass/glassTheme";
 import { useNativeGlassSurface } from "../../../../renderer/shared/lib/glass/useNativeGlassSurface";
 import { useWorkspaceContext } from "../workspace/context/useWorkspaceContext";
+import { useActiveIconTheme } from "../iconTheme/useActiveIconTheme";
 import { type EditorDiagnostic } from "../../../../shared/editor/language/diagnostics/diagnostics";
 import { type ExtensionState } from "../../../../shared/extensions/extensions";
 import { type GitStatusResult } from "../../../../shared/workspace/git";
@@ -56,6 +57,10 @@ export function useAppDerivedState({
         () => getEnabledExtensionThemes(extensionState),
         [extensionState],
     );
+    useActiveIconTheme({
+        extensionState,
+        iconThemeId: settings.editor.iconThemeId,
+    });
     const activeTheme = useMemo(
         () => resolveActiveTheme(settings.editor.themeId, extensionThemes),
         [extensionThemes, settings.editor.themeId],

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://axoneditor.com/schemas/extension/v0.1.0.json",
+  "id": "axon.minimal-icons",
+  "name": "Minimal Icons",
+  "publisher": "Axon",
+  "version": "1.0.0",
+  "description": "Monochrome outline file and folder icons for a quieter sidebar.",
+  "author": "Axon",
+  "categories": ["Icons"],
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "iconThemes": [
+      {
+        "id": "minimal-icons",
+        "label": "Minimal Icons",
+        "path": "./icon-theme.json"
+      }
+    ]
+  }
+}

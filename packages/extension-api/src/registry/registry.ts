@@ -23,6 +23,25 @@ export interface ResolvedExtensionTheme {
     monaco: Record<string, string>;
 }
 
+export interface ResolvedExtensionIconTheme {
+    id: string;
+    label: string;
+    extensionId: string;
+    extensionName: string;
+    file: string | null;
+    folder: string | null;
+    folderExpanded: string | null;
+    rootFolder: string | null;
+    rootFolderExpanded: string | null;
+    fileExtensions: Record<string, string>;
+    fileNames: Record<string, string>;
+    folderNames: Record<string, string>;
+    folderNamesExpanded: Record<string, string>;
+    languageIds: Record<string, string>;
+    iconDefinitions: Record<string, string>;
+    hidesExplorerArrows: boolean;
+}
+
 export interface ExtensionInfo {
     id: string;
     name: string;
@@ -41,6 +60,7 @@ export interface ExtensionInfo {
     activationEvents: string[];
     contributes: Required<ExtensionContributions>;
     themes: ResolvedExtensionTheme[];
+    iconThemes: ResolvedExtensionIconTheme[];
     errors: string[];
     active: boolean;
     activatedEvents: string[];

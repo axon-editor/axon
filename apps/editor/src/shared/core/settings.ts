@@ -24,6 +24,7 @@ export const BUILT_IN_THEME_IDS = [
 export type BuiltInThemeId = (typeof BUILT_IN_THEME_IDS)[number];
 export type ThemeId = BuiltInThemeId | string;
 export const DEFAULT_THEME_ID: BuiltInThemeId = "axon-black";
+export const DEFAULT_ICON_THEME_ID = "catppuccin-icons";
 
 export const AI_PROVIDER_IDS = ["local"] as const;
 
@@ -208,6 +209,7 @@ export interface EditorSettings {
     openSettingsIn: EditorSettingsSurface;
     zenWorkspaceTreeSurface: ZenWorkspaceTreeSurface;
     themeId: ThemeId;
+    iconThemeId: string;
     fontFamily: string;
     fontSize: number;
     lineHeight: number;
@@ -319,6 +321,7 @@ export const DEFAULT_SETTINGS: AxonSettings = {
         openSettingsIn: "tab",
         zenWorkspaceTreeSurface: "modal",
         themeId: DEFAULT_THEME_ID,
+        iconThemeId: DEFAULT_ICON_THEME_ID,
         fontFamily: ".AxonMono",
         fontSize: 14,
         lineHeight: 22,
@@ -609,6 +612,11 @@ export function normalizeSettings(value: unknown): AxonSettings {
             themeId: isThemeId(editor.themeId)
                 ? editor.themeId
                 : DEFAULT_SETTINGS.editor.themeId,
+            iconThemeId:
+                typeof editor.iconThemeId === "string" &&
+                editor.iconThemeId.trim()
+                    ? editor.iconThemeId.trim()
+                    : DEFAULT_SETTINGS.editor.iconThemeId,
             fontFamily,
             fontSize: clampNumber(
                 editor.fontSize,

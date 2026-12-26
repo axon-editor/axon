@@ -29,6 +29,7 @@ import {
 } from "./lib/extensionModalUtils";
 import { toDownloadListModel, toInstalledListModel } from "./lib/listingModels";
 import { summarizeExtension } from "./lib/extensionSummaries";
+import { consumeExtensionsModalIntent } from "./modalIntent/requestExtensionsModal";
 
 interface Props {
     folderPath: string | null;
@@ -47,8 +48,13 @@ export default function ExtensionsModal({
     onOpenWebview,
     onClose,
 }: Props) {
-    const [activeTab, setActiveTab] = useState<ExtensionTab>("installed");
-    const [searchQuery, setSearchQuery] = useState("");
+    // Settings can jump straight to icon theme downloads. Consuming the
+    // intent once during mount keeps later plain opens on the Installed tab.
+    const [initialIntent] = useState(consumeExtensionsModalIntent);
+    const [activeTab, setActiveTab] = useState<ExtensionTab>(
+        initialIntent?.tab ?? "installed",
+    );
+    const [searchQuery, setSearchQuery] = useState(initialIntent?.query ?? "");
     const [showBundled, setShowBundled] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [confirmingUninstallId, setConfirmingUninstallId] = useState<
@@ -92,7 +98,9 @@ export default function ExtensionsModal({
                 item.name,
                 item.publisher,
                 item.description,
+                item.kind,
                 item.categories.join(" "),
+                item.contributionLabels.join(" "),
             ),
         );
     }, [marketplaceState, searchQuery]);

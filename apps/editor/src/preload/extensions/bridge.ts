@@ -25,6 +25,7 @@ const EXTENSION_IPC_CHANNELS = {
     uninstall: "extensions:uninstall",
     getReadme: "extensions:getReadme",
     getReadmeAssetUrls: "extensions:getReadmeAssetUrls",
+    getAssetUrls: "extensions:getAssetUrls",
     openFolder: "extensions:openFolder",
     executeCommand: "extensions:executeCommand",
 } as const;
@@ -99,6 +100,15 @@ export const createExtensionsBridge = () => ({
     ): Promise<ExtensionReadmeAssetUrlsResult> =>
         ipcRenderer.invoke(
             EXTENSION_IPC_CHANNELS.getReadmeAssetUrls,
+            extensionId,
+            relativePaths,
+        ),
+    getExtensionAssetUrls: (
+        extensionId: string,
+        relativePaths: string[],
+    ): Promise<ExtensionReadmeAssetUrlsResult> =>
+        ipcRenderer.invoke(
+            EXTENSION_IPC_CHANNELS.getAssetUrls,
             extensionId,
             relativePaths,
         ),

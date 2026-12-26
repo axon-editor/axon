@@ -13,7 +13,7 @@
       {
         "id": "catppuccin-icons",
         "label": "Catppuccin Icons",
-        "path": "./assets"
+        "path": "./icon-theme.json"
       }
     ]
   }

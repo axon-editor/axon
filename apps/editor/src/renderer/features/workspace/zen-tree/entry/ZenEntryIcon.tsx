@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { useIconThemeVersion } from "@axon-editor/renderer/shared/lib/iconTheme/state/useIconTheme";
 import {
     getFileIcon,
     getFolderIcon,
@@ -15,12 +16,8 @@ interface Props {
     color?: string;
 }
 
-export default function ZenEntryIcon({
-    name,
-    isDir,
-    expanded = false,
-    color,
-}: Props) {
+const ZenEntryIcon = ({ name, isDir, expanded = false, color }: Props) => {
+    useIconThemeVersion();
     return (
         <span
             className="flex h-4 w-4 shrink-0 items-center justify-center"
@@ -29,4 +26,6 @@ export default function ZenEntryIcon({
             {isDir ? getFolderIcon(name, expanded) : getFileIcon(name)}
         </span>
     );
-}
+};
+
+export default ZenEntryIcon;

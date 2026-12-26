@@ -15,6 +15,7 @@ export const EXTENSION_IPC_CHANNELS = {
     uninstall: "extensions:uninstall",
     getReadme: "extensions:getReadme",
     getReadmeAssetUrls: "extensions:getReadmeAssetUrls",
+    getAssetUrls: "extensions:getAssetUrls",
     openFolder: "extensions:openFolder",
     executeCommand: "extensions:executeCommand",
     previewOpen: "extensions:previewOpen",

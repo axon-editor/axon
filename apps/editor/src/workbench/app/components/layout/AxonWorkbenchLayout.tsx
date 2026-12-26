@@ -39,6 +39,7 @@ import { openGitCommitDiff } from "@axon-builtin-git/git/lib/gitGraphTab";
 import { runAgentUiTool } from "@axon-builtin-agent/lib/actions/agentToolActions";
 import { useAgentApiHost } from "@axon-editor/workbench/contrib/agent/host/useAgentApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
+import { requestExtensionsModal } from "../../../contrib/extensions/modalIntent/requestExtensionsModal";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
 // Matches the fade duration of .axon-zen-chrome in App.css so chrome unmounts
@@ -713,6 +714,18 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                                 }}
                                 onPreviewSettings={handleSettingsPreview}
                                 onSaveSettings={handleSettingsSave}
+                                onOpenExtensions={() => {
+                                    // Keep the modal preset one-shot when the
+                                    // workspace is untrusted and the command
+                                    // refuses to open Extensions.
+                                    if (workspaceTrusted) {
+                                        requestExtensionsModal({
+                                            tab: "downloads",
+                                            query: "icon",
+                                        });
+                                    }
+                                    runCommand(AXON_COMMANDS.OPEN_EXTENSIONS);
+                                }}
                                 onOpenLanguageTools={() =>
                                     setLanguageToolsOpen(true)
                                 }

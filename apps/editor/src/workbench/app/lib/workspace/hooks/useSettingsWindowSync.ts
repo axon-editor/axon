@@ -23,6 +23,7 @@ import { openFileInPane } from "../../../../../renderer/features/editor/lib/layo
 import { type BottomPanelTab } from "../../../../../platform/panel/bottomPanel";
 import { AXON_SETTINGS_TAB_PATH } from "@axon-builtin-settings/settings/lib/ui/settingsTab";
 import { type SettingsWorkbenchContribution } from "@axon-builtin-settings/lib/contribution";
+import { requestExtensionsModal } from "../../../../contrib/extensions/modalIntent/requestExtensionsModal";
 
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
 
@@ -34,6 +35,7 @@ interface SettingsWindowSyncOptions {
     setLayout: StateSetter<Layout>;
     setSettings: StateSetter<AxonSettings>;
     setLanguageToolsOpen: StateSetter<boolean>;
+    setExtensionsOpen: StateSetter<boolean>;
     setBottomPanelTab: StateSetter<BottomPanelTab>;
     setBottomPanelOpen: StateSetter<boolean>;
 }
@@ -46,6 +48,7 @@ export function useSettingsWindowSync({
     setLayout,
     setSettings,
     setLanguageToolsOpen,
+    setExtensionsOpen,
     setBottomPanelTab,
     setBottomPanelOpen,
 }: SettingsWindowSyncOptions) {
@@ -91,6 +94,14 @@ export function useSettingsWindowSync({
                 setLanguageToolsOpen(true);
                 return;
             }
+            if (action === "openExtensions") {
+                requestExtensionsModal({
+                    tab: "downloads",
+                    query: "icon",
+                });
+                setExtensionsOpen(true);
+                return;
+            }
             setBottomPanelTab("output");
             setBottomPanelOpen(true);
         });
@@ -104,6 +115,7 @@ export function useSettingsWindowSync({
         handleSettingsPreview,
         setBottomPanelOpen,
         setBottomPanelTab,
+        setExtensionsOpen,
         setLanguageToolsOpen,
         setSettings,
     ]);

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
+    DEFAULT_ICON_THEME_ID,
     DEFAULT_THEME_ID,
     type ThemeColorToken,
     type ThemeOverride,
@@ -37,6 +38,7 @@ import {
     type ExtensionThemeDefinition as ApiExtensionThemeDefinition,
     type ExtensionThemeSyntaxStyle,
     type ExtensionViewContribution,
+    type ResolvedExtensionIconTheme as ApiResolvedExtensionIconTheme,
     type ResolvedExtensionTheme as ApiResolvedExtensionTheme,
 } from "@axon/extension-api";
 
@@ -69,6 +71,7 @@ export type {
     ExtensionThemeContribution,
     ExtensionThemeSyntaxStyle,
     ExtensionViewContribution,
+    ApiResolvedExtensionIconTheme as ResolvedExtensionIconTheme,
 };
 
 export type ExtensionIconContribution = ExtensionIconThemeContribution;
@@ -83,13 +86,55 @@ export interface ResolvedExtensionTheme
     tokens: ThemeOverride;
 }
 
-export interface ExtensionInfo extends Omit<ApiExtensionInfo, "themes"> {
+export interface ExtensionInfo
+    extends Omit<ApiExtensionInfo, "themes" | "iconThemes"> {
     themes: ResolvedExtensionTheme[];
+    iconThemes: ApiResolvedExtensionIconTheme[];
 }
 
 export interface ExtensionState extends Omit<ApiExtensionState, "extensions"> {
     extensions: ExtensionInfo[];
 }
+
+/**
+ * Collects the icon themes that are currently usable for the Appearance
+ * picker. Icon themes follow the same precedence rule as color themes: later
+ * extension sources override earlier ones, and disabled packages cannot leak
+ * entries into the picker. Deduplicating by contribution id avoids duplicate
+ * rows when a bundled package is also present in a user or workspace source.
+ */
+export const getEnabledExtensionIconThemes = (
+    state: Pick<ExtensionState, "extensions"> | null | undefined,
+) => {
+    const iconThemesById = new Map<string, ApiResolvedExtensionIconTheme>();
+    for (const extension of state?.extensions ?? []) {
+        if (!extension.enabled) continue;
+        for (const iconTheme of extension.iconThemes ?? []) {
+            iconThemesById.set(iconTheme.id, iconTheme);
+        }
+    }
+    return [...iconThemesById.values()];
+};
+
+/**
+ * Picks the active icon theme with the same fallback chain as color themes.
+ * A persisted icon theme id outlives the extension that supplied it, so an
+ * uninstalled or disabled pack falls back to Catppuccin to keep the sidebar
+ * readable instead of dropping every file icon to the browser placeholder.
+ */
+export const resolveExtensionIconTheme = (
+    iconThemes: readonly ApiResolvedExtensionIconTheme[],
+    requestedIconThemeId: string,
+) => {
+    return (
+        iconThemes.find((iconTheme) => iconTheme.id === requestedIconThemeId) ??
+        iconThemes.find(
+            (iconTheme) => iconTheme.id === DEFAULT_ICON_THEME_ID,
+        ) ??
+        iconThemes[0] ??
+        null
+    );
+};
 
 export function getEnabledExtensionThemes(
     state: Pick<ExtensionState, "extensions"> | null | undefined,
@@ -149,8 +194,9 @@ export interface ExtensionReadmeResult {
 export interface ExtensionReadmeAssetUrlsResult {
     ok: boolean;
     message: string;
-    // Maps the markdown-relative path to a renderer-loadable axon://extension
-    // URL. Paths that escape the package or do not exist are omitted so one bad
-    // image cannot blank the rest of the README.
+    // Maps a package-relative path to a renderer-loadable axon://extension URL.
+    // README images and icon theme SVGs share this ticket response. Paths that
+    // escape the package or do not exist are omitted so one bad asset cannot
+    // blank the rest of the README or break every icon in a theme.
     urls: Record<string, string>;
 }

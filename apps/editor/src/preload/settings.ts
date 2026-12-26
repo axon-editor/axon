@@ -35,7 +35,7 @@ contextBridge.exposeInMainWorld("axon", {
     previewSettings: (settings: AxonSettings): Promise<void> =>
         ipcRenderer.invoke("settings:preview", settings),
     sendSettingsAction: (
-        action: "openLanguageTools" | "viewLogs",
+        action: "openLanguageTools" | "openExtensions" | "viewLogs",
     ): Promise<void> => ipcRenderer.invoke("settings:action", action),
     closeSettingsWindow: (): Promise<void> =>
         ipcRenderer.invoke("settings:closeWindow"),

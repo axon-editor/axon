@@ -59,6 +59,16 @@ describe("editor formatting settings", () => {
         ).toBe(true);
     });
 
+    it("keeps the default icon theme when older settings omit one", () => {
+        expect(normalizeSettings({ editor: {} }).editor.iconThemeId).toBe(
+            DEFAULT_SETTINGS.editor.iconThemeId,
+        );
+        expect(
+            normalizeSettings({ editor: { iconThemeId: "ghosty-icons" } })
+                .editor.iconThemeId,
+        ).toBe("ghosty-icons");
+    });
+
     it("preserves explicit indentation and guide preferences", () => {
         const settings = normalizeSettings({
             editor: {

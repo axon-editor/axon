@@ -515,8 +515,17 @@ export function registerSettingsHandlers(deps: SettingsHandlersDependencies) {
     // are relayed to every editor window; the settings window has no such panels.
     ipcMain.handle(
         "settings:action",
-        (event, action: "openLanguageTools" | "viewLogs") => {
-            if (action !== "openLanguageTools" && action !== "viewLogs") return;
+        (
+            event,
+            action: "openLanguageTools" | "openExtensions" | "viewLogs",
+        ) => {
+            if (
+                action !== "openLanguageTools" &&
+                action !== "openExtensions" &&
+                action !== "viewLogs"
+            ) {
+                return;
+            }
             deps.broadcastSettingsToEditorWindows(
                 "settings:action",
                 action,

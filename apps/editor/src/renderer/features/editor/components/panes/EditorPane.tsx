@@ -69,6 +69,7 @@ interface Props {
     onSaveSettings: (
         settings: AxonSettings,
     ) => boolean | void | Promise<boolean | void>;
+    onOpenExtensions: () => void;
     onOpenLanguageTools: () => void;
     onViewLogs: () => void;
     themeItems: WelcomeThemeItem[];
@@ -189,6 +190,7 @@ export default function EditorPane({
     onSelectTheme,
     onPreviewSettings,
     onSaveSettings,
+    onOpenExtensions,
     onOpenLanguageTools,
     onViewLogs,
     themeItems,
@@ -415,6 +417,7 @@ export default function EditorPane({
                     onSelectTheme={onSelectTheme}
                     onPreviewSettings={onPreviewSettings}
                     onSaveSettings={onSaveSettings}
+                    onOpenExtensions={onOpenExtensions}
                     onOpenLanguageTools={onOpenLanguageTools}
                     onViewLogs={onViewLogs}
                     themeItems={themeItems}

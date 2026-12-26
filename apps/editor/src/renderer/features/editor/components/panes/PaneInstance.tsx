@@ -113,6 +113,7 @@ interface Props {
     onSaveSettings: (
         settings: AxonSettings,
     ) => boolean | void | Promise<boolean | void>;
+    onOpenExtensions: () => void;
     onOpenLanguageTools: () => void;
     onViewLogs: () => void;
     themeItems: WelcomeThemeItem[];
@@ -170,6 +171,7 @@ export default function PaneInstance({
     onSelectTheme,
     onPreviewSettings,
     onSaveSettings,
+    onOpenExtensions,
     onOpenLanguageTools,
     onViewLogs,
     themeItems,
@@ -480,6 +482,7 @@ export default function PaneInstance({
                                         onCloseTab={() => onCloseTab(path)}
                                         onPreview={onPreviewSettings}
                                         onSave={onSaveSettings}
+                                        onOpenExtensions={onOpenExtensions}
                                         onOpenLanguageTools={
                                             onOpenLanguageTools
                                         }

@@ -319,11 +319,16 @@ declare global {
                 callback: (settings: AxonSettings) => void,
             ) => () => void;
             onSettingsAction: (
-                callback: (action: "openLanguageTools" | "viewLogs") => void,
+                callback: (
+                    action:
+                        | "openLanguageTools"
+                        | "openExtensions"
+                        | "viewLogs",
+                ) => void,
             ) => () => void;
             previewSettings?: (settings: AxonSettings) => Promise<void>;
             sendSettingsAction?: (
-                action: "openLanguageTools" | "viewLogs",
+                action: "openLanguageTools" | "openExtensions" | "viewLogs",
             ) => Promise<void>;
             getProjectDiagnostics: (
                 folderPath: string,
@@ -679,6 +684,10 @@ declare global {
                 extensionId: string,
             ) => Promise<ExtensionReadmeResult>;
             getExtensionReadmeAssetUrls: (
+                extensionId: string,
+                relativePaths: string[],
+            ) => Promise<ExtensionReadmeAssetUrlsResult>;
+            getExtensionAssetUrls: (
                 extensionId: string,
                 relativePaths: string[],
             ) => Promise<ExtensionReadmeAssetUrlsResult>;

@@ -13,6 +13,7 @@ import {
     type WorkspaceSearchResult,
 } from "@axon-editor/renderer/shared/lib/backend/api";
 import { getFileIcon } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileIcons";
+import { useIconThemeVersion } from "@axon-editor/renderer/shared/lib/iconTheme/state/useIconTheme";
 import CommandModal from "@axon-editor/renderer/shared/components/modals/CommandModal";
 import { type WorkspaceIndexSummary } from "@axon-editor/shared/workspace/workspaceIndex";
 
@@ -120,6 +121,7 @@ export default function WorkspaceSearchModal({
     onClose,
     onResultSelect,
 }: Props) {
+    useIconThemeVersion();
     const [query, setQuery] = useState("");
     const [replaceValue, setReplaceValue] = useState("");
     const [results, setResults] = useState<WorkspaceSearchResult[]>([]);

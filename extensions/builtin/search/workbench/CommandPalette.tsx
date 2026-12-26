@@ -23,6 +23,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { getFileIcon } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileIcons";
+import { useIconThemeVersion } from "@axon-editor/renderer/shared/lib/iconTheme/state/useIconTheme";
 import CommandModal from "@axon-editor/renderer/shared/components/modals/CommandModal";
 import ModalSearchInput from "@axon-editor/renderer/shared/components/modals/search/ModalSearchInput";
 import { type AxonCommand } from "@axon-editor/shared/commands/commands";
@@ -108,6 +109,7 @@ export default function CommandPalette({
     onFileSelect,
     onCommandSelect,
 }: Props) {
+    useIconThemeVersion();
     const [query, setQuery] = useState("");
     const [projectFiles, setProjectFiles] = useState<FileNode[]>([]);
     const [loadingFiles, setLoadingFiles] = useState(false);

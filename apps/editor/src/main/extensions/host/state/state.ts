@@ -20,6 +20,7 @@ import {
     resolveExtensionPath,
 } from "../../paths";
 import { readExtensionTheme } from "../../themeNormalizer";
+import { readExtensionIconTheme } from "../../iconTheme/normalize";
 import {
     AVAILABLE_EXTENSION_ACTIVATION_EVENTS,
     getExtensionActivationReason,
@@ -211,6 +212,49 @@ async function readThemes(
     return themeResults.flat();
 }
 
+// Icon theme JSON is also read asynchronously during extension discovery. A
+// malformed pack is recorded on its extension instead of aborting discovery for
+// every other theme, which keeps one broken download from hiding the picker.
+const readIconThemes = async (
+    extensionPath: string,
+    manifest: ExtensionManifest,
+    contributes: ReturnType<typeof normalizeExtensionContributions>,
+    enabled: boolean,
+    errors: string[],
+) => {
+    if (!enabled) return [];
+    // Older manifests used the `icons` contribution key, so both are loaded
+    // through the same normalization path while the registry keeps reporting
+    // its existing contribution counts.
+    const contributions = [...contributes.iconThemes, ...contributes.icons];
+    const iconThemeResults = await Promise.all(
+        contributions.map(async (iconTheme) => {
+            try {
+                return await readExtensionIconTheme(
+                    manifest.id,
+                    manifest.name,
+                    iconTheme,
+                    resolveExtensionPath(extensionPath, iconTheme.path),
+                    extensionPath,
+                );
+            } catch (err) {
+                errors.push(
+                    `${iconTheme.label ?? iconTheme.id ?? "Icon theme"}: ${
+                        err instanceof Error
+                            ? err.message
+                            : "failed to load icon theme"
+                    }`,
+                );
+                return null;
+            }
+        }),
+    );
+    return iconThemeResults.filter(
+        (iconTheme): iconTheme is NonNullable<typeof iconTheme> =>
+            iconTheme !== null,
+    );
+};
+
 export async function loadExtensionFromPath(
     extensionPath: string,
     source: ExtensionInfo["source"],
@@ -227,6 +271,13 @@ export async function loadExtensionFromPath(
     const enabled = !disabledIds.has(manifest.id);
     const hostKind = getExtensionHostKind(manifest);
     const themes = await readThemes(
+        extensionPath,
+        manifest,
+        contributes,
+        enabled,
+        errors,
+    );
+    const iconThemes = await readIconThemes(
         extensionPath,
         manifest,
         contributes,
@@ -252,6 +303,7 @@ export async function loadExtensionFromPath(
         activationEvents: manifest.activationEvents ?? [],
         contributes,
         themes,
+        iconThemes,
         errors,
         hasWebview: fs.existsSync(path.join(extensionPath, "webview")),
         active: enabled && errors.length === 0,
@@ -283,6 +335,7 @@ function createInternalExtension(): ExtensionInfo {
         activationEvents: ["onStartup"],
         contributes: emptyExtensionContributions(),
         themes: [],
+        iconThemes: [],
         errors: [],
         hasWebview: false,
         active: true,

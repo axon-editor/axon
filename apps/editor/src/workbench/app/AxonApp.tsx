@@ -538,6 +538,7 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         setLayout,
         setSettings,
         setLanguageToolsOpen,
+        setExtensionsOpen,
         setBottomPanelTab,
         setBottomPanelOpen,
     });

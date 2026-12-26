@@ -1,0 +1,20 @@
+{
+  "$schema": "https://axoneditor.com/schemas/extension/v0.1.0.json",
+  "id": "axon.ghosty-icons",
+  "name": "Ghosty Icons",
+  "publisher": "Axon",
+  "version": "1.0.0",
+  "description": "Charcoal and spectral mist file and folder icons for the Ghosty theme.",
+  "author": "Axon",
+  "categories": ["Icons"],
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "iconThemes": [
+      {
+        "id": "ghosty-icons",
+        "label": "Ghosty Icons",
+        "path": "./icon-theme.json"
+      }
+    ]
+  }
+}

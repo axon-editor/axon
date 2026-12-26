@@ -10,6 +10,7 @@ import {
 } from "@axon-editor/shared/core/settings";
 import { type AiModelInfo } from "@axon-editor/shared/ai/ai";
 import {
+    getEnabledExtensionIconThemes,
     getEnabledExtensionThemes,
     type ExtensionState,
 } from "@axon-editor/shared/extensions/extensions";
@@ -58,6 +59,7 @@ interface SettingsTabProps {
     onSave: (
         settings: AxonSettings,
     ) => boolean | void | Promise<boolean | void>;
+    onOpenExtensions: () => void;
     onOpenLanguageTools: () => void;
     onViewLogs: () => void;
 }
@@ -71,6 +73,7 @@ export default function SettingsTab({
     onCloseTab,
     onPreview,
     onSave,
+    onOpenExtensions,
     onOpenLanguageTools,
     onViewLogs,
 }: SettingsTabProps) {
@@ -151,6 +154,15 @@ export default function SettingsTab({
                 description: `${theme.extensionName} extension`,
             })),
         [extensionThemes],
+    );
+    const iconThemeItems = useMemo(
+        () =>
+            getEnabledExtensionIconThemes(extensionState).map((iconTheme) => ({
+                value: iconTheme.id,
+                label: iconTheme.label,
+                description: `${iconTheme.extensionName} extension`,
+            })),
+        [extensionState],
     );
     const activeSectionMeta =
         SETTINGS_SECTIONS.find((section) => section.id === activeSection) ??
@@ -656,7 +668,9 @@ export default function SettingsTab({
                         <AppearanceSettingsSection
                             draft={draft}
                             themeItems={themeItems}
+                            iconThemeItems={iconThemeItems}
                             uiFontItems={uiFontItems}
+                            onOpenExtensions={onOpenExtensions}
                             onUpdateEditor={updateEditor}
                         />
                     )}

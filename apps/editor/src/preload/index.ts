@@ -381,11 +381,13 @@ contextBridge.exposeInMainWorld("axon", {
         return () => ipcRenderer.removeListener("settings:changed", handler);
     },
     onSettingsAction: (
-        callback: (action: "openLanguageTools" | "viewLogs") => void,
+        callback: (
+            action: "openLanguageTools" | "openExtensions" | "viewLogs",
+        ) => void,
     ) => {
         const handler = (
             _: unknown,
-            action: "openLanguageTools" | "viewLogs",
+            action: "openLanguageTools" | "openExtensions" | "viewLogs",
         ) => callback(action);
         ipcRenderer.on("settings:action", handler);
         return () => ipcRenderer.removeListener("settings:action", handler);

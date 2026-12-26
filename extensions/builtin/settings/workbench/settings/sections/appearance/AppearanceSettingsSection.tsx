@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { Download } from "lucide-react";
 import { type AxonSettings } from "@axon-editor/shared/core/settings";
 import SearchSelect, {
     type SearchSelectItem,
@@ -18,12 +19,16 @@ import SettingsSection from "../../controls/layout/SettingsSection";
 export default function AppearanceSettingsSection({
     draft,
     themeItems,
+    iconThemeItems,
     uiFontItems,
+    onOpenExtensions,
     onUpdateEditor,
 }: {
     draft: AxonSettings;
     themeItems: SearchSelectItem<string>[];
+    iconThemeItems: SearchSelectItem<string>[];
     uiFontItems: SearchSelectItem<string>[];
+    onOpenExtensions: () => void;
     onUpdateEditor: <K extends keyof AxonSettings["editor"]>(
         key: K,
         value: AxonSettings["editor"][K],
@@ -43,6 +48,34 @@ export default function AppearanceSettingsSection({
                     ariaLabel="Theme"
                     placeholder="Search themes..."
                 />
+            </SettingsField>
+
+            <SettingsField
+                rowKey="file-icons"
+                label="File icons"
+                description="Changes folder and file icons in the sidebar, workspace tree, search results, and previews."
+            >
+                <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                        <SearchSelect
+                            value={draft.editor.iconThemeId}
+                            items={iconThemeItems}
+                            onChange={(iconThemeId) =>
+                                onUpdateEditor("iconThemeId", iconThemeId)
+                            }
+                            ariaLabel="File icons"
+                            placeholder="Search icon themes..."
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onOpenExtensions}
+                        className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] px-2.5 text-[12px] text-[var(--axon-editor-foreground)] transition-colors hover:bg-[var(--axon-panel-overlay-hover)]"
+                    >
+                        <Download size={13} />
+                        Get icon themes
+                    </button>
+                </div>
             </SettingsField>
 
             <SettingsField

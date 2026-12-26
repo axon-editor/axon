@@ -117,15 +117,14 @@ export class ExtensionHostService {
         return installExtensionPackage(extensionId, folderPath);
     }
 
-    // Mints axon://extension URLs for the relative media a README references
-    // (screenshots, icons). The renderer sends the raw markdown paths and gets
-    // back a URL per path that actually exists inside the package, so a broken
-    // image in one row never fails the whole README.
+    // Mints axon://extension URLs for package files referenced by renderer
+    // surfaces such as README images and icon theme SVGs. The renderer sends
+    // package-relative paths and gets back a ticket only for files that exist.
     //
     // Path containment is checked here rather than in the ticket registry: a
-    // markdown image may point anywhere ("../../secrets"), and only the host
-    // knows which folder belongs to the requested extension.
-    async getReadmeAssetUrls(
+    // manifest or markdown file may point anywhere ("../../secrets"), and only
+    // the host knows which folder belongs to the requested extension.
+    async getAssetUrls(
         rendererId: number,
         extensionId: string,
         relativePaths: string[],
@@ -170,6 +169,17 @@ export class ExtensionHostService {
         }
 
         return { ok: true, message: "", urls };
+    }
+
+    // README rendering predates icon themes and still calls this name. Keeping
+    // the wrapper preserves that IPC contract while sharing the same guarded
+    // asset resolution path.
+    getReadmeAssetUrls(
+        rendererId: number,
+        extensionId: string,
+        relativePaths: string[],
+    ) {
+        return this.getAssetUrls(rendererId, extensionId, relativePaths);
     }
 
     async uninstall(

@@ -17,6 +17,7 @@ import {
     encodeFileTreeDragPayload,
     FILE_TREE_DRAG_TYPE,
 } from "../../editor/lib/layout/drag/dragData";
+import { useIconThemeVersion } from "@axon-editor/renderer/shared/lib/iconTheme/state/useIconTheme";
 import { getFileIcon, getFolderIcon } from "./lib/icons/fileIcons";
 import { type GitTreeDecoration } from "../model/gitTreeDecoration";
 import InlineCreateRow, { type InlineCreateTarget } from "./InlineCreateRow";
@@ -173,6 +174,7 @@ export default function FileTreeNode({
     onInlineCreateCreated,
     depth = 0,
 }: Props) {
+    useIconThemeVersion();
     // A folder is "expanded" when its path is inside the sidebar's shared
     // expanded-path set. The state lives above the tree (in Sidebar) instead of
     // here so collapsing a parent can keep the whole subtree expanded for the

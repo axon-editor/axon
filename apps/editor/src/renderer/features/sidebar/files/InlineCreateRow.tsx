@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createDir, createFile } from "../../../shared/lib/backend/api";
+import { useIconThemeVersion } from "@axon-editor/renderer/shared/lib/iconTheme/state/useIconTheme";
 import { getFileIcon, getFolderIcon } from "./lib/icons/fileIcons";
 
 export type InlineCreateKind = "file" | "folder";
@@ -36,6 +37,7 @@ export default function InlineCreateRow({
     onCancel,
     onCreated,
 }: Props) {
+    useIconThemeVersion();
     const inputRef = useRef<HTMLInputElement>(null);
     const committedRef = useRef(false);
     const [value, setValue] = useState("");

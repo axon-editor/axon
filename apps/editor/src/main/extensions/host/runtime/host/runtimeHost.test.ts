@@ -77,6 +77,7 @@ const createExtension = (extensionPath: string): ExtensionInfo => {
         activationEvents: [],
         contributes: emptyExtensionContributions(),
         themes: [],
+        iconThemes: [],
         errors: [],
         active: true,
         activatedEvents: [],

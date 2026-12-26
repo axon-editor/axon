@@ -277,6 +277,21 @@ export function registerExtensionHandlers(
     );
 
     ipcMain.handle(
+        EXTENSION_IPC_CHANNELS.getAssetUrls,
+        async (
+            event,
+            extensionId: string,
+            relativePaths: string[],
+        ): Promise<ExtensionReadmeAssetUrlsResult> => {
+            return extensionHostService.getAssetUrls(
+                event.sender.id,
+                extensionId,
+                relativePaths,
+            );
+        },
+    );
+
+    ipcMain.handle(
         EXTENSION_IPC_CHANNELS.installTheme,
         async (
             event,

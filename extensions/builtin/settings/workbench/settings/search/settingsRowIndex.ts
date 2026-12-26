@@ -51,6 +51,19 @@ export const SETTINGS_ROW_ITEMS: SettingsRowItem[] = [
         keywords: ["theme file", "dark", "light", "color scheme"],
     },
     {
+        rowKey: "file-icons",
+        sectionId: "appearance",
+        label: "File icons",
+        keywords: [
+            "icon theme",
+            "folders",
+            "files",
+            "catppuccin",
+            "minimal",
+            "ghosty",
+        ],
+    },
+    {
         rowKey: "ui-font",
         sectionId: "appearance",
         label: "UI font",

@@ -163,6 +163,9 @@ export default function SettingsSurfaceRoot() {
                     }}
                     onPreview={onPreview}
                     onSave={onSave}
+                    onOpenExtensions={() => {
+                        void window.axon.sendSettingsAction!("openExtensions");
+                    }}
                     onOpenLanguageTools={() => {
                         void window.axon.sendSettingsAction!(
                             "openLanguageTools",
