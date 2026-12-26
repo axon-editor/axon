@@ -16,7 +16,10 @@ import {
     type AxonSettings,
     type CustomFont,
 } from "../shared/core/settings";
-import { type ExtensionState } from "../shared/extensions/extensions";
+import {
+    type ExtensionReadmeAssetUrlsResult,
+    type ExtensionState,
+} from "../shared/extensions/extensions";
 import { type AiModelInfo } from "../shared/ai/ai";
 import { type PythonWorkspaceEnvironmentStatus } from "../shared/editor/language/lsp/lsp";
 
@@ -98,4 +101,13 @@ contextBridge.exposeInMainWorld("axon", {
     // onStartup work just to open the settings pane.
     listExtensions: (folderPath?: string | null): Promise<ExtensionState> =>
         ipcRenderer.invoke("extensions:list", folderPath),
+    getExtensionAssetUrls: (
+        extensionId: string,
+        relativePaths: string[],
+    ): Promise<ExtensionReadmeAssetUrlsResult> =>
+        ipcRenderer.invoke(
+            "extensions:getAssetUrls",
+            extensionId,
+            relativePaths,
+        ),
 });

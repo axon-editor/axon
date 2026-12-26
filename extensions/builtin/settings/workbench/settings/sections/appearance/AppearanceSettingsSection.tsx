@@ -5,6 +5,7 @@
 
 import { Download } from "lucide-react";
 import { type AxonSettings } from "@axon-editor/shared/core/settings";
+import { type ResolvedExtensionIconTheme } from "@axon-editor/shared/extensions/extensions";
 import SearchSelect, {
     type SearchSelectItem,
 } from "@axon-editor/base/components/SearchSelect";
@@ -15,11 +16,13 @@ import {
 } from "../../lib/data/settingsData";
 import SettingsField from "../../controls/layout/SettingsField";
 import SettingsSection from "../../controls/layout/SettingsSection";
+import IconThemePreview from "./iconPreview/IconThemePreview";
 
 export default function AppearanceSettingsSection({
     draft,
     themeItems,
     iconThemeItems,
+    iconTheme,
     uiFontItems,
     onOpenExtensions,
     onUpdateEditor,
@@ -27,6 +30,7 @@ export default function AppearanceSettingsSection({
     draft: AxonSettings;
     themeItems: SearchSelectItem<string>[];
     iconThemeItems: SearchSelectItem<string>[];
+    iconTheme: ResolvedExtensionIconTheme | null;
     uiFontItems: SearchSelectItem<string>[];
     onOpenExtensions: () => void;
     onUpdateEditor: <K extends keyof AxonSettings["editor"]>(
@@ -55,26 +59,29 @@ export default function AppearanceSettingsSection({
                 label="File icons"
                 description="Changes folder and file icons in the sidebar, workspace tree, search results, and previews."
             >
-                <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                        <SearchSelect
-                            value={draft.editor.iconThemeId}
-                            items={iconThemeItems}
-                            onChange={(iconThemeId) =>
-                                onUpdateEditor("iconThemeId", iconThemeId)
-                            }
-                            ariaLabel="File icons"
-                            placeholder="Search icon themes..."
-                        />
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                            <SearchSelect
+                                value={draft.editor.iconThemeId}
+                                items={iconThemeItems}
+                                onChange={(iconThemeId) =>
+                                    onUpdateEditor("iconThemeId", iconThemeId)
+                                }
+                                ariaLabel="File icons"
+                                placeholder="Search icon themes..."
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            onClick={onOpenExtensions}
+                            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] px-2.5 text-[12px] text-[var(--axon-editor-foreground)] transition-colors hover:bg-[var(--axon-panel-overlay-hover)]"
+                        >
+                            <Download size={13} />
+                            Get icon themes
+                        </button>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onOpenExtensions}
-                        className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] px-2.5 text-[12px] text-[var(--axon-editor-foreground)] transition-colors hover:bg-[var(--axon-panel-overlay-hover)]"
-                    >
-                        <Download size={13} />
-                        Get icon themes
-                    </button>
+                    <IconThemePreview iconTheme={iconTheme} />
                 </div>
             </SettingsField>
 

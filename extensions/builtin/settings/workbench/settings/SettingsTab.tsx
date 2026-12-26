@@ -12,6 +12,7 @@ import { type AiModelInfo } from "@axon-editor/shared/ai/ai";
 import {
     getEnabledExtensionIconThemes,
     getEnabledExtensionThemes,
+    resolveExtensionIconTheme,
     type ExtensionState,
 } from "@axon-editor/shared/extensions/extensions";
 import {
@@ -155,14 +156,22 @@ export default function SettingsTab({
             })),
         [extensionThemes],
     );
+    const iconThemes = useMemo(
+        () => getEnabledExtensionIconThemes(extensionState),
+        [extensionState],
+    );
     const iconThemeItems = useMemo(
         () =>
-            getEnabledExtensionIconThemes(extensionState).map((iconTheme) => ({
+            iconThemes.map((iconTheme) => ({
                 value: iconTheme.id,
                 label: iconTheme.label,
                 description: `${iconTheme.extensionName} extension`,
             })),
-        [extensionState],
+        [iconThemes],
+    );
+    const selectedIconTheme = useMemo(
+        () => resolveExtensionIconTheme(iconThemes, draft.editor.iconThemeId),
+        [draft.editor.iconThemeId, iconThemes],
     );
     const activeSectionMeta =
         SETTINGS_SECTIONS.find((section) => section.id === activeSection) ??
@@ -669,6 +678,7 @@ export default function SettingsTab({
                             draft={draft}
                             themeItems={themeItems}
                             iconThemeItems={iconThemeItems}
+                            iconTheme={selectedIconTheme}
                             uiFontItems={uiFontItems}
                             onOpenExtensions={onOpenExtensions}
                             onUpdateEditor={updateEditor}
