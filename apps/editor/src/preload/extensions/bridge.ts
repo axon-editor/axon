@@ -11,6 +11,7 @@ import {
     type ExtensionReadmeResult,
     type ExtensionReadmeAssetUrlsResult,
     type ExtensionState,
+    type ExtensionsWindowIntent,
 } from "../../shared/extensions/extensions";
 
 const EXTENSION_IPC_CHANNELS = {
@@ -28,6 +29,9 @@ const EXTENSION_IPC_CHANNELS = {
     getAssetUrls: "extensions:getAssetUrls",
     openFolder: "extensions:openFolder",
     executeCommand: "extensions:executeCommand",
+    openWindow: "extensions:openWindow",
+    stateChanged: "extensions:stateChanged",
+    openWebview: "extensions:openWebview",
 } as const;
 
 export const createExtensionsBridge = () => ({
@@ -72,6 +76,36 @@ export const createExtensionsBridge = () => ({
         folderPath?: string | null,
     ): Promise<ExtensionActionResult> =>
         ipcRenderer.invoke(EXTENSION_IPC_CHANNELS.openFolder, folderPath),
+    openExtensionsWindow: (
+        folderPath?: string | null,
+        intent?: ExtensionsWindowIntent,
+    ): Promise<void> =>
+        ipcRenderer.invoke(
+            EXTENSION_IPC_CHANNELS.openWindow,
+            folderPath,
+            intent,
+        ),
+    onExtensionsStateChanged: (callback: (state: ExtensionState) => void) => {
+        const handler = (_: unknown, state: ExtensionState) => callback(state);
+        ipcRenderer.on(EXTENSION_IPC_CHANNELS.stateChanged, handler);
+        return () =>
+            ipcRenderer.removeListener(
+                EXTENSION_IPC_CHANNELS.stateChanged,
+                handler,
+            );
+    },
+    onOpenExtensionWebviewRequest: (
+        callback: (extensionId: string) => void,
+    ) => {
+        const handler = (_: unknown, extensionId: string) =>
+            callback(extensionId);
+        ipcRenderer.on(EXTENSION_IPC_CHANNELS.openWebview, handler);
+        return () =>
+            ipcRenderer.removeListener(
+                EXTENSION_IPC_CHANNELS.openWebview,
+                handler,
+            );
+    },
     listExtensionMarketplace: (): Promise<ExtensionMarketplaceState> =>
         ipcRenderer.invoke(EXTENSION_IPC_CHANNELS.marketplace),
     installExtension: (

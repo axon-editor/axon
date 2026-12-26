@@ -22,10 +22,10 @@ export function ExtensionListItem({
         <button
             type="button"
             onClick={() => onSelect(item.id)}
-            className={`group flex w-full cursor-pointer items-start gap-3 border-l-2 px-3 py-3 text-left transition-colors ${
+            className={`group flex w-full cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 text-left transition-colors ${
                 selected
-                    ? "border-[var(--axon-syntax-function)] bg-[var(--axon-panel-overlay-hover)]"
-                    : "border-transparent hover:bg-[var(--axon-panel-overlay-hover)]"
+                    ? "border-[var(--axon-accent)] bg-[var(--axon-panel-overlay-hover)]"
+                    : "border-transparent hover:border-[var(--axon-panel-border)] hover:bg-[var(--axon-panel-overlay-hover)]"
             }`}
         >
             <ExtensionAvatar name={item.name} publisher={item.publisher} />
@@ -56,7 +56,7 @@ export function ExtensionListItem({
                         <StatusPill status={item.lifecycle} />
                     )}
                     {item.hasWebview && (
-                        <span className="rounded bg-[#152e3d] px-1.5 py-0.5 text-[10px] text-[#8fb5d1]">
+                        <span className="rounded bg-[var(--axon-accent-muted)] px-1.5 py-0.5 text-[10px] text-[var(--axon-accent)]">
                             webview
                         </span>
                     )}

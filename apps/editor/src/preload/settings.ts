@@ -19,6 +19,7 @@ import {
 import {
     type ExtensionReadmeAssetUrlsResult,
     type ExtensionState,
+    type ExtensionsWindowIntent,
 } from "../shared/extensions/extensions";
 import { type AiModelInfo } from "../shared/ai/ai";
 import { type PythonWorkspaceEnvironmentStatus } from "../shared/editor/language/lsp/lsp";
@@ -110,4 +111,15 @@ contextBridge.exposeInMainWorld("axon", {
             extensionId,
             relativePaths,
         ),
+    openExtensionsWindow: (
+        folderPath?: string | null,
+        intent?: ExtensionsWindowIntent,
+    ): Promise<void> =>
+        ipcRenderer.invoke("extensions:openWindow", folderPath, intent),
+    onExtensionsStateChanged: (callback: (state: ExtensionState) => void) => {
+        const handler = (_: unknown, state: ExtensionState) => callback(state);
+        ipcRenderer.on("extensions:stateChanged", handler);
+        return () =>
+            ipcRenderer.removeListener("extensions:stateChanged", handler);
+    },
 });

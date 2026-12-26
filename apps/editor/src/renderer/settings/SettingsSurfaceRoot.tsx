@@ -89,6 +89,13 @@ export default function SettingsSurfaceRoot() {
         };
     }, [folderPath, workspaceResolved]);
 
+    useEffect(() => {
+        const unsubscribe = window.axon.onExtensionsStateChanged?.(
+            (nextState) => setExtensionState(nextState),
+        );
+        return () => unsubscribe?.();
+    }, []);
+
     useSurfaceThemeChrome(settings, extensionState);
 
     // These two identities must stay stable for SettingsTab's effects to behave:
@@ -164,7 +171,10 @@ export default function SettingsSurfaceRoot() {
                     onPreview={onPreview}
                     onSave={onSave}
                     onOpenExtensions={() => {
-                        void window.axon.sendSettingsAction!("openExtensions");
+                        void window.axon.openExtensionsWindow!(folderPath, {
+                            tab: "downloads",
+                            query: "icon",
+                        });
                     }}
                     onOpenLanguageTools={() => {
                         void window.axon.sendSettingsAction!(

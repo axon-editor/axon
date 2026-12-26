@@ -37,7 +37,6 @@ const TaskRunnerModal = React.lazy(
 const LanguageToolsModal = React.lazy(
     () => import("@axon-builtin-language-tools/LanguageToolsModal"),
 );
-const ExtensionsModal = React.lazy(() => import("../../../contrib/extensions"));
 const AboutModal = React.lazy(
     () => import("../../../../renderer/shared/components/modals/AboutModal"),
 );
@@ -73,7 +72,6 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
         diffOpen,
         extensionState,
         extensionViewOpenId,
-        extensionsOpen,
         fileOutlineOpen,
         folderPath,
         gitStatus,
@@ -82,7 +80,6 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
         handleFileSelect,
         handleInstallUpdate,
         handleOpenNavigationTarget,
-        handleOpenExtensionWebview,
         handleOpenUpdatePage,
         handleRunWorkspaceTask,
         handleSwitchWorkspaceRoot,
@@ -102,9 +99,7 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
         setBottomPanelTab,
         setDiffFilePath,
         setDiffOpen,
-        setExtensionState,
         setExtensionViewOpenId,
-        setExtensionsOpen,
         setFileOutlineOpen,
         setLanguageToolsOpen,
         setPaletteOpen,
@@ -294,16 +289,6 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
                             setBottomPanelOpen(true);
                             setTerminalOpen(false);
                         }}
-                    />
-                )}
-
-                {extensionsOpen && (
-                    <ExtensionsModal
-                        folderPath={folderPath}
-                        extensionState={extensionState}
-                        onExtensionsChanged={setExtensionState}
-                        onOpenWebview={handleOpenExtensionWebview}
-                        onClose={() => setExtensionsOpen(false)}
                     />
                 )}
 

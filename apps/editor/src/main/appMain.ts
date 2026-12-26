@@ -50,6 +50,7 @@ import { registerExtensionWebviewHandlers } from "./extensions/host/webview/hand
 import { ExtensionWebviewServer } from "./extensions/host/webview/server";
 import { createWindow } from "./window/create/createWindow";
 import { createSettingsWindow } from "./window/create/createSettingsWindow";
+import { createExtensionsWindow } from "./extensions/window/createExtensionsWindow";
 import { createAboutWindow } from "./window/about/createAboutWindow";
 import { OpenWorkspaceRegistry } from "./window/workspace/openWorkspaceRegistry";
 import { createTerminalWindowController } from "./terminal/windowController";
@@ -238,6 +239,14 @@ const cliOpenQueue = createCliOpenQueue({
     createManagedWindow,
 });
 const settingsWindowController = createSettingsWindow({
+    axonDevServerUrl,
+    isDev,
+    isMac,
+    isWindows,
+    getAxonIconPath: () => getAxonIconPath(isDev),
+    workspaceCapabilities,
+});
+const extensionsWindowController = createExtensionsWindow({
     axonDevServerUrl,
     isDev,
     isMac,
@@ -447,7 +456,7 @@ registerCoreProxyHandlers({
         workspaceCapabilities.resolveRootForPath(rendererId, candidatePath),
 });
 registerDiagnosticsHandlers(workspaceCapabilities);
-registerExtensionHandlers(workspaceCapabilities);
+registerExtensionHandlers(workspaceCapabilities, extensionsWindowController);
 registerTerminalHandlers({
     resolveTerminalShell: createTerminalShellResolver({
         axonPtyPort,

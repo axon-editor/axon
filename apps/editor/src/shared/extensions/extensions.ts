@@ -96,6 +96,11 @@ export interface ExtensionState extends Omit<ApiExtensionState, "extensions"> {
     extensions: ExtensionInfo[];
 }
 
+export interface ExtensionsWindowIntent {
+    tab?: "installed" | "downloads";
+    query?: string;
+}
+
 /**
  * Collects the icon themes that are currently usable for the Appearance
  * picker. Icon themes follow the same precedence rule as color themes: later

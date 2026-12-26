@@ -21,6 +21,7 @@ import type {
     ExtensionReadmeResult,
     ExtensionReadmeAssetUrlsResult,
     ExtensionState,
+    ExtensionsWindowIntent,
 } from "../../shared/extensions/extensions";
 import type {
     GitActionResult,
@@ -320,10 +321,7 @@ declare global {
             ) => () => void;
             onSettingsAction: (
                 callback: (
-                    action:
-                        | "openLanguageTools"
-                        | "openExtensions"
-                        | "viewLogs",
+                    action: "openLanguageTools" | "openExtensions" | "viewLogs",
                 ) => void,
             ) => () => void;
             previewSettings?: (settings: AxonSettings) => Promise<void>;
@@ -671,6 +669,26 @@ declare global {
             openExtensionsFolder: (
                 folderPath?: string | null,
             ) => Promise<ExtensionActionResult>;
+            openExtensionsWindow: (
+                folderPath?: string | null,
+                intent?: ExtensionsWindowIntent,
+            ) => Promise<void>;
+            openExtensionWebview?: (extensionId: string) => Promise<boolean>;
+            onOpenExtensionWebviewRequest?: (
+                callback: (extensionId: string) => void,
+            ) => () => void;
+            closeExtensionsWindow?: () => Promise<void>;
+            getExtensionsWorkspace?: () => Promise<string | null>;
+            onExtensionsWorkspaceChanged?: (
+                callback: (folderPath: string | null) => void,
+            ) => () => void;
+            consumeExtensionsIntent?: () => Promise<ExtensionsWindowIntent | null>;
+            onExtensionsIntent?: (
+                callback: (intent: ExtensionsWindowIntent) => void,
+            ) => () => void;
+            onExtensionsStateChanged?: (
+                callback: (state: ExtensionState) => void,
+            ) => () => void;
             listExtensionMarketplace: () => Promise<ExtensionMarketplaceState>;
             installExtension: (
                 extensionId: string,

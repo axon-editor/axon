@@ -22,9 +22,11 @@ const workspaceNodeModules = path.resolve(workspaceRoot, "node_modules");
 // keeps Monaco, Shiki, xterm, and react-markdown out of each isolated surface's
 // module graph.
 const settingsBuild = process.env.AXON_BUILD_ENTRY === "settings";
+const extensionsBuild = process.env.AXON_BUILD_ENTRY === "extensions";
 const terminalBuild = process.env.AXON_BUILD_ENTRY === "terminal";
 const aboutBuild = process.env.AXON_BUILD_ENTRY === "about";
-const isolatedSurfaceBuild = settingsBuild || terminalBuild || aboutBuild;
+const isolatedSurfaceBuild =
+    settingsBuild || extensionsBuild || terminalBuild || aboutBuild;
 
 function dependencyPath(...segments: string[]) {
     const editorPath = path.resolve(editorNodeModules, ...segments);
@@ -332,26 +334,33 @@ export default defineConfig({
                           "src/renderer/settings.html",
                       ),
                   }
-                : terminalBuild
+                : extensionsBuild
                   ? {
-                        terminal: path.resolve(
+                        extensions: path.resolve(
                             __dirname,
-                            "src/renderer/terminal.html",
+                            "src/renderer/extensions.html",
                         ),
                     }
-                  : aboutBuild
+                  : terminalBuild
                     ? {
-                          about: path.resolve(
+                          terminal: path.resolve(
                               __dirname,
-                              "src/renderer/about.html",
+                              "src/renderer/terminal.html",
                           ),
                       }
-                    : {
-                          main: path.resolve(
-                              __dirname,
-                              "src/renderer/index.html",
-                          ),
-                      },
+                    : aboutBuild
+                      ? {
+                            about: path.resolve(
+                                __dirname,
+                                "src/renderer/about.html",
+                            ),
+                        }
+                      : {
+                            main: path.resolve(
+                                __dirname,
+                                "src/renderer/index.html",
+                            ),
+                        },
             output: {
                 codeSplitting: {
                     groups: [

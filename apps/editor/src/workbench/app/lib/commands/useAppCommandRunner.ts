@@ -64,7 +64,6 @@ interface AppCommandRunnerOptions {
     setBottomPanelTab: StateSetter<BottomPanelTab>;
     setDiffFilePath: StateSetter<string | null>;
     setDiffOpen: StateSetter<boolean>;
-    setExtensionsOpen: StateSetter<boolean>;
     setExtensionViewOpenId: StateSetter<string | null>;
     setFileOutlineOpen: StateSetter<boolean>;
     setFolderPickerIntent: StateSetter<FolderPickerIntent | null>;
@@ -118,7 +117,6 @@ export function useAppCommandRunner({
     setBottomPanelTab,
     setDiffFilePath,
     setDiffOpen,
-    setExtensionsOpen,
     setExtensionViewOpenId,
     setFileOutlineOpen,
     setFolderPickerIntent,
@@ -493,7 +491,7 @@ export function useAppCommandRunner({
                     break;
                 case AXON_COMMANDS.OPEN_EXTENSIONS:
                     if (!requireTrustedWorkspace("Extensions")) break;
-                    setExtensionsOpen(true);
+                    void window.axon.openExtensionsWindow(folderPath);
                     break;
                 case AXON_COMMANDS.OPEN_SETTINGS_JSON:
                     activateExtensionEvent("onCommand:axon.settings.openJson");
@@ -615,7 +613,6 @@ export function useAppCommandRunner({
             setBottomPanelTab,
             setDiffFilePath,
             setDiffOpen,
-            setExtensionsOpen,
             setExtensionState,
             setExtensionViewOpenId,
             setFileOutlineOpen,

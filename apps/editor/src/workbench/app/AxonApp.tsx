@@ -156,6 +156,12 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
                 handleExtensionState,
             );
     }, []);
+    useEffect(() => {
+        const unsubscribe = window.axon.onExtensionsStateChanged?.(
+            (nextState) => setExtensionState(nextState),
+        );
+        return () => unsubscribe?.();
+    }, []);
     const settingsContribution = useMemo(
         () => resolveSettingsWorkbenchContribution(extensionState),
         [extensionState],
@@ -415,6 +421,12 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         setTerminalCreateWorkingDirectory,
         setTerminalOpen,
     });
+    useEffect(() => {
+        const unsubscribe = window.axon.onOpenExtensionWebviewRequest?.(
+            (extensionId) => handleOpenExtensionWebview(extensionId),
+        );
+        return () => unsubscribe?.();
+    }, [handleOpenExtensionWebview]);
     const handleApplyAgentEdit = useCallback(
         async (filePath: string, content: string) => {
             if (!folderPath) return;
@@ -538,7 +550,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         setLayout,
         setSettings,
         setLanguageToolsOpen,
-        setExtensionsOpen,
         setBottomPanelTab,
         setBottomPanelOpen,
     });
@@ -722,7 +733,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         setBottomPanelTab,
         setDiffFilePath,
         setDiffOpen,
-        setExtensionsOpen,
         setExtensionViewOpenId,
         setFileOutlineOpen,
         setFolderPickerIntent,

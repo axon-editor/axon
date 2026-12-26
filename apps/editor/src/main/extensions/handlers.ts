@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import fs from "fs";
-import { ipcMain, shell, webContents } from "electron";
+import { BrowserWindow, ipcMain, shell, webContents } from "electron";
 import {
     AGENT_API_IPC_CHANNELS,
     EXTENSION_IPC_CHANNELS,
@@ -18,6 +18,7 @@ import {
     type ExtensionReadmeResult,
     type ExtensionReadmeAssetUrlsResult,
     type ExtensionState,
+    type ExtensionsWindowIntent,
 } from "../../shared/extensions/extensions";
 import { extensionHostService } from "./host/service";
 import {
@@ -36,8 +37,19 @@ import {
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
+interface ExtensionWindowController {
+    openExtensionsWindow: (
+        folderPath?: string | null,
+        intent?: ExtensionsWindowIntent,
+    ) => unknown;
+    closeExtensionsWindow: () => void;
+    getExtensionsWorkspace: () => string | null;
+    consumeExtensionsIntent: () => ExtensionsWindowIntent | null;
+}
+
 export function registerExtensionHandlers(
     workspaceCapabilities: WorkspaceCapabilityRegistry,
+    extensionsWindow?: ExtensionWindowController,
 ) {
     const previewHost = createExtensionPreviewHost({
         sendToRenderer: (rendererId, event) => {
@@ -133,6 +145,36 @@ export function registerExtensionHandlers(
         folderPath
             ? workspaceCapabilities.assertRoot(rendererId, folderPath)
             : folderPath;
+
+    // Installing or toggling a theme/icon pack in the Extensions window must
+    // update editor and Settings windows without a manual reload. Broadcasting
+    // the same ExtensionState result every window already knows keeps their
+    // pickers and contribution lists converged.
+    const broadcastExtensionState = (
+        state: ExtensionState,
+        exceptRendererId?: number,
+    ) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+            if (window.isDestroyed() || window.webContents.isDestroyed()) {
+                continue;
+            }
+            if (
+                exceptRendererId !== undefined &&
+                window.webContents.id === exceptRendererId
+            ) {
+                continue;
+            }
+            try {
+                window.webContents.send(
+                    EXTENSION_IPC_CHANNELS.stateChanged,
+                    state,
+                );
+            } catch {
+                // A window can disappear during quit while a broadcast is in
+                // flight. Dropping that late state event is safer than crashing.
+            }
+        }
+    };
     ipcMain.handle(
         EXTENSION_IPC_CHANNELS.list,
         async (event, folderPath?: string | null): Promise<ExtensionState> => {
@@ -192,11 +234,15 @@ export function registerExtensionHandlers(
                 };
             }
 
-            return await extensionHostService.setEnabled(
+            const result = await extensionHostService.setEnabled(
                 extensionId,
                 enabled,
                 authorizeFolder(event.sender.id, folderPath),
             );
+            if (result.ok) {
+                broadcastExtensionState(result.state, event.sender.id);
+            }
+            return result;
         },
     );
 
@@ -206,9 +252,13 @@ export function registerExtensionHandlers(
             event,
             folderPath?: string | null,
         ): Promise<ExtensionActionResult> => {
-            return await extensionHostService.reload(
+            const result = await extensionHostService.reload(
                 authorizeFolder(event.sender.id, folderPath),
             );
+            if (result.ok) {
+                broadcastExtensionState(result.state, event.sender.id);
+            }
+            return result;
         },
     );
 
@@ -233,10 +283,14 @@ export function registerExtensionHandlers(
             extensionId: string,
             folderPath?: string | null,
         ): Promise<ExtensionActionResult> => {
-            return await extensionHostService.install(
+            const result = await extensionHostService.install(
                 extensionId,
                 authorizeFolder(event.sender.id, folderPath),
             );
+            if (result.ok) {
+                broadcastExtensionState(result.state, event.sender.id);
+            }
+            return result;
         },
     );
 
@@ -247,10 +301,14 @@ export function registerExtensionHandlers(
             extensionId: string,
             folderPath?: string | null,
         ): Promise<ExtensionActionResult> => {
-            return await extensionHostService.uninstall(
+            const result = await extensionHostService.uninstall(
                 extensionId,
                 authorizeFolder(event.sender.id, folderPath),
             );
+            if (result.ok) {
+                broadcastExtensionState(result.state, event.sender.id);
+            }
+            return result;
         },
     );
 
@@ -298,10 +356,14 @@ export function registerExtensionHandlers(
             extensionId: string,
             folderPath?: string | null,
         ): Promise<ExtensionActionResult> => {
-            return await extensionHostService.install(
+            const result = await extensionHostService.install(
                 extensionId,
                 authorizeFolder(event.sender.id, folderPath),
             );
+            if (result.ok) {
+                broadcastExtensionState(result.state, event.sender.id);
+            }
+            return result;
         },
     );
 
@@ -340,6 +402,67 @@ export function registerExtensionHandlers(
                     authorizedWorkspacePath,
                 ),
             };
+        },
+    );
+
+    ipcMain.handle(
+        EXTENSION_IPC_CHANNELS.openWindow,
+        (
+            event,
+            folderPath?: string | null,
+            intent?: ExtensionsWindowIntent,
+        ) => {
+            const authorizedFolderPath = authorizeFolder(
+                event.sender.id,
+                folderPath,
+            );
+            extensionsWindow?.openExtensionsWindow(
+                authorizedFolderPath ?? null,
+                intent,
+            );
+        },
+    );
+
+    ipcMain.handle(EXTENSION_IPC_CHANNELS.closeWindow, () => {
+        extensionsWindow?.closeExtensionsWindow();
+    });
+
+    ipcMain.handle(EXTENSION_IPC_CHANNELS.getWorkspace, () => {
+        return extensionsWindow?.getExtensionsWorkspace() ?? null;
+    });
+
+    ipcMain.handle(EXTENSION_IPC_CHANNELS.consumeIntent, () => {
+        return extensionsWindow?.consumeExtensionsIntent() ?? null;
+    });
+
+    ipcMain.handle(
+        EXTENSION_IPC_CHANNELS.requestWebview,
+        (_event, extensionId: string) => {
+            const targetWindow = BrowserWindow.getAllWindows().find(
+                (window) => {
+                    if (window.isDestroyed()) return false;
+                    if (window.webContents.isDestroyed()) return false;
+                    const surface = (
+                        window as BrowserWindow & {
+                            axonSurface?: string;
+                        }
+                    ).axonSurface;
+                    return (
+                        surface !== "settings" &&
+                        surface !== "terminal" &&
+                        surface !== "about" &&
+                        surface !== "extensions"
+                    );
+                },
+            );
+            if (!targetWindow) return false;
+            targetWindow.webContents.send(
+                EXTENSION_IPC_CHANNELS.openWebview,
+                extensionId,
+            );
+            if (targetWindow.isMinimized()) targetWindow.restore();
+            targetWindow.focus();
+            return true;
         },
     );
 }
