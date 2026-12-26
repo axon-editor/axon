@@ -245,10 +245,28 @@ export const useExtensionsBrowser = ({
                 .map(toInstalledListModel),
         [extensionState],
     );
-    const allDownloadModels = useMemo(
-        () => (marketplaceState?.items ?? []).map(toDownloadListModel),
-        [marketplaceState],
-    );
+    const allDownloadModels = useMemo(() => {
+        const installedById = new Map(
+            installedModels.map((model) => [model.id, model]),
+        );
+        return (marketplaceState?.items ?? []).map((item) => {
+            const downloadModel = toDownloadListModel(item);
+            const installedModel = installedById.get(item.id);
+            if (!installedModel) return downloadModel;
+            // Marketplace metadata only carries labels, not resolved theme
+            // tokens or icon definitions. Reuse the installed package preview
+            // so Downloads cards do not fall back to "preview after install"
+            // for packages the user already has installed.
+            return {
+                ...downloadModel,
+                installed: true,
+                enabled: installedModel.enabled,
+                lifecycle: installedModel.lifecycle,
+                themePreviews: installedModel.themePreviews,
+                iconThemePreviews: installedModel.iconThemePreviews,
+            };
+        });
+    }, [installedModels, marketplaceState]);
 
     const filterGroups = useMemo(
         () => createFilterGroups(activeTab, installedModels, allDownloadModels),

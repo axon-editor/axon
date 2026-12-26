@@ -3,9 +3,15 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ExtensionMarketplaceItem } from "../../../../shared/extensions/extensions";
+import type {
+    ExtensionMarketplaceItem,
+    ResolvedExtensionIconTheme,
+} from "../../../../shared/extensions/extensions";
 import { formatPublisher } from "./extensionModalUtils";
-import type { ExtensionSummary } from "./extensionSummaries";
+import type {
+    ExtensionSummary,
+    ExtensionThemePreview,
+} from "./extensionSummaries";
 
 // Normalized shape shared by the Installed list and the Downloads list so the
 // marketplace renders one row + one detail pane for both sources.
@@ -24,6 +30,8 @@ export interface ExtensionListModel {
     sourceLabel: string;
     contributionCount: number;
     themeLabels: string[];
+    themePreviews: ExtensionThemePreview[];
+    iconThemePreviews: ResolvedExtensionIconTheme[];
     contributionLabels: string[];
     errors: string[];
     keywords: string[];
@@ -51,6 +59,8 @@ export function toInstalledListModel(
         sourceLabel: summary.source,
         contributionCount: summary.contributionCount,
         themeLabels: summary.themeLabels,
+        themePreviews: summary.themePreviews,
+        iconThemePreviews: summary.iconThemePreviews,
         contributionLabels: [],
         errors: summary.errors,
         keywords: summary.keywords,
@@ -78,6 +88,12 @@ export function toDownloadListModel(
         sourceLabel: item.source ?? "local",
         contributionCount: 0,
         themeLabels: [],
+        themePreviews: item.themes.map((theme) => ({
+            id: theme.id,
+            label: theme.label,
+            colors: [],
+        })),
+        iconThemePreviews: [],
         contributionLabels: item.contributionLabels,
         errors: [],
         keywords: item.categories,

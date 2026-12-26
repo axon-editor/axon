@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { ExtensionListModel } from "../../lib/listingModels";
 import { ExtensionAvatar } from "../../components/list/ExtensionAvatar";
+import { ExtensionCardPreview } from "../preview/ExtensionCardPreview";
 
 interface Props {
     item: ExtensionListModel;
@@ -55,6 +56,8 @@ export const ExtensionsGalleryCard = ({
                 isHero ? "gap-4 p-5 md:flex-row md:items-start" : "gap-3 p-4"
             }`}
         >
+            <ExtensionCardPreview item={item} variant={variant} />
+
             <div className="flex min-w-0 flex-1 items-start gap-3">
                 <ExtensionAvatar
                     name={item.name}

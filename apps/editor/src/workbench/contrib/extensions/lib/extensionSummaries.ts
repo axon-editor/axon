@@ -3,7 +3,17 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ExtensionInfo } from "../../../../shared/extensions/extensions";
+import type {
+    ExtensionInfo,
+    ResolvedExtensionIconTheme,
+    ResolvedExtensionTheme,
+} from "../../../../shared/extensions/extensions";
+
+export interface ExtensionThemePreview {
+    id: string;
+    label: string;
+    colors: string[];
+}
 
 export interface ExtensionSummary {
     id: string;
@@ -20,10 +30,32 @@ export interface ExtensionSummary {
     lifecycle: ExtensionInfo["lifecycle"];
     contributionCount: number;
     themeLabels: string[];
+    themePreviews: ExtensionThemePreview[];
+    iconThemePreviews: ResolvedExtensionIconTheme[];
     errors: string[];
     hasWebview: boolean;
     keywords: string[];
 }
+
+const THEME_PREVIEW_TOKENS = [
+    "editor.background",
+    "editor.foreground",
+    "syntax.keyword",
+    "syntax.string",
+    "syntax.function",
+    "syntax.constant",
+] as const;
+
+const createThemePreview = (
+    theme: ResolvedExtensionTheme,
+): ExtensionThemePreview => ({
+    id: theme.id,
+    label: theme.label,
+    colors: THEME_PREVIEW_TOKENS.flatMap((token) => {
+        const color = theme.tokens[token];
+        return color ? [color] : [];
+    }),
+});
 
 function getContributionCount(extension: ExtensionInfo) {
     return (
@@ -58,6 +90,8 @@ export function summarizeExtension(extension: ExtensionInfo): ExtensionSummary {
         lifecycle: extension.lifecycle,
         contributionCount: getContributionCount(extension),
         themeLabels: extension.themes.map((theme) => theme.label),
+        themePreviews: extension.themes.map(createThemePreview),
+        iconThemePreviews: extension.iconThemes,
         errors: extension.errors,
         hasWebview: extension.hasWebview,
         keywords: [...(extension.categories ?? [])],
