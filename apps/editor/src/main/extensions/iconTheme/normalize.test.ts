@@ -172,6 +172,62 @@ describe("readExtensionIconTheme", () => {
         }
     });
 
+    it("imports VS Code icon themes with relative and package-root asset paths", async () => {
+        const extensionPath = fs.mkdtempSync(
+            path.join(os.tmpdir(), "axon-vscode-icon-theme-"),
+        );
+        const iconsDirectory = path.join(extensionPath, "icons");
+        fs.mkdirSync(iconsDirectory, { recursive: true });
+        for (const fileName of ["file.svg", "folder.svg", "ts.svg"]) {
+            fs.writeFileSync(path.join(iconsDirectory, fileName), "<svg/>");
+        }
+        const themePath = path.join(extensionPath, "icon-theme.json");
+        fs.writeFileSync(
+            themePath,
+            JSON.stringify({
+                file: "default-file",
+                folder: "default-folder",
+                fileExtensions: { ".TS": "typescript" },
+                fileNames: { "README.md": "typescript" },
+                folderNames: { Docs: "default-folder" },
+                languageIds: { Markdown: "typescript" },
+                iconDefinitions: {
+                    "default-file": { iconPath: "/icons/file.svg" },
+                    "default-folder": { iconPath: "icons/folder.svg" },
+                    typescript: { iconPath: "/icons/ts.svg" },
+                    escaped: { iconPath: "/../outside.svg" },
+                },
+            }),
+        );
+
+        try {
+            const theme = await readExtensionIconTheme(
+                "axon.vscode-icons",
+                "VS Code Icons",
+                {
+                    id: "vscode-icons",
+                    label: "VS Code Icons",
+                    path: "icon-theme.json",
+                },
+                themePath,
+                extensionPath,
+            );
+
+            expect(theme.fileExtensions.ts).toBe("typescript");
+            expect(theme.iconDefinitions[theme.file!]).toBe("icons/file.svg");
+            expect(theme.iconDefinitions[theme.folder!]).toBe(
+                "icons/folder.svg",
+            );
+            expect(theme.iconDefinitions.typescript).toBe("icons/ts.svg");
+            expect(theme.iconDefinitions.escaped).toBeUndefined();
+            expect(theme.fileNames["readme.md"]).toBe("typescript");
+            expect(theme.folderNames.docs).toBe("default-folder");
+            expect(theme.languageIds.markdown).toBe("typescript");
+        } finally {
+            fs.rmSync(extensionPath, { recursive: true, force: true });
+        }
+    });
+
     it("throws when no icon definitions survive validation", async () => {
         const extensionPath = fs.mkdtempSync(
             path.join(os.tmpdir(), "axon-icon-theme-empty-"),

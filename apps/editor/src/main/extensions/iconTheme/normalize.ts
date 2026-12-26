@@ -187,11 +187,91 @@ const normalizeAxonIconTheme = (
 };
 
 /**
- * Reads an Axon icon theme into the normalized shape shared by the extension
- * host and renderer. Icon paths are package relative because the renderer
- * requests asset tickets rather than touching the filesystem directly. Throws
- * when the JSON is unusable so extension discovery records a visible error
- * instead of activating a pack that paints broken icons.
+ * Converts VS Code icon definitions into package-relative asset paths. VS Code
+ * resolves relative iconPath values from the icon-theme JSON directory, while
+ * packages ported from other editors sometimes write `/icons/...` so the path
+ * is rooted at the extension package instead. Both forms stay contained inside
+ * the package before renderer code ever sees an icon.
+ */
+const resolveVSCodeIconDefinitions = (
+    rawDefinitions: unknown,
+    themeDirectory: string,
+    extensionPath: string,
+) => {
+    const definitions: Record<string, string> = {};
+    if (!isRecord(rawDefinitions)) return definitions;
+
+    for (const [iconId, rawDefinition] of Object.entries(rawDefinitions)) {
+        const iconPath =
+            typeof rawDefinition === "string"
+                ? rawDefinition
+                : isRecord(rawDefinition) &&
+                    typeof rawDefinition.iconPath === "string"
+                  ? rawDefinition.iconPath
+                  : null;
+        if (!iconPath) continue;
+
+        const rootedAtPackage = iconPath.startsWith("/");
+        const relativePath = resolveContainedAssetPath(
+            rootedAtPackage ? extensionPath : themeDirectory,
+            extensionPath,
+            rootedAtPackage ? iconPath.replace(/^\/+/, "") : iconPath,
+        );
+        if (!relativePath) continue;
+        definitions[iconId] = relativePath;
+    }
+    return definitions;
+};
+
+/**
+ * Normalizes an imported VS Code icon theme at the extension host boundary.
+ * The renderer only consumes Axon's resolved icon theme shape, just like Zed
+ * color themes are normalized before they reach the renderer. Native Axon
+ * themes avoid this adapter, but community imports can keep their original
+ * icon-theme.json contract and still participate in the same picker and
+ * resolver.
+ */
+const normalizeVSCodeIconTheme = (
+    raw: Record<string, unknown>,
+    extensionPath: string,
+    themeDirectory: string,
+): NormalizedIconThemeData => {
+    const passthroughIconId = (value: string) => value.trim() || null;
+    return {
+        name: null,
+        file: normalizeOptionalString(raw.file),
+        folder: normalizeOptionalString(raw.folder),
+        folderExpanded: normalizeOptionalString(raw.folderExpanded),
+        rootFolder: normalizeOptionalString(raw.rootFolder),
+        rootFolderExpanded: normalizeOptionalString(raw.rootFolderExpanded),
+        fileExtensions: normalizeStringMap(
+            raw.fileExtensions,
+            passthroughIconId,
+            true,
+        ),
+        fileNames: normalizeStringMap(raw.fileNames, passthroughIconId),
+        folderNames: normalizeStringMap(raw.folderNames, passthroughIconId),
+        folderNamesExpanded: normalizeStringMap(
+            raw.folderNamesExpanded,
+            passthroughIconId,
+        ),
+        languageIds: normalizeStringMap(raw.languageIds, passthroughIconId),
+        iconDefinitions: resolveVSCodeIconDefinitions(
+            raw.iconDefinitions,
+            themeDirectory,
+            extensionPath,
+        ),
+        hidesExplorerArrows: raw.hidesExplorerArrows === true,
+    };
+};
+
+/**
+ * Reads an Axon-native or imported VS Code-compatible icon theme into the
+ * normalized shape shared by the extension host and renderer. Icon paths are
+ * package relative because the renderer requests asset tickets rather than
+ * touching the filesystem directly. Throws when the JSON is unusable so
+ * extension discovery records a visible error instead of activating a pack
+ * that paints broken icons.
  */
 export const readExtensionIconTheme = async (
     extensionId: string,
@@ -208,7 +288,14 @@ export const readExtensionIconTheme = async (
         throw new Error("Icon theme JSON must be an object.");
     }
 
-    const normalized = normalizeAxonIconTheme(raw, extensionPath);
+    const themeDirectory = path.dirname(iconThemePath);
+    // VS Code themes declare iconDefinitions while Axon native themes map
+    // directly to asset files under assets.basePath. Detecting the shape here
+    // lets imported community packages keep their original JSON while the
+    // renderer still receives one resolved theme contract.
+    const normalized = isRecord(raw.iconDefinitions)
+        ? normalizeVSCodeIconTheme(raw, extensionPath, themeDirectory)
+        : normalizeAxonIconTheme(raw, extensionPath);
     // A theme with zero usable definitions would replace the visible icons
     // with broken fallbacks, so surfacing it as an extension error is clearer
     // than silently activating an empty pack.
