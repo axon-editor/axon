@@ -355,7 +355,21 @@ export async function installExtensionPackage(
         );
     }
 
-    const remoteEntry = await getRemoteRegistryEntry(extensionId);
+    let remoteEntry: ExtensionRegistryIndexEntry | null;
+    try {
+        remoteEntry = await getRemoteRegistryEntry(extensionId);
+    } catch (err) {
+        // A registry request failure is not the same as an unknown package id.
+        // Keep the fetch error visible so a transient outage does not look like
+        // the extension vanished from the registry.
+        return {
+            ok: false,
+            message: `Failed to load the Axon extension registry. ${
+                err instanceof Error ? err.message : "Unknown network error."
+            }`,
+            state: await getExtensionState(folderPath),
+        };
+    }
     if (!remoteEntry || remoteEntry.installMode !== "download") {
         return {
             ok: false,

@@ -290,13 +290,19 @@ export function toRemoteMarketplaceItems(
 }
 
 // Install resolves a remote package the same way the marketplace resolves a
-// bundled folder: by id. A cache miss re-fetches the index once so a package
-// published moments ago can install immediately without a manual refresh.
+// bundled folder: by id. Downloads already fetched and cached the same index
+// moments before the click, so reuse that entry instead of making a second
+// GitHub raw request that can hit a different CDN edge or fail transiently after
+// the list rendered. A genuine cache miss still refreshes once so a newly
+// published package is installable without a manual marketplace reload.
 export async function getRemoteRegistryEntry(
     extensionId: string,
 ): Promise<ExtensionRegistryIndexEntry | null> {
-    const index = await fetchRemoteRegistry({ forceRefresh: true }).catch(
-        () => null,
+    const cachedEntry = remoteRegistryCache?.extensions.find(
+        (entry) => entry.id === extensionId,
     );
-    return index?.extensions.find((entry) => entry.id === extensionId) ?? null;
+    if (cachedEntry) return cachedEntry;
+
+    const index = await fetchRemoteRegistry({ forceRefresh: true });
+    return index.extensions.find((entry) => entry.id === extensionId) ?? null;
 }

@@ -11,6 +11,7 @@ vi.mock("electron", () => ({
 
 import {
     fetchRemoteRegistry,
+    getRemoteRegistryEntry,
     isAllowedRemoteHost,
     normalizeRegistryEntry,
     resetRemoteRegistryCacheForTests,
@@ -191,6 +192,28 @@ describe("fetchRemoteRegistry", () => {
         await fetchRemoteRegistry({ forceRefresh: true });
 
         expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("installs from the cached registry entry when a refresh fails", async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            url: GITHUB_REGISTRY_URL,
+            headers: { get: () => null },
+            text: async () =>
+                JSON.stringify({
+                    version: 1,
+                    extensions: [registryEntry()],
+                }),
+        });
+        vi.stubGlobal("fetch", fetchMock);
+
+        await fetchRemoteRegistry();
+        fetchMock.mockRejectedValue(new Error("network offline"));
+
+        const entry = await getRemoteRegistryEntry("axon.snake");
+
+        expect(entry?.id).toBe("axon.snake");
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it("throws when GitHub responds with an error status", async () => {

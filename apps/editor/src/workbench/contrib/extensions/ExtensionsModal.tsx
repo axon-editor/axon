@@ -537,6 +537,10 @@ export default function ExtensionsModal({
                             }
                             placeholder={renderDetailPlaceholder()}
                             busy={busyAction !== null}
+                            installing={
+                                selectedModel !== null &&
+                                busyAction === `download:${selectedModel.id}`
+                            }
                             confirmingUninstall={
                                 selectedModel !== null &&
                                 confirmingUninstallId === selectedModel.id

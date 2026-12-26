@@ -5,6 +5,7 @@
 
 import {
     Download,
+    LoaderCircle,
     PackageCheck,
     Play,
     ShieldCheck,
@@ -25,6 +26,7 @@ export function ExtensionDetailPanel({
     variant,
     placeholder,
     busy,
+    installing,
     confirmingUninstall,
     onToggle,
     onRequestUninstall,
@@ -36,6 +38,7 @@ export function ExtensionDetailPanel({
     variant: "installed" | "download";
     placeholder: ReactNode;
     busy: boolean;
+    installing: boolean;
     confirmingUninstall: boolean;
     onToggle: (extensionId: string, enabled: boolean) => void;
     onRequestUninstall: (extensionId: string | null) => void;
@@ -212,13 +215,15 @@ export function ExtensionDetailPanel({
                     >
                         {item.installed ? (
                             <PackageCheck size={13} />
+                        ) : installing ? (
+                            <LoaderCircle size={13} className="animate-spin" />
                         ) : (
                             <Download size={13} />
                         )}
                         {item.installed
                             ? "Installed"
-                            : busy
-                              ? "Installing"
+                            : installing
+                              ? "Installing..."
                               : "Install"}
                     </button>
                 )}
