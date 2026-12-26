@@ -7,6 +7,45 @@
 
 ## Next
 
+## v4.4.0
+
+- Added host-owned extension APIs for previews, tabs, terminals, and agents
+  with separate contract packages, main-process hosts, validated renderer
+  routing, preload bridges, and runtime API examples.
+- Added selectable Axon-native icon themes with an Appearance picker and icon
+  previews, richer built-in Catppuccin, Minimal, and Ghosty icon packs, VS Code
+  and Zed import normalization, and storefront card previews.
+- Moved Extensions into a dedicated storefront window with a gallery, category
+  chips, featured card, full-page details, install spinners, and cached
+  registry installs when refresh fails.
+- Moved About Axon into a dedicated window with shared surface theme and glass
+  sync, renderer menu and command-palette routing, and update-notes handoff.
+- Added in-editor PDF preview with continuous page rendering, text selection,
+  search, zoom, rotation, password prompts, local asset byte-range responses,
+  native file-open routes, and agent and CLI `open_pdf` tools.
+- Added a Planning board tab with fullscreen and drawer surfaces, a pan-and-zoom
+  canvas with persisted card positions, whiteboard items, debounced auto-save,
+  undo and redo, context menus, delete confirmation, and live cross-surface sync.
+- Shared Planning and open-file tools with the CLI agent, and exposed Axon shell,
+  Planning, and board tools to OpenCode through local MCP bridges in the desktop
+  and CLI.
+- Added OpenCode usage and compaction reporting, v2 question forms, structured
+  errors, child approval routing, live model catalog refresh, background
+  subagent wakeups, and untimed event streams.
+- Expanded the CLI with `/usage`, ash overlay panels, an AXON empty state, live
+  model picker filtering, hidden raw tool cards, and quit farewell summaries.
+- Added seamless nested split editor layouts with drag drop zones, pane commands,
+  persisted split weights, per-pane Monaco view state, and independent status
+  bar settings.
+- Added LSP diagnostic pull support, shared Git change classification across
+  editor surfaces, indentation guide alignment with opt-in Prettier indentation,
+  and untitled quick new files without forced TypeScript extensions.
+- Bundled preload scripts into single CJS files, removed temporary `.axon-*`
+  files from Git status, updated npm and Go dependencies and GitHub Actions, and
+  remediated npm security advisories.
+- See the [v4.4.0 Release Notes](docs/releases/v4.4.0.md) for the included
+  commits.
+
 ## v4.3.3
 
 - Added file-level editor navigation history with back and forward shortcuts,
