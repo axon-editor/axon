@@ -265,53 +265,124 @@ const normalizeVSCodeIconTheme = (
     };
 };
 
+const extractZedAssetPath = (value: unknown) => {
+    if (typeof value === "string") return normalizeOptionalString(value);
+    if (isRecord(value)) return normalizeOptionalString(value.path);
+    return null;
+};
+
 /**
- * Reads an Axon-native or imported VS Code-compatible icon theme into the
- * normalized shape shared by the extension host and renderer. Icon paths are
- * package relative because the renderer requests asset tickets rather than
- * touching the filesystem directly. Throws when the JSON is unusable so
- * extension discovery records a visible error instead of activating a pack
- * that paints broken icons.
+ * Normalizes one Zed icon theme variant. Zed resolves icon paths from the
+ * extension package root, even when the theme JSON lives in an icon_themes
+ * subfolder, so every path passes through the same containment check before it
+ * becomes a package-relative definition id. Zed file_icons are referenced by
+ * id from file_stems and file_suffixes, while folder entries carry asset paths
+ * directly.
  */
-export const readExtensionIconTheme = async (
-    extensionId: string,
-    extensionName: string,
-    contribution: ExtensionIconThemeContribution,
-    themePath: string,
+const normalizeZedIconTheme = (
+    rawTheme: Record<string, unknown>,
     extensionPath: string,
-): Promise<ResolvedExtensionIconTheme> => {
-    const iconThemePath = resolveThemeFile(themePath);
-    const raw = JSON.parse(
-        await fs.promises.readFile(iconThemePath, "utf-8"),
-    ) as unknown;
-    if (!isRecord(raw)) {
-        throw new Error("Icon theme JSON must be an object.");
+): NormalizedIconThemeData => {
+    const iconDefinitions: Record<string, string> = {};
+    const idByAssetPath = new Map<string, string>();
+    const resolveAsset = (assetPath: string | null) => {
+        if (!assetPath) return null;
+        const relativePath = resolveContainedAssetPath(
+            extensionPath,
+            extensionPath,
+            assetPath,
+        );
+        if (!relativePath) return null;
+        const existingId = idByAssetPath.get(relativePath);
+        if (existingId) return existingId;
+        idByAssetPath.set(relativePath, relativePath);
+        iconDefinitions[relativePath] = relativePath;
+        return relativePath;
+    };
+
+    const fileIconById = new Map<string, string>();
+    if (isRecord(rawTheme.file_icons)) {
+        for (const [iconId, rawIcon] of Object.entries(rawTheme.file_icons)) {
+            const resolvedId = resolveAsset(extractZedAssetPath(rawIcon));
+            if (resolvedId) fileIconById.set(iconId, resolvedId);
+        }
+    }
+    const resolveFileIconId = (iconId: string) =>
+        fileIconById.get(iconId.trim()) ?? null;
+
+    const directoryIcons = isRecord(rawTheme.directory_icons)
+        ? rawTheme.directory_icons
+        : {};
+    const folderIcon =
+        resolveAsset(extractZedAssetPath(directoryIcons.collapsed)) ??
+        resolveAsset(extractZedAssetPath(directoryIcons.expanded));
+    const folderExpandedIcon =
+        resolveAsset(extractZedAssetPath(directoryIcons.expanded)) ??
+        folderIcon;
+
+    const folderNames: Record<string, string> = {};
+    const folderNamesExpanded: Record<string, string> = {};
+    if (isRecord(rawTheme.named_directory_icons)) {
+        for (const [name, rawIcon] of Object.entries(
+            rawTheme.named_directory_icons,
+        )) {
+            const normalizedName = name.trim().toLowerCase();
+            if (!normalizedName || !isRecord(rawIcon)) continue;
+            const collapsed = resolveAsset(
+                extractZedAssetPath(rawIcon.collapsed),
+            );
+            const expanded = resolveAsset(
+                extractZedAssetPath(rawIcon.expanded),
+            );
+            if (collapsed) folderNames[normalizedName] = collapsed;
+            if (expanded) {
+                folderNamesExpanded[normalizedName] = expanded;
+            } else if (collapsed) {
+                folderNamesExpanded[normalizedName] = collapsed;
+            }
+        }
     }
 
-    const themeDirectory = path.dirname(iconThemePath);
-    // VS Code themes declare iconDefinitions while Axon native themes map
-    // directly to asset files under assets.basePath. Detecting the shape here
-    // lets imported community packages keep their original JSON while the
-    // renderer still receives one resolved theme contract.
-    const normalized = isRecord(raw.iconDefinitions)
-        ? normalizeVSCodeIconTheme(raw, extensionPath, themeDirectory)
-        : normalizeAxonIconTheme(raw, extensionPath);
-    // A theme with zero usable definitions would replace the visible icons
-    // with broken fallbacks, so surfacing it as an extension error is clearer
-    // than silently activating an empty pack.
+    return {
+        name: normalizeOptionalString(rawTheme.name),
+        file: resolveAsset(
+            extractZedAssetPath(
+                isRecord(rawTheme.file_icons)
+                    ? rawTheme.file_icons.default
+                    : null,
+            ),
+        ),
+        folder: folderIcon,
+        folderExpanded: folderExpandedIcon,
+        rootFolder: folderIcon,
+        rootFolderExpanded: folderExpandedIcon,
+        fileExtensions: normalizeStringMap(
+            rawTheme.file_suffixes,
+            resolveFileIconId,
+            true,
+        ),
+        fileNames: normalizeStringMap(rawTheme.file_stems, resolveFileIconId),
+        folderNames,
+        folderNamesExpanded,
+        languageIds: {},
+        iconDefinitions,
+        hidesExplorerArrows: rawTheme.hidesExplorerArrows === true,
+    };
+};
+
+const createResolvedIconTheme = (
+    extensionId: string,
+    extensionName: string,
+    id: string,
+    label: string,
+    normalized: NormalizedIconThemeData,
+): ResolvedExtensionIconTheme => {
     if (Object.keys(normalized.iconDefinitions).length === 0) {
         throw new Error("Icon theme contains no usable icon definitions.");
     }
-
-    const contributionId = normalizeOptionalString(contribution.id);
-    const contributionLabel = normalizeOptionalString(contribution.label);
     return {
-        id: contributionId ?? contributionLabel ?? `${extensionId}-icons`,
-        label:
-            contributionLabel ??
-            normalized.name ??
-            contributionId ??
-            extensionName,
+        id,
+        label,
         extensionId,
         extensionName,
         file: normalized.file,
@@ -327,4 +398,72 @@ export const readExtensionIconTheme = async (
         iconDefinitions: normalized.iconDefinitions,
         hidesExplorerArrows: normalized.hidesExplorerArrows,
     };
+};
+
+/**
+ * Reads an Axon-native, VS Code-compatible, or Zed icon theme into the
+ * normalized shape shared by the extension host and renderer. Zed collections
+ * can contain dark and light variants in one file, so this returns every
+ * resolved variant instead of forcing the manifest to duplicate paths. Icon
+ * paths are package relative because the renderer requests asset tickets
+ * rather than touching the filesystem directly. Throws when the JSON is
+ * unusable so extension discovery records a visible error instead of
+ * activating a pack that paints broken icons.
+ */
+export const readExtensionIconThemes = async (
+    extensionId: string,
+    extensionName: string,
+    contribution: ExtensionIconThemeContribution,
+    themePath: string,
+    extensionPath: string,
+): Promise<ResolvedExtensionIconTheme[]> => {
+    const iconThemePath = resolveThemeFile(themePath);
+    const raw = JSON.parse(
+        await fs.promises.readFile(iconThemePath, "utf-8"),
+    ) as unknown;
+    if (!isRecord(raw)) {
+        throw new Error("Icon theme JSON must be an object.");
+    }
+
+    const contributionId = normalizeOptionalString(contribution.id);
+    const contributionLabel = normalizeOptionalString(contribution.label);
+    const baseId =
+        contributionId ?? contributionLabel ?? `${extensionId}-icons`;
+
+    if (Array.isArray(raw.themes)) {
+        const zedThemes = raw.themes.filter(isRecord);
+        if (zedThemes.length === 0) {
+            throw new Error("Icon theme JSON contains no themes.");
+        }
+        return zedThemes.map((zedTheme, index) => {
+            const normalized = normalizeZedIconTheme(zedTheme, extensionPath);
+            const id =
+                zedThemes.length === 1 ? baseId : `${baseId}-${index + 1}`;
+            return createResolvedIconTheme(
+                extensionId,
+                extensionName,
+                id,
+                normalized.name ?? contributionLabel ?? baseId ?? extensionName,
+                normalized,
+            );
+        });
+    }
+
+    const themeDirectory = path.dirname(iconThemePath);
+    // VS Code themes declare iconDefinitions while Axon native themes map
+    // directly to asset files under assets.basePath. Detecting the shape here
+    // lets imported community packages keep their original JSON while the
+    // renderer still receives one resolved theme contract.
+    const normalized = isRecord(raw.iconDefinitions)
+        ? normalizeVSCodeIconTheme(raw, extensionPath, themeDirectory)
+        : normalizeAxonIconTheme(raw, extensionPath);
+    return [
+        createResolvedIconTheme(
+            extensionId,
+            extensionName,
+            baseId,
+            contributionLabel ?? normalized.name ?? baseId ?? extensionName,
+            normalized,
+        ),
+    ];
 };

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { readExtensionIconTheme } from "./normalize";
+import { readExtensionIconThemes } from "./normalize";
 
 const builtinIconsRoot = path.resolve(
     process.cwd(),
@@ -42,7 +42,7 @@ const builtinPacks = [
     },
 ] as const;
 
-describe("readExtensionIconTheme", () => {
+describe("readExtensionIconThemes", () => {
     it.each(builtinPacks)(
         "loads the bundled $label pack with every referenced asset present",
         async ({
@@ -53,7 +53,7 @@ describe("readExtensionIconTheme", () => {
             folder,
         }) => {
             const extensionPath = path.join(builtinIconsRoot, folder);
-            const theme = await readExtensionIconTheme(
+            const [theme] = await readExtensionIconThemes(
                 extensionId,
                 extensionName,
                 {
@@ -137,7 +137,7 @@ describe("readExtensionIconTheme", () => {
         );
 
         try {
-            const theme = await readExtensionIconTheme(
+            const [theme] = await readExtensionIconThemes(
                 "axon.native-icons",
                 "Native Icons",
                 { path: "./icons/theme.json" },
@@ -201,7 +201,7 @@ describe("readExtensionIconTheme", () => {
         );
 
         try {
-            const theme = await readExtensionIconTheme(
+            const [theme] = await readExtensionIconThemes(
                 "axon.vscode-icons",
                 "VS Code Icons",
                 {
@@ -228,6 +228,96 @@ describe("readExtensionIconTheme", () => {
         }
     });
 
+    it("imports every Zed icon theme variant from one collection", async () => {
+        const extensionPath = fs.mkdtempSync(
+            path.join(os.tmpdir(), "axon-zed-icon-theme-"),
+        );
+        const darkDirectory = path.join(extensionPath, "icons", "dark");
+        const lightDirectory = path.join(extensionPath, "icons", "light");
+        fs.mkdirSync(darkDirectory, { recursive: true });
+        fs.mkdirSync(lightDirectory, { recursive: true });
+        for (const directory of [darkDirectory, lightDirectory]) {
+            for (const fileName of ["file.svg", "folder.svg", "ts.svg"]) {
+                fs.writeFileSync(path.join(directory, fileName), "<svg/>");
+            }
+        }
+        const themePath = path.join(
+            extensionPath,
+            "icon_themes",
+            "air-icons.json",
+        );
+        fs.mkdirSync(path.dirname(themePath), { recursive: true });
+        fs.writeFileSync(
+            themePath,
+            JSON.stringify({
+                name: "Air Icons",
+                themes: ["dark", "light"].map((appearance) => ({
+                    name: `Air Icons ${appearance}`,
+                    appearance,
+                    directory_icons: {
+                        collapsed: `./icons/${appearance}/folder.svg`,
+                        expanded: `./icons/${appearance}/folder.svg`,
+                    },
+                    named_directory_icons: {
+                        src: {
+                            collapsed: `./icons/${appearance}/folder.svg`,
+                            expanded: `./icons/${appearance}/folder.svg`,
+                        },
+                    },
+                    file_icons: {
+                        default: {
+                            path: `./icons/${appearance}/file.svg`,
+                        },
+                        typescript: {
+                            path: `./icons/${appearance}/ts.svg`,
+                        },
+                    },
+                    file_stems: { "package.json": "typescript" },
+                    file_suffixes: { ".TS": "typescript" },
+                })),
+            }),
+        );
+
+        try {
+            const themes = await readExtensionIconThemes(
+                "axon.air-icons",
+                "Air Icons",
+                {
+                    id: "air-icons",
+                    label: "Air Icons",
+                    path: "icon_themes/air-icons.json",
+                },
+                themePath,
+                extensionPath,
+            );
+
+            expect(themes).toHaveLength(2);
+            expect(themes.map((theme) => theme.label)).toEqual([
+                "Air Icons dark",
+                "Air Icons light",
+            ]);
+            expect(themes.map((theme) => theme.id)).toEqual([
+                "air-icons-1",
+                "air-icons-2",
+            ]);
+            expect(themes[0].fileExtensions.ts).toBe("icons/dark/ts.svg");
+            expect(themes[0].iconDefinitions[themes[0].file!]).toBe(
+                "icons/dark/file.svg",
+            );
+            expect(themes[0].iconDefinitions[themes[0].folder!]).toBe(
+                "icons/dark/folder.svg",
+            );
+            expect(themes[0].iconDefinitions[themes[0].folderNames.src]).toBe(
+                "icons/dark/folder.svg",
+            );
+            expect(themes[1].iconDefinitions[themes[1].file!]).toBe(
+                "icons/light/file.svg",
+            );
+        } finally {
+            fs.rmSync(extensionPath, { recursive: true, force: true });
+        }
+    });
+
     it("throws when no icon definitions survive validation", async () => {
         const extensionPath = fs.mkdtempSync(
             path.join(os.tmpdir(), "axon-icon-theme-empty-"),
@@ -247,7 +337,7 @@ describe("readExtensionIconTheme", () => {
 
         try {
             await expect(
-                readExtensionIconTheme(
+                readExtensionIconThemes(
                     "axon.empty-icons",
                     "Empty Icons",
                     { path: "./icon-theme.json" },

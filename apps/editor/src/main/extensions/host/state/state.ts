@@ -20,7 +20,7 @@ import {
     resolveExtensionPath,
 } from "../../paths";
 import { readExtensionTheme } from "../../themeNormalizer";
-import { readExtensionIconTheme } from "../../iconTheme/normalize";
+import { readExtensionIconThemes } from "../../iconTheme/normalize";
 import {
     AVAILABLE_EXTENSION_ACTIVATION_EVENTS,
     getExtensionActivationReason,
@@ -230,7 +230,7 @@ const readIconThemes = async (
     const iconThemeResults = await Promise.all(
         contributions.map(async (iconTheme) => {
             try {
-                return await readExtensionIconTheme(
+                return await readExtensionIconThemes(
                     manifest.id,
                     manifest.name,
                     iconTheme,
@@ -245,14 +245,11 @@ const readIconThemes = async (
                             : "failed to load icon theme"
                     }`,
                 );
-                return null;
+                return [];
             }
         }),
     );
-    return iconThemeResults.filter(
-        (iconTheme): iconTheme is NonNullable<typeof iconTheme> =>
-            iconTheme !== null,
-    );
+    return iconThemeResults.flat();
 };
 
 export async function loadExtensionFromPath(
