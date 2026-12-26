@@ -57,7 +57,6 @@ interface AppCommandRunnerOptions {
     setExtensionState: StateSetter<ExtensionState>;
     terminalOpen: boolean;
     updateAvailable: boolean | undefined;
-    setAboutOpen: StateSetter<boolean>;
     setAgentActionRequest: StateSetter<AgentActionRequest | null>;
     setAgentSidebarOpen: StateSetter<boolean>;
     setBottomPanelOpen: StateSetter<boolean>;
@@ -110,7 +109,6 @@ export function useAppCommandRunner({
     setExtensionState,
     terminalOpen,
     updateAvailable,
-    setAboutOpen,
     setAgentActionRequest,
     setAgentSidebarOpen,
     setBottomPanelOpen,
@@ -292,7 +290,7 @@ export function useAppCommandRunner({
 
             switch (runnableCommand) {
                 case AXON_COMMANDS.ABOUT:
-                    setAboutOpen(true);
+                    void window.axon.openAboutWindow?.();
                     break;
                 case AXON_COMMANDS.NEW_FILE:
                     void handleNewFile();
@@ -606,7 +604,6 @@ export function useAppCommandRunner({
             terminalOpen,
             updateAvailable,
             tryOpenExtensionWebview,
-            setAboutOpen,
             setAgentActionRequest,
             setAgentSidebarOpen,
             setBottomPanelOpen,

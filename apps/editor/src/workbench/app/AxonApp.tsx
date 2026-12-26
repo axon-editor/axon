@@ -126,7 +126,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     const [extensionViewOpenId, setExtensionViewOpenId] = useState<
         string | null
     >(null);
-    const [aboutOpen, setAboutOpen] = useState(false);
     const [updateModalOpen, setUpdateModalOpen] = useState(false);
     const [folderPickerIntent, setFolderPickerIntent] =
         useState<FolderPickerIntent | null>(null);
@@ -726,7 +725,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         setExtensionState,
         terminalOpen,
         updateAvailable: updateInfo?.updateAvailable,
-        setAboutOpen,
         setAgentActionRequest,
         setAgentSidebarOpen,
         setBottomPanelOpen,
@@ -937,7 +935,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         workspaceIndex,
         workspaceTrustPromptPath,
         zenMode,
-        setAboutOpen,
         setAgentSidebarOpen,
         setBottomPanelOpen,
         setBottomPanelTab,
@@ -969,7 +966,6 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         setZenMode,
         setCursorInfo,
         appendOutput,
-        aboutOpen,
         refreshGitStatus,
         canGoBack,
         canGoForward,

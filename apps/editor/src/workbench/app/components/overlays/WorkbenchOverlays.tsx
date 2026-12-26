@@ -37,9 +37,6 @@ const TaskRunnerModal = React.lazy(
 const LanguageToolsModal = React.lazy(
     () => import("@axon-builtin-language-tools/LanguageToolsModal"),
 );
-const AboutModal = React.lazy(
-    () => import("../../../../renderer/shared/components/modals/AboutModal"),
-);
 const WorkspaceOverviewModal = React.lazy(
     () =>
         import(
@@ -61,7 +58,6 @@ const ExtensionViewModal = React.lazy(
 
 export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
     const {
-        aboutOpen,
         activeFileSymbols,
         activePane,
         activeRootId,
@@ -94,7 +90,6 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
         refreshGitStatus,
         runCommand,
         searchContribution,
-        setAboutOpen,
         setBottomPanelOpen,
         setBottomPanelTab,
         setDiffFilePath,
@@ -297,14 +292,6 @@ export default function WorkbenchOverlays(props: AxonWorkbenchLayoutProps) {
                         extensionState={extensionState}
                         viewId={extensionViewOpenId}
                         onClose={() => setExtensionViewOpenId(null)}
-                    />
-                )}
-
-                {aboutOpen && (
-                    <AboutModal
-                        updateInfo={updateInfo}
-                        onOpenUpdatePage={() => setUpdateModalOpen(true)}
-                        onClose={() => setAboutOpen(false)}
                     />
                 )}
 

@@ -141,6 +141,10 @@ export function createAboutWindow(deps: AboutWindowDependencies) {
         return aboutWindow;
     }
 
+    ipcMain.handle("about:openWindow", () => {
+        openAboutWindow();
+    });
+
     ipcMain.handle("about:openUpdateNotes", (event) => {
         if (event.sender.id !== aboutWindow?.webContents.id) return false;
 
@@ -153,6 +157,7 @@ export function createAboutWindow(deps: AboutWindowDependencies) {
             const surface = (candidate as AboutWindow).axonSurface;
             return (
                 surface !== "settings" &&
+                surface !== "extensions" &&
                 surface !== "terminal" &&
                 surface !== ABOUT_WINDOW_SURFACE
             );

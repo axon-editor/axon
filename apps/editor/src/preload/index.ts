@@ -757,6 +757,8 @@ contextBridge.exposeInMainWorld("axon", {
         ipcRenderer.invoke("app:installUpdate"),
     openUpdatePage: (releaseUrl?: string) =>
         ipcRenderer.invoke("app:openUpdatePage", releaseUrl),
+    openAboutWindow: (): Promise<void> =>
+        ipcRenderer.invoke("about:openWindow"),
     openExternalLink: (href: string): Promise<void> =>
         ipcRenderer.invoke("shell:openExternal", href),
     getHtmlPreviewTarget: (

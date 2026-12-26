@@ -729,6 +729,7 @@ declare global {
             openUpdatePage: (releaseUrl?: string) => Promise<void>;
             // Present only in the dedicated About window preload; routes the update
             // button to an editor window that owns the install modal.
+            openAboutWindow?: () => Promise<void>;
             openUpdateNotes?: () => Promise<boolean>;
             openExternalLink: (href: string) => Promise<void>;
             getHtmlPreviewTarget: (

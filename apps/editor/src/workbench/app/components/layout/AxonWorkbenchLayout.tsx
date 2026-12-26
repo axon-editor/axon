@@ -128,7 +128,6 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         workspaceContext,
         workspaceTrusted,
         zenMode,
-        setAboutOpen,
         setAgentSidebarOpen,
         setBottomPanelOpen,
         setBottomPanelTab,
@@ -555,7 +554,9 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                                                 AXON_COMMANDS.OPEN_EXTENSIONS,
                                             )
                                         }
-                                        onAbout={() => setAboutOpen(true)}
+                                        onAbout={() => {
+                                            void window.axon.openAboutWindow?.();
+                                        }}
                                         updateInfo={updateInfo}
                                         updateInstallState={updateInstallState}
                                         onOpenUpdate={() =>
