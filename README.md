@@ -22,8 +22,9 @@ and Monaco workbench with a Go core, language-server intelligence, a built-in
 terminal, source control, and an agent that can plan and run workbench actions
 after you approve them.
 
-> **Status:** Axon is under active development. macOS builds are unsigned; see
-> [Opening an unsigned build on macOS](#opening-an-unsigned-build-on-macos).
+> **Status:** Axon is under active development. macOS builds are ad-hoc signed
+> but not Developer ID signed or notarized; see
+> [Opening an ad-hoc signed build on macOS](#opening-an-ad-hoc-signed-build-on-macos).
 
 ## Preview
 
@@ -73,10 +74,12 @@ Download the latest build from
 If macOS says the app is not supported, the downloaded build probably does not
 match your CPU architecture.
 
-### Opening an unsigned build on macOS
+### Opening an ad-hoc signed build on macOS
 
-Axon is a personal-use project and is not signed with an Apple Developer ID, so
-macOS quarantines the downloaded build and blocks it on first launch. The exact
+Axon is a personal-use project. macOS builds are ad-hoc signed so the bundle
+identifier and Info.plist bind to the app for consistent TCC permission prompts,
+but they are not signed with an Apple Developer ID or notarized, so macOS
+quarantines the downloaded build and blocks it on first launch. The exact
 wording differs by macOS version and processor, but every variant means the same
 thing and none of them indicate a corrupt download:
 
@@ -85,7 +88,7 @@ thing and none of them indicate a corrupt download:
   developer", with only Cancel available.
 
 Choose **Cancel** rather than moving the app to the Trash, then allow it from
-System Settings, which always works on an unsigned build:
+System Settings, which always works on an ad-hoc signed build:
 
 1. Open System Settings.
 2. Go to Privacy & Security.
@@ -103,10 +106,10 @@ You only do this once per install. Later launches are unaffected.
 
 ### Updates
 
-Axon checks GitHub Releases for newer versions. On unsigned macOS builds,
+Axon checks GitHub Releases for newer versions. On ad-hoc signed macOS builds,
 fully automatic replacement and relaunch are best-effort because Gatekeeper
-expects a signed and notarized app. The reliable path is to download the correct
-release artifact and replace the old app manually. See the
+expects a Developer ID signed and notarized app. The reliable path is to
+download the correct release artifact and replace the old app manually. See the
 [Update Guide](docs/UPDATES.md).
 
 Windows and Linux builds are not affected by Apple notarization, but each

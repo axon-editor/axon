@@ -3,15 +3,17 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// electron-builder mac afterSign hook. electron-builder already deep-signs the
-// nested AxonFinderSync.appex when it signs the app, so this hook does not
-// re-sign anything; it only verifies that the extension actually landed in
-// Contents/PlugIns inside the finished bundle and that it still advertises
-// itself as a valid Finder Sync extension. A silent packaging regression here
-// would ship an app whose Finder toggle cannot work, so malformed extensions
-// fail the build. A missing extension only warns: `pack` and the all-platform
-// `dist` commands run on macOS without the mac dist scripts' Swift build step,
-// and failing those convenience paths helps nobody.
+// electron-builder mac afterSign hook. The app is ad-hoc signed so Info.plist
+// and the bundle identifier are bound into the code signature; without that
+// binding macOS TCC treats Axon as a nameless Electron build and forgets
+// permission grants across launches or updates. The Finder Sync appex is signed
+// separately by build-finder-extension, so this hook verifies both the main app
+// signature identity and the extension that landed in Contents/PlugIns. A silent
+// regression here would ship an app whose Finder toggle or Documents permission
+// prompt behaves unpredictably, so malformed signatures fail the build. A
+// missing extension only warns: `pack` and the all-platform `dist` commands run
+// on macOS without the mac dist scripts' Swift build step, and failing those
+// convenience paths helps nobody.
 
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -24,13 +26,70 @@ export default async function afterSign(context) {
   if (electronPlatformName !== "darwin") return;
 
   const productName = context.packager.appInfo.productName;
+  const appPath = path.join(appOutDir, `${productName}.app`);
   const appexPath = path.join(
-    appOutDir,
-    `${productName}.app`,
+    appPath,
     "Contents",
     "PlugIns",
     EXTENSION_NAME,
   );
+
+  const appPlistResult = spawnSync(
+    "xcrun",
+    ["plutil", "-convert", "json", "-o", "-", path.join(appPath, "Contents", "Info.plist")],
+    { encoding: "utf8" },
+  );
+  if (appPlistResult.status !== 0) {
+    throw new Error(
+      `[after-sign-finder-extension] Failed to read ${productName}.app Info.plist`,
+    );
+  }
+  const appInfo = JSON.parse(appPlistResult.stdout);
+  const expectedIdentifier =
+    typeof appInfo?.CFBundleIdentifier === "string"
+      ? appInfo.CFBundleIdentifier
+      : "";
+  if (!expectedIdentifier) {
+    throw new Error(
+      `[after-sign-finder-extension] ${productName}.app has no CFBundleIdentifier`,
+    );
+  }
+
+  const signatureDetails = spawnSync(
+    "codesign",
+    ["-d", "--verbose=2", appPath],
+    { encoding: "utf8" },
+  );
+  if (signatureDetails.status !== 0) {
+    throw new Error(
+      `[after-sign-finder-extension] Failed to read ${productName}.app signature`,
+    );
+  }
+  const details = `${signatureDetails.stdout}\n${signatureDetails.stderr}`;
+  const identifierMatch = /^Identifier=(.+)$/m.exec(details);
+  const identifier = identifierMatch?.[1]?.trim() ?? "";
+  if (identifier !== expectedIdentifier) {
+    throw new Error(
+      `[after-sign-finder-extension] ${productName}.app signature identifier is ` +
+        `"${identifier}", expected "${expectedIdentifier}"`,
+    );
+  }
+  if (!/^Info\.plist entries=\d+$/m.test(details)) {
+    throw new Error(
+      `[after-sign-finder-extension] ${productName}.app signature is not bound to Info.plist`,
+    );
+  }
+
+  const appVerify = spawnSync(
+    "codesign",
+    ["--verify", "--deep", "--strict", appPath],
+    { stdio: "inherit" },
+  );
+  if (appVerify.status !== 0) {
+    throw new Error(
+      `[after-sign-finder-extension] ${productName}.app signature is invalid`,
+    );
+  }
 
   if (!existsSync(appexPath)) {
     console.warn(

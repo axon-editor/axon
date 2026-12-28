@@ -616,6 +616,8 @@
     "afterSign": "scripts/packaging/after-sign-finder-extension.mjs",
     "mac": {
       "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false,
       "target": [
         "dmg",
         "zip"

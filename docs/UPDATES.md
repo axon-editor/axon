@@ -10,29 +10,30 @@ new release, show update state, and guide the user to the correct artifact.
 
 ## Why Updates Are Not Always Fully Automatic
 
-Axon is currently a personal-use app and macOS builds are not signed or
-notarized with an Apple Developer certificate.
+Axon is currently a personal-use app. macOS builds are ad-hoc signed so the
+bundle identifier and Info.plist bind to the app for consistent TCC permission
+prompts, but they are not signed with an Apple Developer ID or notarized.
 
 That matters because macOS protects app replacement and relaunch flows with
-Gatekeeper. Electron's smooth update path works best when the app is signed,
-notarized, and distributed consistently. Without that certificate chain, macOS
-can allow a manually opened app while still blocking or interrupting automatic
-replacement/relaunch behavior.
+Gatekeeper. Electron's smooth update path works best when the app is Developer
+ID signed, notarized, and distributed consistently. Without that certificate
+chain, macOS can allow a manually opened app while still blocking or
+interrupting automatic replacement/relaunch behavior.
 
 So Axon treats in-app updating as best-effort:
 
 - The app can detect that a release exists.
 - The app can show update state and release notes.
 - The app can point to the right GitHub release.
-- Manual download/replacement remains the reliable path for unsigned macOS
-  builds.
+- Manual download/replacement remains the reliable path for ad-hoc signed
+  macOS builds.
 
 This is not a Windows/Linux signing limitation in the same way, but each
 platform package still needs testing before a release is treated as stable.
 
 The same missing certificate also blocks the first launch of a freshly
 downloaded macOS build, because the download arrives quarantined. See
-[Opening an unsigned build on macOS](../README.md#opening-an-unsigned-build-on-macos)
+[Opening an ad-hoc signed build on macOS](../README.md#opening-an-ad-hoc-signed-build-on-macos)
 in the README for the exact dialog wording and how to allow the app.
 
 ## Release Workflow
