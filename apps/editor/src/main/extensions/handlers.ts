@@ -8,6 +8,7 @@ import { BrowserWindow, ipcMain, shell, webContents } from "electron";
 import {
     AGENT_API_IPC_CHANNELS,
     EXTENSION_IPC_CHANNELS,
+    GIT_API_IPC_CHANNELS,
     TABS_IPC_CHANNELS,
     TERMINAL_API_IPC_CHANNELS,
     WORKSPACE_API_IPC_CHANNELS,
@@ -39,6 +40,10 @@ import {
     configureWorkspaceHost,
     createWorkspaceHost,
 } from "../workspace/api/host/workspaceHost";
+import {
+    configureGitHost,
+    createGitHost,
+} from "../git/api/host/gitHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -166,6 +171,23 @@ export function registerExtensionHandlers(
         // File watcher events are delivered only to extension listeners that
         // registered for this renderer window.
         workspaceHost.handleEvent(event.sender.id, payload);
+    });
+
+    const gitHost = createGitHost({
+        sendToRenderer: (rendererId, request) => {
+            // Git UI state and the preload Git bridges live in the window that
+            // invoked the extension, so each request targets that window only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(GIT_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureGitHost(gitHost);
+    ipcMain.on(GIT_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps stale Git responses from resolving a request
+        // that belongs to another window.
+        gitHost.handleResult(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

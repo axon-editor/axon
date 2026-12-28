@@ -665,6 +665,7 @@
     "@axon/agent-api": "file:../../packages/agent-api",
     "@axon/config": "file:../../packages/config",
     "@axon/extension-api": "file:../../packages/extension-api",
+    "@axon/git-api": "file:../../packages/git-api",
     "@axon/ipc": "file:../../packages/ipc",
     "@axon/previews-api": "file:../../packages/previews-api",
     "@axon/protocol": "file:../../packages/protocol",

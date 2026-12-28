@@ -17,6 +17,7 @@ import type { TabsHostRequest } from "../../../../../shared/tabs/tabs";
 import type { TerminalApiHostRequest } from "../../../../../shared/terminal/terminalApi";
 import type { AgentApiHostRequest } from "../../../../../shared/agent/agentApi";
 import type { WorkspaceApiHostRequest } from "../../../../../shared/workspace/extensionApi/workspaceApi";
+import type { GitApiHostRequest } from "../../../../../shared/git/extensionApi/gitApi";
 import {
     configureExtensionPreviewHost,
     createExtensionPreviewHost,
@@ -37,6 +38,7 @@ import {
     configureWorkspaceHost,
     createWorkspaceHost,
 } from "../../../../workspace/api/host/workspaceHost";
+import { configureGitHost, createGitHost } from "../../../../git/api/host/gitHost";
 import {
     activateRuntimeExtension,
     deactivateRuntimeExtension,
@@ -101,6 +103,7 @@ beforeEach(() => {
     configureTerminalHost(null);
     configureAgentHost(null);
     configureWorkspaceHost(null);
+    configureGitHost(null);
     // runtimeHost loads extension entrypoints with CommonJS require because the
     // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
     // test-scoped require implementation for the fixture extension.
@@ -116,6 +119,7 @@ afterEach(async () => {
     configureTerminalHost(null);
     configureAgentHost(null);
     configureWorkspaceHost(null);
+    configureGitHost(null);
     delete (globalThis as { __workspaceEvents?: unknown }).__workspaceEvents;
     vi.unstubAllGlobals();
     for (const directoryPath of tempPaths.splice(0)) {
@@ -466,5 +470,84 @@ describe("runtime extension previews", () => {
             (globalThis as { __workspaceEvents?: unknown[] })
                 .__workspaceEvents,
         ).toEqual([event]);
+    });
+
+    it("routes Git queries and UI opens through the Git host", async () => {
+        const extensionPath = createTempDirectory("axon-extension-git-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.gitStatus", (request) => api.git.getStatus(request)),',
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.gitOpenDiff", (request) => api.git.openDiff(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const requests: GitApiHostRequest[] = [];
+        const gitHost = createGitHost({
+            sendToRenderer: (rendererId, request) => {
+                expect(rendererId).toBe(RENDERER_ID);
+                requests.push(request);
+                queueMicrotask(() => {
+                    gitHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result:
+                            request.operation === "getStatus"
+                                ? {
+                                      ok: true,
+                                      message: "Loaded status.",
+                                      status: {
+                                          isRepository: true,
+                                          root: "/workspace",
+                                          branch: "main",
+                                          changes: [],
+                                          ignoredPaths: [],
+                                      },
+                                  }
+                                : {
+                                      ok: true,
+                                      message: "Opened diff.",
+                                  },
+                    });
+                });
+                return true;
+            },
+        });
+        configureGitHost(gitHost);
+
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        await expect(
+            executeRuntimeCommand(
+                "test.gitStatus",
+                [{}],
+                RENDERER_ID,
+            ),
+        ).resolves.toEqual({
+            isRepository: true,
+            root: "/workspace",
+            branch: "main",
+            changes: [],
+            ignoredPaths: [],
+        });
+        await expect(
+            executeRuntimeCommand(
+                "test.gitOpenDiff",
+                [{ filePath: "src/app.ts" }],
+                RENDERER_ID,
+            ),
+        ).resolves.toEqual({ ok: true, message: "Opened diff." });
+        expect(requests.map((request) => request.operation)).toEqual([
+            "getStatus",
+            "openDiff",
+        ]);
+        expect(requests[1]).toMatchObject({
+            operation: "openDiff",
+            request: { filePath: "src/app.ts" },
+        });
     });
 });

@@ -21,6 +21,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/terminal-api` | Terminal profiles, sessions, input, resize, exit, and event contract |
 | `@axon/agent-api` | Host agent open, message, cancel, conversation metadata, tool, and event contract |
 | `@axon/workspace-api` | Workspace roots, files, search, index, watchers, and index provider contract |
+| `@axon/git-api` | Git status, diffs, history, graph, branches, stashes, conflicts, worktrees, actions, and UI opens |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -66,6 +67,7 @@ It currently covers:
 | Agent API | `@axon/agent-api`, `extensions/builtin/agent`, main AI handlers | Chat sidebar, conversation persistence, tool cards, tool approval, extension tools, UI tool execution, planning tools |
 | Terminal API | `@axon/terminal-api`, terminal workbench, `platform/terminal`, PTY host | Terminal tabs, profiles, host-managed extension sessions, xterm rendering, websocket transport, replay and acknowledgements |
 | Workspace API | `@axon/workspace-api`, workspace host, sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks, and host-routed extension workspace operations |
+| Git extension API | `@axon/git-api`, Git host, Git extension and main Git handlers | Repository queries, mutations, and host-owned Source Control, diff, graph, and history UI opens |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -93,7 +95,7 @@ of defining every capability itself:
 | Terminal API | `packages/terminal-api` | Profiles, session creation, input, resize, kill, events |
 | Agent API | `packages/agent-api` | Agent open, prompts, cancellation, conversation metadata, extension tools, events |
 | Workspace API | `packages/workspace-api` | Files, search, roots, indexing, watchers |
-| Git API | future `packages/git-api` | Status, diff, history, branches, actions |
+| Git API | `packages/git-api` | Status, diff, history, branches, actions, Git UI opens |
 | Settings API | future `packages/settings-api` | Read, update, preview settings |
 | Tasks API | future `packages/tasks-api` | Providers and task runs |
 | Testing API | future `packages/testing-api` | Discovery, runs, events |
@@ -105,9 +107,10 @@ of defining every capability itself:
 
 `AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
 `api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
-`@axon/terminal-api`, `api.agents` typed from `@axon/agent-api`, and
-`api.workspace` typed from `@axon/workspace-api`. None of those capability
-request types live in `@axon/extension-api`.
+`@axon/terminal-api`, `api.agents` typed from `@axon/agent-api`,
+`api.workspace` typed from `@axon/workspace-api`, and `api.git` typed from
+`@axon/git-api`. None of those capability request types live in
+`@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -494,3 +497,67 @@ context.subscriptions.push(
 - `registerWorkspaceIndexProvider` keeps the existing provider registration
   contract for runtime diagnostics. Provider execution still waits on the
   isolated extension-host process.
+
+## Host-Owned Git
+
+### Contract
+
+`@axon/git-api` exports `GitRegistry` with requests using an optional
+`rootPath` that defaults to the active workspace root:
+
+- `getStatus`, `getDiff`, `getFileBase`, `getBlame`, `getHistory`,
+  `getCommitDetail`, `getCommitDiff`, and `getGraph`
+- `runAction` and `commit`
+- `listBranches` and `runBranchAction`
+- `listStashes` and `runStashAction`
+- `listConflicts` and `resolveConflict`
+- `listWorktrees` and `runWorktreeAction`
+- `openSourceControl`, `openDiff`, `openGraph`, and `openHistory`
+
+`openDiff` takes an optional `filePath`. Omitting it compares the active
+file-backed editor tab through the same helper the command palette uses.
+
+### Example
+
+```ts
+context.subscriptions.push(
+  api.commands.registerCommand("example.compareActiveGitFile", () => {
+    // The renderer host resolves the active file and opens the existing
+    // compare modal. Extensions receive only an ok/message acknowledgement.
+    return api.git.openDiff();
+  }),
+);
+
+const status = await api.git.getStatus();
+const diff = await api.git.getDiff({ filePath: "src/app.ts" });
+await api.git.commit({ message: "chore: capture workspace state" });
+```
+
+### Request Flow
+
+1. An extension calls a method on `api.git`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main Git host.
+3. The main Git host validates paths, hashes, commit messages, and action
+   payloads, then sends `git-api:request` to that renderer and waits for
+   `git-api:result`.
+4. `useGitApiHost` resolves the root and file paths against the active workspace
+   root, checks trust, and reuses the existing `window.axon` Git bridge so all
+   capability checks and Git execution stay in the main Git handlers.
+5. Data calls return normalized result records. UI calls open the existing
+   Source Control modal, diff modal, Git Graph tab, or History sidebar view and
+   return `{ ok, message }`.
+
+### Security and Behavior
+
+- Every Git operation requires an open trusted workspace.
+- Relative root and file paths resolve against the active workspace root and
+  must stay inside an open workspace root; virtual paths and `..` segments are
+  rejected.
+- `runAction`, `commit`, branch, stash, conflict, and worktree operations still
+  go through the main Git capability checks, so extensions cannot bypass
+  repository boundary validation.
+- UI opens reuse existing singleton surfaces instead of mounting renderer
+  components or returning renderer handles.
+- Native clone and worktree folder picker flows are not exposed in this API
+  pass because they are interactive dialogs.

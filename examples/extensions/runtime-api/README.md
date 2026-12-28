@@ -18,6 +18,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   by `@axon/agent-api`;
 - host-routed workspace roots, file reads and writes, content search, and file
   change subscriptions through `api.workspace`, typed by `@axon/workspace-api`;
+- host-owned Git status queries and active-file diff opening through `api.git`,
+  typed by `@axon/git-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

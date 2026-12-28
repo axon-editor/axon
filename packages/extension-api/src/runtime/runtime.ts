@@ -6,6 +6,7 @@
 /// <reference lib="es2022" />
 
 import { type AgentRegistry } from "@axon/agent-api";
+import { type GitRegistry } from "@axon/git-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type TabsRegistry } from "@axon/tabs-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
@@ -77,6 +78,9 @@ export interface AxonExtensionApi {
     // Workspace access is owned by @axon/workspace-api; Axon owns trust checks,
     // root containment, search, indexing, and file-change watchers.
     workspace: WorkspaceRegistry;
+    // Git access is owned by @axon/git-api; Axon owns repository discovery,
+    // Git execution, workspace capabilities, and the Source Control surfaces.
+    git: GitRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

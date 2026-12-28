@@ -180,6 +180,32 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.gitStatus",
+                (rootPath) => {
+                    // Root paths are optional; omitting one uses the active
+                    // workspace root through the renderer-scoped Git host.
+                    return api.git.getStatus(
+                        typeof rootPath === "string" && rootPath.trim()
+                            ? { rootPath }
+                            : undefined,
+                    );
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.compareActiveGitFile",
+                () => {
+                    // With no filePath the host compares the active file-backed
+                    // editor tab in the existing Git diff modal.
+                    return api.git.openDiff();
+                },
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

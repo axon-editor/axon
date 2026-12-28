@@ -39,6 +39,7 @@ import { openGitCommitDiff } from "@axon-builtin-git/git/lib/gitGraphTab";
 import { runAgentUiTool } from "@axon-builtin-agent/lib/actions/agentToolActions";
 import { useAgentApiHost } from "@axon-editor/workbench/contrib/agent/host/useAgentApiHost";
 import { useWorkspaceApiHost } from "@axon-editor/workbench/contrib/workspace/api/host/useWorkspaceApiHost";
+import { useGitApiHost } from "@axon-editor/workbench/contrib/git/api/host/useGitApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -105,6 +106,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         navigationTarget,
         outputEntries,
         platform,
+        refreshGitStatus,
         requestCloseTab,
         runCommand,
         settings,
@@ -132,12 +134,16 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         setAgentSidebarOpen,
         setBottomPanelOpen,
         setBottomPanelTab,
+        setDiffFilePath,
+        setDiffOpen,
         setFolderPickerIntent,
         setLanguage,
         setLanguageToolsOpen,
         setLayout,
         setSidebarCollapsed,
+        setSidebarView,
         setSidebarWidth,
+        setSourceControlOpen,
         setSpotifyPlayerOpen,
         setTerminalOpen,
         setUpdateModalOpen,
@@ -248,6 +254,19 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     const agentActiveFilePath = getFileBackedTabPath(
         activePane?.activeFile ?? null,
     );
+    useGitApiHost({
+        activeFilePath: agentActiveFilePath,
+        folderPath,
+        handleFileSelect,
+        refreshGitStatus,
+        setDiffFilePath,
+        setDiffOpen,
+        setSidebarCollapsed,
+        setSidebarView,
+        setSourceControlOpen,
+        workspaceRoots,
+        workspaceTrusted,
+    });
     const agentOpenFilePaths = Array.from(
         new Set(
             layout.panes

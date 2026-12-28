@@ -68,3 +68,11 @@ export const WORKSPACE_API_IPC_CHANNELS = {
 
 export type WorkspaceApiIpcChannel =
     (typeof WORKSPACE_API_IPC_CHANNELS)[keyof typeof WORKSPACE_API_IPC_CHANNELS];
+
+export const GIT_API_IPC_CHANNELS = {
+    request: "git-api:request",
+    result: "git-api:result",
+} as const;
+
+export type GitApiIpcChannel =
+    (typeof GIT_API_IPC_CHANNELS)[keyof typeof GIT_API_IPC_CHANNELS];

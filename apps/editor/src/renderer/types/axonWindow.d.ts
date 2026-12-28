@@ -69,6 +69,10 @@ import type {
     WorkspaceApiHostRequest,
     WorkspaceApiHostResult,
 } from "../../shared/workspace/extensionApi/workspaceApi";
+import type {
+    GitApiHostRequest,
+    GitApiHostResult,
+} from "../../shared/git/extensionApi/gitApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -672,6 +676,13 @@ declare global {
             ) => void;
             reportWorkspaceApiFileChange: (
                 event: WorkspaceFilesChangedEvent,
+            ) => void;
+            onGitApiRequest: (
+                callback: (request: GitApiHostRequest) => void,
+            ) => () => void;
+            reportGitApiResult: (
+                requestId: string,
+                result: GitApiHostResult,
             ) => void;
             setExtensionEnabled: (
                 extensionId: string,
