@@ -18,6 +18,7 @@ import { getExtensionPreviewHost } from "../../preview/previewHost";
 import { getTabsHost } from "../../../../tabs/host/tabsHost";
 import { getTerminalHost } from "../../../../terminal/api/host/terminalHost";
 import { getAgentHost } from "../../../../agent/api/host/agentHost";
+import { getWorkspaceHost } from "../../../../workspace/api/host/workspaceHost";
 
 interface ExtensionInvocationContext {
     rendererId: number | null;
@@ -293,7 +294,109 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
             },
         },
         workspace: {
-            registerWorkspaceIndexProvider(providerId) {
+            async getRoots() {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) return [];
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                return workspaceHost.getRoots(rendererId);
+            },
+            async getActiveRoot() {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) return null;
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                return workspaceHost.getActiveRoot(rendererId);
+            },
+            async readDirectory(request) {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) {
+                    return {
+                        ok: false,
+                        message:
+                            "The workspace host is not configured.",
+                    };
+                }
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                return workspaceHost.readDirectory(rendererId, request);
+            },
+            async readFile(request) {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) {
+                    return {
+                        ok: false,
+                        message:
+                            "The workspace host is not configured.",
+                    };
+                }
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                return workspaceHost.readFile(rendererId, request);
+            },
+            async writeFile(request) {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) {
+                    return {
+                        ok: false,
+                        message:
+                            "The workspace host is not configured.",
+                    };
+                }
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                return workspaceHost.writeFile(rendererId, request);
+            },
+            async search(request) {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) {
+                    return {
+                        ok: false,
+                        message:
+                            "The workspace host is not configured.",
+                        matches: [],
+                    };
+                }
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                return workspaceHost.search(rendererId, request);
+            },
+            async getIndex(request) {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) {
+                    return {
+                        ok: false,
+                        message:
+                            "The workspace host is not configured.",
+                    };
+                }
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                return workspaceHost.getIndex(rendererId, request);
+            },
+            onDidChangeFiles(listener) {
+                const workspaceHost = getWorkspaceHost();
+                if (!workspaceHost) {
+                    throw new Error("The workspace host is not configured.");
+                }
+                const rendererId =
+                    extensionInvocationContext.getStore()?.rendererId ?? null;
+                const subscription = workspaceHost.onFilesChanged(
+                    record.extensionId,
+                    rendererId,
+                    listener,
+                );
+                return createDisposable(() => subscription.dispose());
+            },
+            registerWorkspaceIndexProvider(providerId, provider) {
+                if (typeof providerId !== "string" || providerId.trim() === "") {
+                    throw new Error("Workspace index provider id is required.");
+                }
+                if (!provider || typeof provider.indexWorkspace !== "function") {
+                    throw new Error(
+                        `Workspace index provider "${providerId}" must implement indexWorkspace().`,
+                    );
+                }
                 if (!record.workspaceIndexProviders.includes(providerId)) {
                     record.workspaceIndexProviders.push(providerId);
                 }
@@ -588,6 +691,7 @@ export async function deactivateRuntimeExtension(extensionId: string) {
     // the extension forgot to dispose its own subscriptions before deactivation.
     getTerminalHost()?.releaseExtension(extensionId);
     getAgentHost()?.releaseExtension(extensionId);
+    getWorkspaceHost()?.releaseExtension(extensionId);
 
     runtimeRecords.set(extensionId, {
         extensionId,

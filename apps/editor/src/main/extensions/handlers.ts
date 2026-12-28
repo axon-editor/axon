@@ -10,6 +10,7 @@ import {
     EXTENSION_IPC_CHANNELS,
     TABS_IPC_CHANNELS,
     TERMINAL_API_IPC_CHANNELS,
+    WORKSPACE_API_IPC_CHANNELS,
 } from "@axon/ipc";
 import {
     type ExtensionActionResult,
@@ -34,6 +35,10 @@ import {
     configureAgentHost,
     createAgentHost,
 } from "../agent/api/host/agentHost";
+import {
+    configureWorkspaceHost,
+    createWorkspaceHost,
+} from "../workspace/api/host/workspaceHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -139,6 +144,28 @@ export function registerExtensionHandlers(
         // Agent events are forwarded only when the host ownership map matches the
         // renderer and extension that started the run.
         agentHost.handleEvent(event.sender.id, payload);
+    });
+
+    const workspaceHost = createWorkspaceHost({
+        sendToRenderer: (rendererId, request) => {
+            // Workspace state lives in the window that owns the open roots and
+            // watcher, so requests route back there instead of broadcasting.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(WORKSPACE_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureWorkspaceHost(workspaceHost);
+    ipcMain.on(WORKSPACE_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale workspace response from resolving another
+        // window's pending request after a reload.
+        workspaceHost.handleResult(event.sender.id, payload);
+    });
+    ipcMain.on(WORKSPACE_API_IPC_CHANNELS.event, (event, payload) => {
+        // File watcher events are delivered only to extension listeners that
+        // registered for this renderer window.
+        workspaceHost.handleEvent(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

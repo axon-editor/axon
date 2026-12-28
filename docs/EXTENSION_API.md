@@ -20,6 +20,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/tabs-api` | Tab open, close, reveal, list, and active-tab contract |
 | `@axon/terminal-api` | Terminal profiles, sessions, input, resize, exit, and event contract |
 | `@axon/agent-api` | Host agent open, message, cancel, conversation metadata, tool, and event contract |
+| `@axon/workspace-api` | Workspace roots, files, search, index, watchers, and index provider contract |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -64,7 +65,7 @@ It currently covers:
 | HTML preview server | `HtmlPreviewServer` | Authenticated loopback server, static file serving, live reload events, console capture |
 | Agent API | `@axon/agent-api`, `extensions/builtin/agent`, main AI handlers | Chat sidebar, conversation persistence, tool cards, tool approval, extension tools, UI tool execution, planning tools |
 | Terminal API | `@axon/terminal-api`, terminal workbench, `platform/terminal`, PTY host | Terminal tabs, profiles, host-managed extension sessions, xterm rendering, websocket transport, replay and acknowledgements |
-| Workspace API | Sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks |
+| Workspace API | `@axon/workspace-api`, workspace host, sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks, and host-routed extension workspace operations |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -91,7 +92,7 @@ of defining every capability itself:
 | Tabs API | `packages/tabs-api` | Open, close, reveal, inspect tabs and files |
 | Terminal API | `packages/terminal-api` | Profiles, session creation, input, resize, kill, events |
 | Agent API | `packages/agent-api` | Agent open, prompts, cancellation, conversation metadata, extension tools, events |
-| Workspace API | future `packages/workspace-api` | Files, search, roots, indexing, watchers |
+| Workspace API | `packages/workspace-api` | Files, search, roots, indexing, watchers |
 | Git API | future `packages/git-api` | Status, diff, history, branches, actions |
 | Settings API | future `packages/settings-api` | Read, update, preview settings |
 | Tasks API | future `packages/tasks-api` | Providers and task runs |
@@ -104,8 +105,9 @@ of defining every capability itself:
 
 `AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
 `api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
-`@axon/terminal-api`, and `api.agents` typed from `@axon/agent-api`. None of
-those capability request types live in `@axon/extension-api`.
+`@axon/terminal-api`, `api.agents` typed from `@axon/agent-api`, and
+`api.workspace` typed from `@axon/workspace-api`. None of those capability
+request types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -409,3 +411,86 @@ export interface AgentRegistry {
   components, provider clients, or `window.axon`.
 - Model provider selection, OpenCode session control, raw conversation message
   mutation, and approval policy stay host-owned and out of this API pass.
+
+## Host-Owned Workspace
+
+### Contract
+
+`@axon/workspace-api` exports `WorkspaceRegistry`:
+
+```ts
+export interface WorkspaceRegistry {
+  getRoots(): Promise<WorkspaceRootInfo[]>;
+  getActiveRoot(): Promise<WorkspaceRootInfo | null>;
+  readDirectory(
+    request?: WorkspaceReadDirectoryRequest,
+  ): Promise<WorkspaceDirectoryResult>;
+  readFile(request: WorkspaceReadFileRequest): Promise<WorkspaceReadFileResult>;
+  writeFile(request: WorkspaceWriteFileRequest): Promise<WorkspaceActionResult>;
+  search(request: WorkspaceSearchRequest): Promise<WorkspaceSearchResult>;
+  getIndex(request?: WorkspaceIndexRequest): Promise<WorkspaceIndexResult>;
+  onDidChangeFiles(
+    listener: (event: WorkspaceFilesChangedEvent) => void,
+  ): WorkspaceDisposable;
+  registerWorkspaceIndexProvider(
+    providerId: string,
+    provider: WorkspaceIndexProvider,
+  ): WorkspaceDisposable;
+}
+```
+
+### Example
+
+```ts
+context.subscriptions.push(
+  api.commands.registerCommand("example.readWorkspace", (path) => {
+    if (typeof path !== "string" || path.trim().length === 0) {
+      return { ok: false, message: "A workspace path is required." };
+    }
+    return api.workspace.readFile({ path });
+  }),
+);
+
+context.subscriptions.push(
+  api.workspace.onDidChangeFiles((event) => {
+    void event.rootPath;
+    void event.changes;
+  }),
+);
+```
+
+### Request Flow
+
+1. An extension calls `api.workspace.getRoots`, `getActiveRoot`,
+   `readDirectory`, `readFile`, `writeFile`, `search`, or `getIndex`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main Workspace host.
+3. The main Workspace host validates the request, sends
+   `workspace-api:request` to that renderer, and waits for
+   `workspace-api:result`.
+4. `useWorkspaceApiHost` resolves relative paths against the active root,
+   selects the longest matching open root, enforces workspace trust, and reuses
+   the existing file tree, file read/write, content search, and workspace index
+   services.
+5. The renderer reports the serialized result back to main, and the extension
+   promise resolves.
+6. Folder watcher events flow from `onFolderChanged` through
+   `workspace-api:event`; main delivers them only to listeners registered for
+   that renderer.
+
+### Security and Behavior
+
+- Directory, file, search, and index operations require a trusted workspace.
+  Root queries remain available so extensions can inspect trust state before
+  asking for content.
+- Relative paths resolve against the active root, nested workspace roots win
+  over their parent root, and absolute paths must stay inside an open root.
+- Virtual tab URIs and `..` path segments are rejected before any workspace
+  request reaches core or the filesystem.
+- File writes reuse the main workspace capability checks and existing watchers,
+  so extensions never receive raw filesystem handles or `window.axon`.
+- File-change subscriptions are scoped to the renderer that registered them and
+  are removed when the disposable is torn down or the extension deactivates.
+- `registerWorkspaceIndexProvider` keeps the existing provider registration
+  contract for runtime diagnostics. Provider execution still waits on the
+  isolated extension-host process.

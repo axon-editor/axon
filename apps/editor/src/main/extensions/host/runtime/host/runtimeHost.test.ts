@@ -16,6 +16,7 @@ import type { ExtensionPreviewOpenEvent } from "../../../../../shared/extensions
 import type { TabsHostRequest } from "../../../../../shared/tabs/tabs";
 import type { TerminalApiHostRequest } from "../../../../../shared/terminal/terminalApi";
 import type { AgentApiHostRequest } from "../../../../../shared/agent/agentApi";
+import type { WorkspaceApiHostRequest } from "../../../../../shared/workspace/extensionApi/workspaceApi";
 import {
     configureExtensionPreviewHost,
     createExtensionPreviewHost,
@@ -32,6 +33,10 @@ import {
     configureAgentHost,
     createAgentHost,
 } from "../../../../agent/api/host/agentHost";
+import {
+    configureWorkspaceHost,
+    createWorkspaceHost,
+} from "../../../../workspace/api/host/workspaceHost";
 import {
     activateRuntimeExtension,
     deactivateRuntimeExtension,
@@ -95,6 +100,7 @@ beforeEach(() => {
     configureTabsHost(null);
     configureTerminalHost(null);
     configureAgentHost(null);
+    configureWorkspaceHost(null);
     // runtimeHost loads extension entrypoints with CommonJS require because the
     // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
     // test-scoped require implementation for the fixture extension.
@@ -109,6 +115,8 @@ afterEach(async () => {
     configureTabsHost(null);
     configureTerminalHost(null);
     configureAgentHost(null);
+    configureWorkspaceHost(null);
+    delete (globalThis as { __workspaceEvents?: unknown }).__workspaceEvents;
     vi.unstubAllGlobals();
     for (const directoryPath of tempPaths.splice(0)) {
         fs.rmSync(directoryPath, { recursive: true, force: true });
@@ -364,5 +372,99 @@ describe("runtime extension previews", () => {
             conversationId: "conversation-1",
             runId: "run-1",
         });
+    });
+
+    it("routes workspace requests and scopes change subscriptions to the renderer", async () => {
+        const extensionPath = createTempDirectory("axon-extension-workspace-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  globalThis.__workspaceEvents = [];",
+                "  context.subscriptions.push(",
+                "    api.workspace.onDidChangeFiles((event) => globalThis.__workspaceEvents.push(event)),",
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.workspace", (request) => api.workspace.readFile(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const sent: {
+            rendererId: number | null;
+            request: WorkspaceApiHostRequest | null;
+        } = { rendererId: null, request: null };
+        const workspaceHost = createWorkspaceHost({
+            sendToRenderer: (rendererId, request) => {
+                sent.rendererId = rendererId;
+                sent.request = request;
+                queueMicrotask(() => {
+                    workspaceHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result: {
+                            ok: true,
+                            message: "Read /workspace/README.md.",
+                            file: {
+                                path: "/workspace/README.md",
+                                relativePath: "README.md",
+                                content: "# Workspace\n",
+                                readOnly: false,
+                                external: false,
+                            },
+                        },
+                    });
+                });
+                return true;
+            },
+        });
+        configureWorkspaceHost(workspaceHost);
+
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        const result = await executeRuntimeCommand(
+            "test.workspace",
+            [{ path: "README.md" }],
+            RENDERER_ID,
+        );
+
+        expect(sent.rendererId).toBe(RENDERER_ID);
+        expect(sent.request).toMatchObject({
+            operation: "readFile",
+            request: { path: "README.md" },
+        });
+        expect(result).toEqual({
+            ok: true,
+            message: "Read /workspace/README.md.",
+            file: {
+                path: "/workspace/README.md",
+                relativePath: "README.md",
+                content: "# Workspace\n",
+                readOnly: false,
+                external: false,
+            },
+        });
+
+        const event = {
+            rootPath: "/workspace",
+            changes: [
+                {
+                    path: "/workspace/README.md",
+                    relativePath: "README.md",
+                    kind: "change" as const,
+                },
+            ],
+        };
+        workspaceHost.handleEvent(RENDERER_ID, {
+            event: "files-changed",
+            payload: event,
+        });
+        workspaceHost.handleEvent(RENDERER_ID + 1, {
+            event: "files-changed",
+            payload: event,
+        });
+        expect(
+            (globalThis as { __workspaceEvents?: unknown[] })
+                .__workspaceEvents,
+        ).toEqual([event]);
     });
 });

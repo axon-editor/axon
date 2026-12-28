@@ -38,6 +38,7 @@ import { useZenTransition } from "../../lib/ui/useZenTransition";
 import { openGitCommitDiff } from "@axon-builtin-git/git/lib/gitGraphTab";
 import { runAgentUiTool } from "@axon-builtin-agent/lib/actions/agentToolActions";
 import { useAgentApiHost } from "@axon-editor/workbench/contrib/agent/host/useAgentApiHost";
+import { useWorkspaceApiHost } from "@axon-editor/workbench/contrib/workspace/api/host/useWorkspaceApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -233,6 +234,12 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     useAgentApiHost({
         folderPath,
         setAgentSidebarOpen,
+    });
+    useWorkspaceApiHost({
+        activeRootId,
+        folderPath,
+        workspaceRoots,
+        workspaceTrusted,
     });
     const canShowSpotify = !!spotifyContribution;
     // Virtual tabs such as the Planning board have axon:// paths that the main

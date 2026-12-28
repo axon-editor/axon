@@ -18,7 +18,8 @@
     "@axon/agent-api": "file:../agent-api",
     "@axon/previews-api": "file:../previews-api",
     "@axon/tabs-api": "file:../tabs-api",
-    "@axon/terminal-api": "file:../terminal-api"
+    "@axon/terminal-api": "file:../terminal-api",
+    "@axon/workspace-api": "file:../workspace-api"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

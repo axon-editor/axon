@@ -16,6 +16,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   `@axon/terminal-api`;
 - host agent prompts and registered extension tools through `api.agents`, typed
   by `@axon/agent-api`;
+- host-routed workspace roots, file reads and writes, content search, and file
+  change subscriptions through `api.workspace`, typed by `@axon/workspace-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

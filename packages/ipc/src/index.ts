@@ -59,3 +59,12 @@ export const AGENT_API_IPC_CHANNELS = {
 
 export type AgentApiIpcChannel =
     (typeof AGENT_API_IPC_CHANNELS)[keyof typeof AGENT_API_IPC_CHANNELS];
+
+export const WORKSPACE_API_IPC_CHANNELS = {
+    request: "workspace-api:request",
+    result: "workspace-api:result",
+    event: "workspace-api:event",
+} as const;
+
+export type WorkspaceApiIpcChannel =
+    (typeof WORKSPACE_API_IPC_CHANNELS)[keyof typeof WORKSPACE_API_IPC_CHANNELS];

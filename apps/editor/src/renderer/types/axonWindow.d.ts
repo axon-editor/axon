@@ -65,6 +65,11 @@ import type {
     AgentApiHostRequest,
     AgentApiHostResult,
 } from "../../shared/agent/agentApi";
+import type {
+    WorkspaceApiHostRequest,
+    WorkspaceApiHostResult,
+} from "../../shared/workspace/extensionApi/workspaceApi";
+import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
     PlanningBoardItem,
@@ -658,6 +663,16 @@ declare global {
                 result: AgentApiHostResult,
             ) => void;
             reportAgentApiEvent: (message: AgentApiEventMessage) => void;
+            onWorkspaceApiRequest: (
+                callback: (request: WorkspaceApiHostRequest) => void,
+            ) => () => void;
+            reportWorkspaceApiResult: (
+                requestId: string,
+                result: WorkspaceApiHostResult,
+            ) => void;
+            reportWorkspaceApiFileChange: (
+                event: WorkspaceFilesChangedEvent,
+            ) => void;
             setExtensionEnabled: (
                 extensionId: string,
                 enabled: boolean,

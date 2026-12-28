@@ -7,6 +7,7 @@ import { extensionPreviewBridge } from "../extensions/preview";
 import { tabsBridge } from "../api/tabs";
 import { terminalApiBridge } from "../api/terminalApi";
 import { agentApiBridge } from "../agent/api";
+import { workspaceApiBridge } from "../workspace/api";
 import { lspApiBridge } from "../lsp/api";
 
 // The editor preload exposes every capability bridge through one spread so the
@@ -17,5 +18,6 @@ export const capabilityBridges = {
     ...tabsBridge,
     ...terminalApiBridge,
     ...agentApiBridge,
+    ...workspaceApiBridge,
     ...lspApiBridge,
 };

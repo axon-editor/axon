@@ -108,6 +108,78 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.workspaceRoots",
+                () => api.workspace.getRoots(),
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.readWorkspaceFile",
+                (path) => {
+                    if (typeof path !== "string" || path.trim().length === 0) {
+                        return {
+                            ok: false,
+                            message: "A workspace path is required.",
+                        };
+                    }
+                    // The workspace host resolves relative paths against the active
+                    // root and checks workspace trust before reading from disk.
+                    return api.workspace.readFile({ path });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.writeWorkspaceFile",
+                (path, content) => {
+                    if (typeof path !== "string" || path.trim().length === 0) {
+                        return {
+                            ok: false,
+                            message: "A workspace path is required.",
+                        };
+                    }
+                    return api.workspace.writeFile({
+                        path,
+                        content: typeof content === "string" ? content : "",
+                    });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.searchWorkspace",
+                (query) => {
+                    if (
+                        typeof query !== "string" ||
+                        query.trim().length === 0
+                    ) {
+                        return {
+                            ok: false,
+                            message: "A search query is required.",
+                            matches: [],
+                        };
+                    }
+                    // Content search runs in axon-core through the workspace host.
+                    // Extensions receive serializable match records only.
+                    return api.workspace.search({ query });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.workspace.onDidChangeFiles((event) => {
+                // Listeners only receive changes from the renderer window that
+                // registered them, and dispose through context.subscriptions.
+                void event.rootPath;
+                void event.changes;
+            }),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

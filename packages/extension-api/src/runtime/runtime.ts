@@ -9,6 +9,7 @@ import { type AgentRegistry } from "@axon/agent-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type TabsRegistry } from "@axon/tabs-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
+import { type WorkspaceRegistry } from "@axon/workspace-api";
 
 export interface Disposable {
     dispose(): void;
@@ -66,24 +67,6 @@ export interface ExtensionDebugProvider {
     ): Record<string, unknown> | Promise<Record<string, unknown>>;
 }
 
-export interface WorkspaceIndexRegistry {
-    registerWorkspaceIndexProvider(
-        providerId: string,
-        provider: ExtensionWorkspaceIndexProvider,
-    ): Disposable;
-}
-
-export interface ExtensionWorkspaceIndexProvider {
-    indexWorkspace(
-        request: ExtensionWorkspaceIndexRequest,
-    ): Promise<void> | void;
-}
-
-export interface ExtensionWorkspaceIndexRequest {
-    workspacePath: string;
-    signal?: AbortSignal;
-}
-
 export interface AxonExtensionApi {
     commands: CommandRegistry;
     views: ViewRegistry;
@@ -91,7 +74,9 @@ export interface AxonExtensionApi {
     // invoked the extension command.
     terminals: TerminalRegistry;
     debug: DebugRegistry;
-    workspace: WorkspaceIndexRegistry;
+    // Workspace access is owned by @axon/workspace-api; Axon owns trust checks,
+    // root containment, search, indexing, and file-change watchers.
+    workspace: WorkspaceRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;
