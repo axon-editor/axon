@@ -7,17 +7,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ExtensionAssetTicketRegistry } from "./extensionAssetTickets";
 
-function createRegistry(now: () => number) {
-    return new ExtensionAssetTicketRegistry(now);
-}
-
 function ticketFrom(url: string) {
     return new URL(url).pathname.slice(1);
 }
 
 describe("ExtensionAssetTicketRegistry", () => {
     it("exposes an opaque extension URL instead of the package path", () => {
-        const registry = createRegistry(() => 1_000);
+        const registry = new ExtensionAssetTicketRegistry();
         const url = registry.issue(
             7,
             "/extensions/axon.snake/screenshots/shot-1.png",
@@ -30,9 +26,8 @@ describe("ExtensionAssetTicketRegistry", () => {
         );
     });
 
-    it("reuses the live ticket for a repeated request and replaces an expired one", () => {
-        let now = 1_000;
-        const registry = createRegistry(() => now);
+    it("reuses the session ticket for repeated requests and isolates renderers", () => {
+        const registry = new ExtensionAssetTicketRegistry();
         const first = registry.issue(7, "/extensions/axon.snake/icon.png");
 
         expect(registry.issue(7, "/extensions/axon.snake/icon.png")).toBe(
@@ -42,16 +37,28 @@ describe("ExtensionAssetTicketRegistry", () => {
         expect(registry.issue(8, "/extensions/axon.snake/icon.png")).not.toBe(
             first,
         );
+    });
 
-        now += 11 * 60 * 1_000;
-        expect(registry.resolve(ticketFrom(first))).toBeNull();
-        expect(registry.issue(7, "/extensions/axon.snake/icon.png")).not.toBe(
-            first,
-        );
+    it("keeps a ticket resolvable past the old 10 minute expiry", () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(1_000);
+            const registry = new ExtensionAssetTicketRegistry();
+            const url = registry.issue(7, "/extensions/axon.snake/icon.png");
+
+            // Icons stay mounted in long-lived windows. A wall-clock expiry here
+            // used to make folder expansions render broken images after 10 minutes.
+            vi.advanceTimersByTime(11 * 60 * 1_000);
+            expect(registry.resolve(ticketFrom(url))).toBe(
+                "/extensions/axon.snake/icon.png",
+            );
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("revokes every ticket owned by a closed renderer", () => {
-        const registry = createRegistry(() => 1_000);
+        const registry = new ExtensionAssetTicketRegistry();
         const closedUrl = registry.issue(
             8,
             "/extensions/axon.snake/revoked.png",
@@ -65,21 +72,8 @@ describe("ExtensionAssetTicketRegistry", () => {
         );
     });
 
-    it("drops a ticket once it has expired", () => {
-        let now = 1_000;
-        const registry = createRegistry(() => now);
-        const url = registry.issue(7, "/extensions/axon.snake/expired.png");
-
-        now += 11 * 60 * 1_000;
-        expect(registry.resolve(ticketFrom(url))).toBeNull();
-        // Resolving an expired token purges it, so a later clock rollback cannot
-        // resurrect a file the renderer was only ever briefly granted.
-        now = 1_000;
-        expect(registry.resolve(ticketFrom(url))).toBeNull();
-    });
-
     it("rejects unknown tokens instead of resolving a path", () => {
-        const registry = createRegistry(() => 1_000);
+        const registry = new ExtensionAssetTicketRegistry();
         expect(registry.resolve("not-a-real-ticket")).toBeNull();
         expect(registry.resolve("")).toBeNull();
     });

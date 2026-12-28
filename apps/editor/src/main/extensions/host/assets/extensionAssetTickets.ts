@@ -14,6 +14,13 @@ import {
 // them. This registry is the extension-scoped equivalent: a token maps to one
 // file inside one installed package and is bound to the renderer that asked.
 //
+// Tickets live for the renderer session instead of a wall-clock timer. Icon
+// theme resolvers and rendered READMEs keep URLs mounted for the entire window
+// lifetime; expiring them mid-session turns later rerenders and folder
+// expansions into 404s and broken images. Installed package assets are
+// readable by that renderer anyway, so releasing tickets when the renderer
+// closes keeps the boundary without breaking live surfaces.
+//
 // Authorization is deliberately NOT done here. The extension host validates
 // that the requested relative path stays inside the package folder before it
 // calls issue(), and this registry only mints opaque tokens for paths it was
@@ -21,10 +28,7 @@ import {
 // turn a ticket into arbitrary filesystem reads, and it reuses the same
 // folder-escape guards the uninstall path already relies on.
 
-const TICKET_LIFETIME_MS = 10 * 60 * 1000;
-
 interface ExtensionAssetTicket {
-    expiresAt: number;
     filePath: string;
     rendererId: number;
 }
@@ -33,42 +37,21 @@ export class ExtensionAssetTicketRegistry {
     private readonly tickets = new Map<string, ExtensionAssetTicket>();
     private readonly ticketByRendererPath = new Map<string, string>();
 
-    constructor(private readonly now: () => number = Date.now) {}
-
     issue(rendererId: number, filePath: string) {
         const rendererPathKey = `${rendererId}\0${filePath}`;
         const existingToken = this.ticketByRendererPath.get(rendererPathKey);
-        const existingTicket = existingToken
-            ? this.tickets.get(existingToken)
-            : undefined;
-        if (
-            existingToken &&
-            existingTicket &&
-            existingTicket.expiresAt > this.now()
-        ) {
-            existingTicket.expiresAt = this.now() + TICKET_LIFETIME_MS;
+        if (existingToken && this.tickets.has(existingToken)) {
             return this.toUrl(existingToken);
         }
 
-        if (existingToken) this.tickets.delete(existingToken);
         const token = randomBytes(32).toString("base64url");
-        this.tickets.set(token, {
-            expiresAt: this.now() + TICKET_LIFETIME_MS,
-            filePath,
-            rendererId,
-        });
+        this.tickets.set(token, { filePath, rendererId });
         this.ticketByRendererPath.set(rendererPathKey, token);
         return this.toUrl(token);
     }
 
     resolve(token: string) {
-        const ticket = this.tickets.get(token);
-        if (!ticket) return null;
-        if (ticket.expiresAt <= this.now()) {
-            this.deleteTicket(token, ticket);
-            return null;
-        }
-        return ticket.filePath;
+        return this.tickets.get(token)?.filePath ?? null;
     }
 
     releaseRenderer(rendererId: number) {
