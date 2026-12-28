@@ -22,6 +22,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/agent-api` | Host agent open, message, cancel, conversation metadata, tool, and event contract |
 | `@axon/workspace-api` | Workspace roots, files, search, index, watchers, and index provider contract |
 | `@axon/git-api` | Git status, diffs, history, graph, branches, stashes, conflicts, worktrees, actions, and UI opens |
+| `@axon/settings-api` | Settings reads, defaults, updates, resets, previews, change events, and UI opens |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -68,6 +69,7 @@ It currently covers:
 | Terminal API | `@axon/terminal-api`, terminal workbench, `platform/terminal`, PTY host | Terminal tabs, profiles, host-managed extension sessions, xterm rendering, websocket transport, replay and acknowledgements |
 | Workspace API | `@axon/workspace-api`, workspace host, sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks, and host-routed extension workspace operations |
 | Git extension API | `@axon/git-api`, Git host, Git extension and main Git handlers | Repository queries, mutations, and host-owned Source Control, diff, graph, and history UI opens |
+| Settings extension API | `@axon/settings-api`, Settings host, main Settings handlers and Settings extension | Settings reads, defaults, updates, resets, preview broadcasts, change events, and Settings UI opens |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -96,7 +98,7 @@ of defining every capability itself:
 | Agent API | `packages/agent-api` | Agent open, prompts, cancellation, conversation metadata, extension tools, events |
 | Workspace API | `packages/workspace-api` | Files, search, roots, indexing, watchers |
 | Git API | `packages/git-api` | Status, diff, history, branches, actions, Git UI opens |
-| Settings API | future `packages/settings-api` | Read, update, preview settings |
+| Settings API | `packages/settings-api` | Read, update, reset, preview settings, change events, Settings UI opens |
 | Tasks API | future `packages/tasks-api` | Providers and task runs |
 | Testing API | future `packages/testing-api` | Discovery, runs, events |
 | Debug API | future `packages/debug-api` | Providers, sessions, DAP events |
@@ -108,9 +110,9 @@ of defining every capability itself:
 `AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
 `api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
 `@axon/terminal-api`, `api.agents` typed from `@axon/agent-api`,
-`api.workspace` typed from `@axon/workspace-api`, and `api.git` typed from
-`@axon/git-api`. None of those capability request types live in
-`@axon/extension-api`.
+`api.workspace` typed from `@axon/workspace-api`, `api.git` typed from
+`@axon/git-api`, and `api.settings` typed from `@axon/settings-api`. None of
+those capability request types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -561,3 +563,84 @@ await api.git.commit({ message: "chore: capture workspace state" });
   components or returning renderer handles.
 - Native clone and worktree folder picker flows are not exposed in this API
   pass because they are interactive dialogs.
+
+## Host-Owned Settings
+
+### Contract
+
+`@axon/settings-api` exports `SettingsRegistry`:
+
+- `get` and `getDefaults`, with optional dotted `key` such as
+  `editor.themeId`
+- `set({ key, value })` and `update({ patch })`
+- `reset({ key })` or `reset({ keys })`
+- `preview({ patch })` and `clearPreview()`
+- `onDidChange(listener)` with `(settings, changedKeys)`
+- `open()` to open the existing Settings tab or window
+
+Requests accept an optional `rootPath`: omitting it uses the active workspace
+root (or global settings when no workspace is open), `null` reads or writes
+global user settings, and a string selects an open workspace root.
+
+### Example
+
+```ts
+const theme = await api.settings.get({ key: "editor.themeId" });
+
+await api.settings.set({
+  key: "editor.fontSize",
+  value: 15,
+});
+
+await api.settings.update({
+  patch: {
+    editor: { themeId: "catppuccin-mocha" },
+  },
+});
+
+await api.settings.preview({
+  patch: {
+    editor: { themeId: "catppuccin-mocha" },
+  },
+});
+await api.settings.clearPreview();
+
+context.subscriptions.push(
+  api.settings.onDidChange((settings, changedKeys) => {
+    void settings.editor.themeId;
+    void changedKeys;
+  }),
+);
+
+await api.settings.open();
+```
+
+### Request Flow
+
+1. An extension calls a method on `api.settings`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main Settings host.
+3. The main Settings host validates root paths, dotted keys, JSON-compatible
+   values, reset key lists, and patch objects before sending
+   `settings-api:request` to that renderer.
+4. `useSettingsApiHost` resolves the root scope, validates keys against the
+   current normalized settings, merges patches, and reuses the existing
+   `window.axon` settings bridge and Settings command.
+5. Saved changes are written through the main Settings handler, applied locally,
+   and reported through `settings-api:event` with dotted `changedKeys`.
+6. `preview` applies a draft through the existing `settings:preview` broadcast
+   and `clearPreview` restores saved settings without touching disk.
+
+### Security and Behavior
+
+- Values and patches must be JSON-compatible; `NaN`, functions, non-finite
+  numbers, invalid keys, unknown setting paths, and prototype-polluting keys
+  are rejected before persistence.
+- Workspace-scoped settings mutations require a trusted workspace.
+- User settings saves still go through the main Settings handler that
+  normalizes values, writes the user file, and broadcasts saved state to other
+  editor windows.
+- Extensions never receive settings file handles or `window.axon`; `open()`
+  routes to the existing Settings tab or window instead of mounting UI.
+- Change subscriptions are scoped to the renderer that registered them and are
+  removed when the disposable is torn down or the extension deactivates.

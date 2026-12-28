@@ -73,6 +73,11 @@ import type {
     GitApiHostRequest,
     GitApiHostResult,
 } from "../../shared/git/extensionApi/gitApi";
+import type {
+    SettingsApiEventMessage,
+    SettingsApiHostRequest,
+    SettingsApiHostResult,
+} from "../../shared/core/extensionApi/settingsApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -298,6 +303,7 @@ declare global {
                 interpreterPath: string;
             } | null>;
             getSettings: (folderPath?: string | null) => Promise<AxonSettings>;
+            previewSettings: (settings: AxonSettings) => Promise<void>;
             getPythonWorkspaceEnvironment: (
                 folderPath?: string | null,
                 activeLanguageId?: string,
@@ -684,6 +690,14 @@ declare global {
                 requestId: string,
                 result: GitApiHostResult,
             ) => void;
+            onSettingsApiRequest: (
+                callback: (request: SettingsApiHostRequest) => void,
+            ) => () => void;
+            reportSettingsApiResult: (
+                requestId: string,
+                result: SettingsApiHostResult,
+            ) => void;
+            reportSettingsApiEvent: (message: SettingsApiEventMessage) => void;
             setExtensionEnabled: (
                 extensionId: string,
                 enabled: boolean,

@@ -338,6 +338,8 @@ contextBridge.exposeInMainWorld("axon", {
         ipcRenderer.invoke("dialog:selectPythonVirtualEnv", folderPath),
     getSettings: (folderPath?: string | null) =>
         ipcRenderer.invoke("settings:get", folderPath),
+    previewSettings: (settings: AxonSettings): Promise<void> =>
+        ipcRenderer.invoke("settings:preview", settings),
     getPythonWorkspaceEnvironment: (
         folderPath?: string | null,
         activeLanguageId?: string,

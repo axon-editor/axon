@@ -20,6 +20,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   change subscriptions through `api.workspace`, typed by `@axon/workspace-api`;
 - host-owned Git status queries and active-file diff opening through `api.git`,
   typed by `@axon/git-api`;
+- host-routed settings reads, updates, and Settings UI opening through
+  `api.settings`, typed by `@axon/settings-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

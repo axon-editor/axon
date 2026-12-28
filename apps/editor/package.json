@@ -669,6 +669,7 @@
     "@axon/ipc": "file:../../packages/ipc",
     "@axon/previews-api": "file:../../packages/previews-api",
     "@axon/protocol": "file:../../packages/protocol",
+    "@axon/settings-api": "file:../../packages/settings-api",
     "@axon/tabs-api": "file:../../packages/tabs-api",
     "@axon/terminal-api": "file:../../packages/terminal-api",
     "@axon/workspace-api": "file:../../packages/workspace-api",

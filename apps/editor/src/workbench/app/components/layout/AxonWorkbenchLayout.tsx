@@ -40,6 +40,7 @@ import { runAgentUiTool } from "@axon-builtin-agent/lib/actions/agentToolActions
 import { useAgentApiHost } from "@axon-editor/workbench/contrib/agent/host/useAgentApiHost";
 import { useWorkspaceApiHost } from "@axon-editor/workbench/contrib/workspace/api/host/useWorkspaceApiHost";
 import { useGitApiHost } from "@axon-editor/workbench/contrib/git/api/host/useGitApiHost";
+import { useSettingsApiHost } from "@axon-editor/workbench/contrib/settings/api/host/useSettingsApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -92,6 +93,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         handleNewFile,
         handleOpenFolder,
         handleOpenHtmlPreview,
+        handleOpenSettingsTab,
         handleOpenNavigationTarget,
         handleOpenPathInTerminal,
         handleOpenTabInTerminal,
@@ -264,6 +266,13 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         setSidebarCollapsed,
         setSidebarView,
         setSourceControlOpen,
+        workspaceRoots,
+        workspaceTrusted,
+    });
+    useSettingsApiHost({
+        folderPath,
+        handleOpenSettingsTab,
+        handleSettingsPreview,
         workspaceRoots,
         workspaceTrusted,
     });

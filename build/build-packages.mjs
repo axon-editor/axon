@@ -15,6 +15,7 @@ const packageBuilds = [
   ["@axon/agent-api", "agent API"],
   ["@axon/workspace-api", "workspace API"],
   ["@axon/git-api", "git API"],
+  ["@axon/settings-api", "settings API"],
   ["@axon/extension-api", "extension API"],
   ["@axon/protocol", "shared protocol"],
   ["@axon/ipc", "shared IPC channels"],

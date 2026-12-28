@@ -206,6 +206,45 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.readSetting",
+                (key) => {
+                    if (typeof key !== "string" || key.trim().length === 0) {
+                        return {
+                            ok: false,
+                            message: "A settings key is required.",
+                        };
+                    }
+                    // Settings reads use dotted key paths and flow through the
+                    // renderer-scoped Settings host.
+                    return api.settings.get({ key });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.setSetting",
+                (key, value) => {
+                    if (typeof key !== "string" || key.trim().length === 0) {
+                        return {
+                            ok: false,
+                            message: "A settings key is required.",
+                        };
+                    }
+                    return api.settings.set({ key, value });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.openSettings",
+                () => api.settings.open(),
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

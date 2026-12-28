@@ -8,6 +8,7 @@
 import { type AgentRegistry } from "@axon/agent-api";
 import { type GitRegistry } from "@axon/git-api";
 import { type PreviewRegistry } from "@axon/previews-api";
+import { type SettingsRegistry } from "@axon/settings-api";
 import { type TabsRegistry } from "@axon/tabs-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
 import { type WorkspaceRegistry } from "@axon/workspace-api";
@@ -81,6 +82,9 @@ export interface AxonExtensionApi {
     // Git access is owned by @axon/git-api; Axon owns repository discovery,
     // Git execution, workspace capabilities, and the Source Control surfaces.
     git: GitRegistry;
+    // Settings are owned by @axon/settings-api; Axon owns validation, persistence,
+    // live preview broadcasts, and the concrete Settings tab or window.
+    settings: SettingsRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

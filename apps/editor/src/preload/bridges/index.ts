@@ -9,6 +9,7 @@ import { terminalApiBridge } from "../api/terminalApi";
 import { agentApiBridge } from "../agent/api";
 import { workspaceApiBridge } from "../workspace/api";
 import { gitApiBridge } from "../git/api";
+import { settingsApiBridge } from "../settingsApi/api";
 import { lspApiBridge } from "../lsp/api";
 
 // The editor preload exposes every capability bridge through one spread so the
@@ -21,5 +22,6 @@ export const capabilityBridges = {
     ...agentApiBridge,
     ...workspaceApiBridge,
     ...gitApiBridge,
+    ...settingsApiBridge,
     ...lspApiBridge,
 };

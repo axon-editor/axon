@@ -76,3 +76,12 @@ export const GIT_API_IPC_CHANNELS = {
 
 export type GitApiIpcChannel =
     (typeof GIT_API_IPC_CHANNELS)[keyof typeof GIT_API_IPC_CHANNELS];
+
+export const SETTINGS_API_IPC_CHANNELS = {
+    request: "settings-api:request",
+    result: "settings-api:result",
+    event: "settings-api:event",
+} as const;
+
+export type SettingsApiIpcChannel =
+    (typeof SETTINGS_API_IPC_CHANNELS)[keyof typeof SETTINGS_API_IPC_CHANNELS];

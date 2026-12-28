@@ -9,6 +9,7 @@ import {
     AGENT_API_IPC_CHANNELS,
     EXTENSION_IPC_CHANNELS,
     GIT_API_IPC_CHANNELS,
+    SETTINGS_API_IPC_CHANNELS,
     TABS_IPC_CHANNELS,
     TERMINAL_API_IPC_CHANNELS,
     WORKSPACE_API_IPC_CHANNELS,
@@ -44,6 +45,10 @@ import {
     configureGitHost,
     createGitHost,
 } from "../git/api/host/gitHost";
+import {
+    configureSettingsHost,
+    createSettingsHost,
+} from "../settings/api/host/settingsHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -188,6 +193,28 @@ export function registerExtensionHandlers(
         // Sender matching keeps stale Git responses from resolving a request
         // that belongs to another window.
         gitHost.handleResult(event.sender.id, payload);
+    });
+
+    const settingsHost = createSettingsHost({
+        sendToRenderer: (rendererId, request) => {
+            // Settings UI state and the preload settings bridge live in the
+            // invoking editor window, so each request targets that window only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(SETTINGS_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureSettingsHost(settingsHost);
+    ipcMain.on(SETTINGS_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale settings result from resolving another
+        // window's pending request after a reload.
+        settingsHost.handleResult(event.sender.id, payload);
+    });
+    ipcMain.on(SETTINGS_API_IPC_CHANNELS.event, (event, payload) => {
+        // Settings change events are delivered only to extension listeners
+        // registered for this renderer window.
+        settingsHost.handleEvent(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

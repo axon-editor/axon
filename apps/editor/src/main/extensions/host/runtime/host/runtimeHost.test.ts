@@ -18,6 +18,7 @@ import type { TerminalApiHostRequest } from "../../../../../shared/terminal/term
 import type { AgentApiHostRequest } from "../../../../../shared/agent/agentApi";
 import type { WorkspaceApiHostRequest } from "../../../../../shared/workspace/extensionApi/workspaceApi";
 import type { GitApiHostRequest } from "../../../../../shared/git/extensionApi/gitApi";
+import type { SettingsApiHostRequest } from "../../../../../shared/core/extensionApi/settingsApi";
 import {
     configureExtensionPreviewHost,
     createExtensionPreviewHost,
@@ -39,6 +40,10 @@ import {
     createWorkspaceHost,
 } from "../../../../workspace/api/host/workspaceHost";
 import { configureGitHost, createGitHost } from "../../../../git/api/host/gitHost";
+import {
+    configureSettingsHost,
+    createSettingsHost,
+} from "../../../../settings/api/host/settingsHost";
 import {
     activateRuntimeExtension,
     deactivateRuntimeExtension,
@@ -104,6 +109,7 @@ beforeEach(() => {
     configureAgentHost(null);
     configureWorkspaceHost(null);
     configureGitHost(null);
+    configureSettingsHost(null);
     // runtimeHost loads extension entrypoints with CommonJS require because the
     // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
     // test-scoped require implementation for the fixture extension.
@@ -120,7 +126,9 @@ afterEach(async () => {
     configureAgentHost(null);
     configureWorkspaceHost(null);
     configureGitHost(null);
+    configureSettingsHost(null);
     delete (globalThis as { __workspaceEvents?: unknown }).__workspaceEvents;
+    delete (globalThis as { __settingsEvents?: unknown }).__settingsEvents;
     vi.unstubAllGlobals();
     for (const directoryPath of tempPaths.splice(0)) {
         fs.rmSync(directoryPath, { recursive: true, force: true });
@@ -549,5 +557,104 @@ describe("runtime extension previews", () => {
             operation: "openDiff",
             request: { filePath: "src/app.ts" },
         });
+    });
+
+    it("routes settings reads and updates and delivers change events", async () => {
+        const extensionPath = createTempDirectory("axon-extension-settings-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  globalThis.__settingsEvents = [];",
+                "  context.subscriptions.push(",
+                "    api.settings.onDidChange((settings, changedKeys) => globalThis.__settingsEvents.push({ settings, changedKeys })),",
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.settingsGet", (request) => api.settings.get(request)),',
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.settingsSet", (request) => api.settings.set(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const requests: SettingsApiHostRequest[] = [];
+        const settingsHost = createSettingsHost({
+            sendToRenderer: (rendererId, request) => {
+                expect(rendererId).toBe(RENDERER_ID);
+                requests.push(request);
+                queueMicrotask(() => {
+                    settingsHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result:
+                            request.operation === "get"
+                                ? {
+                                      ok: true,
+                                      message: "Loaded settings.",
+                                      settings: {
+                                          editor: { fontSize: 15 },
+                                      },
+                                  }
+                                : {
+                                      ok: true,
+                                      message: "Updated.",
+                                      settings: {
+                                          editor: { fontSize: 16 },
+                                      },
+                                  },
+                    });
+                });
+                return true;
+            },
+        });
+        configureSettingsHost(settingsHost);
+
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        const got = await executeRuntimeCommand(
+            "test.settingsGet",
+            [{}],
+            RENDERER_ID,
+        );
+        expect(got).toMatchObject({
+            ok: true,
+            settings: { editor: { fontSize: 15 } },
+        });
+        const updated = await executeRuntimeCommand(
+            "test.settingsSet",
+            [{ key: "editor.fontSize", value: 16 }],
+            RENDERER_ID,
+        );
+        expect(updated).toMatchObject({
+            ok: true,
+            settings: { editor: { fontSize: 16 } },
+        });
+        expect(requests.map((request) => request.operation)).toEqual([
+            "get",
+            "set",
+        ]);
+
+        const settings = {
+            editor: { fontSize: 16 },
+        };
+        settingsHost.handleEvent(RENDERER_ID, {
+            event: "settings-changed",
+            payload: {
+                rootPath: "/workspace",
+                settings,
+                changedKeys: ["editor.fontSize"],
+            },
+        });
+        settingsHost.handleEvent(RENDERER_ID + 1, {
+            event: "settings-changed",
+            payload: {
+                rootPath: "/workspace",
+                settings,
+                changedKeys: ["editor.fontSize"],
+            },
+        });
+        expect(
+            (globalThis as { __settingsEvents?: unknown[] }).__settingsEvents,
+        ).toHaveLength(1);
     });
 });
