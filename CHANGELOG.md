@@ -7,6 +7,23 @@
 
 ## Next
 
+## v4.5.0
+
+- Added host-owned extension APIs for workspace, Git, settings, tasks, testing,
+  debugging, languages, webviews, storage, and output through separate contract
+  packages, main and renderer hosts, preload bridges, runtime capabilities,
+  tests, docs, and examples.
+- Fixed icon theme assets expiring during the renderer session by keeping asset
+  tickets alive until the window closes.
+- Fixed Spotify playback auto-advance, floating player positioning, and added a
+  status bar playing indicator that toggles the Spotify sidebar.
+- Ad-hoc signed macOS app bundles with stable bundle identity and moved arm64
+  release builds to the macOS 26 runner.
+- Replaced JSX conditional null ternaries with logical rendering across editor
+  and built-in extension components.
+- See the [v4.5.0 Release Notes](docs/releases/v4.5.0.md) for the included
+  commits.
+
 ## v4.4.0
 
 - Added host-owned extension APIs for previews, tabs, terminals, and agents
