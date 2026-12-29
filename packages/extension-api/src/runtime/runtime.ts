@@ -6,6 +6,7 @@
 /// <reference lib="es2022" />
 
 import { type AgentRegistry } from "@axon/agent-api";
+import { type DebugRegistry as DebugHostRegistry } from "@axon/debug-api";
 import { type GitRegistry } from "@axon/git-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type SettingsRegistry } from "@axon/settings-api";
@@ -58,7 +59,7 @@ export interface ExtensionViewSurface {
     unmount(): void;
 }
 
-export interface DebugRegistry {
+export interface DebugRegistry extends DebugHostRegistry {
     registerDebugProvider(
         debugType: string,
         provider: ExtensionDebugProvider,
@@ -77,6 +78,8 @@ export interface AxonExtensionApi {
     // Terminals are owned by @axon/terminal-api and routed to the renderer that
     // invoked the extension command.
     terminals: TerminalRegistry;
+    // Debugging is owned by @axon/debug-api; Axon owns adapter executables,
+    // session ownership, root containment, and the Debugger modal.
     debug: DebugRegistry;
     // Workspace access is owned by @axon/workspace-api; Axon owns trust checks,
     // root containment, search, indexing, and file-change watchers.

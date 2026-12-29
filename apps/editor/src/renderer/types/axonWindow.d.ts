@@ -88,6 +88,11 @@ import type {
     TestingApiHostRequest,
     TestingApiHostResult,
 } from "../../shared/testing/extensionApi/testingApi";
+import type {
+    DebugApiEventMessage,
+    DebugApiHostRequest,
+    DebugApiHostResult,
+} from "../../shared/debug/extensionApi/debugApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -726,6 +731,14 @@ declare global {
                 result: TestingApiHostResult,
             ) => void;
             reportTestingApiEvent: (message: TestingApiEventMessage) => void;
+            onDebugApiRequest: (
+                callback: (request: DebugApiHostRequest) => void,
+            ) => () => void;
+            reportDebugApiResult: (
+                requestId: string,
+                result: DebugApiHostResult,
+            ) => void;
+            reportDebugApiEvent: (message: DebugApiEventMessage) => void;
             setExtensionEnabled: (
                 extensionId: string,
                 enabled: boolean,

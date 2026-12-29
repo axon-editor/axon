@@ -668,6 +668,7 @@
     "@axon/config": "file:../../packages/config",
     "@axon/extension-api": "file:../../packages/extension-api",
     "@axon/git-api": "file:../../packages/git-api",
+    "@axon/debug-api": "file:../../packages/debug-api",
     "@axon/ipc": "file:../../packages/ipc",
     "@axon/previews-api": "file:../../packages/previews-api",
     "@axon/protocol": "file:../../packages/protocol",

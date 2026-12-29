@@ -26,6 +26,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   `api.tasks`, typed by `@axon/tasks-api`;
 - host-owned test discovery, test runs, and Test Explorer opening through
   `api.testing`, typed by `@axon/testing-api`;
+- host-owned debug adapter listing, session starts, and Debugger modal opening
+  through `api.debug`, typed by `@axon/debug-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

@@ -43,6 +43,7 @@ import { useGitApiHost } from "@axon-editor/workbench/contrib/git/api/host/useGi
 import { useSettingsApiHost } from "@axon-editor/workbench/contrib/settings/api/host/useSettingsApiHost";
 import { useTasksApiHost } from "@axon-editor/workbench/contrib/tasks/api/host/useTasksApiHost";
 import { useTestingApiHost } from "@axon-editor/workbench/contrib/testing/api/host/useTestingApiHost";
+import { useDebugApiHost } from "@axon-editor/workbench/contrib/debug/api/host/useDebugApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -153,6 +154,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         setTaskRunnerOpen,
         setTerminalOpen,
         setTestExplorerOpen,
+        setDebuggerOpen,
         setUpdateModalOpen,
         setWorkspaceTrustNonce,
         setCursorInfo,
@@ -291,6 +293,12 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     useTestingApiHost({
         folderPath,
         setTestExplorerOpen,
+        workspaceRoots,
+        workspaceTrusted,
+    });
+    useDebugApiHost({
+        folderPath,
+        setDebuggerOpen,
         workspaceRoots,
         workspaceTrusted,
     });

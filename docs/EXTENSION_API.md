@@ -25,6 +25,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/settings-api` | Settings reads, defaults, updates, resets, previews, change events, and UI opens |
 | `@axon/tasks-api` | Workspace task list, run, stop, output and finish events, and Task Runner opening |
 | `@axon/testing-api` | Test discovery, provider and target runs, stop, output and finish events, and Test Explorer opening |
+| `@axon/debug-api` | Adapter listing, debug session start and stop, DAP requests, session events, and Debugger modal opening |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -74,6 +75,7 @@ It currently covers:
 | Settings extension API | `@axon/settings-api`, Settings host, main Settings handlers and Settings extension | Settings reads, defaults, updates, resets, preview broadcasts, change events, and Settings UI opens |
 | Tasks extension API | `@axon/tasks-api`, Tasks host, TaskManager and Tasks extension | Task discovery, run start and stop, output and finish events, and Task Runner opening |
 | Testing extension API | `@axon/testing-api`, Testing host, TestManager and Testing extension | Test discovery, run start and stop, output and finish events, and Test Explorer opening |
+| Debug extension API | `@axon/debug-api`, Debug host, DAP session manager and Debugger extension | Adapter listing, session start and stop, DAP requests, snapshot events, and Debugger modal opening |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -105,7 +107,7 @@ of defining every capability itself:
 | Settings API | `packages/settings-api` | Read, update, reset, preview settings, change events, Settings UI opens |
 | Tasks API | `packages/tasks-api` | Task discovery, runs, stop, events, Task Runner opening |
 | Testing API | `packages/testing-api` | Discovery, runs, stop, events, Test Explorer opening |
-| Debug API | future `packages/debug-api` | Providers, sessions, DAP events |
+| Debug API | `packages/debug-api` | Adapter listing, sessions, DAP requests, stop, events, Debugger modal opening |
 | Languages API | future `packages/languages-api` | Contributions and LSP actions |
 | Webview API | future `packages/webview-api` | Extension web surfaces |
 | Storage API | future `packages/storage-api` | Global and workspace extension storage |
@@ -116,9 +118,10 @@ of defining every capability itself:
 `@axon/terminal-api`, `api.agents` typed from `@axon/agent-api`,
 `api.workspace` typed from `@axon/workspace-api`, `api.git` typed from
 `@axon/git-api`, `api.settings` typed from `@axon/settings-api`,
-`api.tasks` typed from `@axon/tasks-api`, and `api.testing` typed from
-`@axon/testing-api`. None of those capability request types live in
-`@axon/extension-api`.
+`api.tasks` typed from `@axon/tasks-api`, `api.testing` typed from
+`@axon/testing-api`, and `api.debug` typed from `@axon/debug-api` alongside its
+existing debug provider registration surface. None of those capability request
+types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -780,3 +783,81 @@ await api.testing.openTestExplorer();
   extension-provided UI.
 - Third-party test provider execution stays outside this pass until the
   isolated extension host owns provider commands.
+
+## Host-Owned Debugging
+
+### Contract
+
+`@axon/debug-api` exports `DebugRegistry`, which the extension API's `debug`
+handle extends alongside `registerDebugProvider`:
+
+```ts
+export interface DebugRegistry {
+  listAdapters(): Promise<DebuggerAdapterStatus[]>;
+  start(request: DebugStartRequest): Promise<DebugSessionResult>;
+  request(request: DebugRequest): Promise<DebugRequestResult>;
+  stop(request: DebugStopRequest): Promise<DebugActionResult>;
+  onEvent(listener: (event: DebugClientEvent) => void): DebugDisposable;
+  openDebugger(): Promise<DebugActionResult>;
+}
+```
+
+### Example
+
+```ts
+const adapters = await api.debug.listAdapters();
+
+const started = await api.debug.start({
+  adapterId: adapters[0].id,
+  program: "src/index.ts",
+  cwd: ".",
+  args: [],
+  breakpoints: [{ filePath: "src/index.ts", lineNumber: 12 }],
+});
+
+context.subscriptions.push(
+  api.debug.onEvent((event) => {
+    void event.type;
+  }),
+);
+
+await api.debug.request({
+  sessionId: started.snapshot.sessionId,
+  command: "evaluate",
+  arguments: { expression: "1 + 1" },
+});
+
+await api.debug.stop({ sessionId: started.snapshot.sessionId });
+await api.debug.openDebugger();
+```
+
+### Request Flow
+
+1. An extension calls a method on `api.debug`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main Debug host.
+3. The main Debug host validates adapter ids, launch fields, breakpoints, session
+   ids, DAP command names, and command argument objects before sending
+   `debug-api:request` to that renderer.
+4. `useDebugApiHost` resolves the root against open workspace roots, enforces
+   workspace trust, resolves `program`, `cwd`, and breakpoint paths inside that
+   root, reuses the existing debugger preload bridge, and opens the Debugger
+   modal for starts and explicit opens.
+5. Snapshot and close events flow from the existing `debugger:event` preload
+   stream through `debug-api:event` to listeners registered for that renderer.
+
+### Security and Behavior
+
+- Debug operations require an open trusted workspace.
+- Relative and explicit roots resolve against open workspace roots; virtual
+  paths, `..` segments, and launch paths outside the selected root are rejected.
+- Axon still chooses adapter executables; extensions only name a supported
+  adapter id and workspace-contained program and working directory.
+- DAP sessions track their originating renderer. Requests, snapshots, frame
+  selection, and stops only touch sessions owned by that renderer, and window
+  destruction closes its sessions.
+- Extensions never receive child processes, adapter paths, renderer state, or
+  `window.axon`, and `openDebugger()` mounts the existing Debugger modal rather
+  than extension-provided UI.
+- Adapter installation stays modal-only, and third-party debug adapter
+  execution stays outside this pass until the isolated extension host owns it.

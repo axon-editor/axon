@@ -103,3 +103,12 @@ export const TESTING_API_IPC_CHANNELS = {
 
 export type TestingApiIpcChannel =
     (typeof TESTING_API_IPC_CHANNELS)[keyof typeof TESTING_API_IPC_CHANNELS];
+
+export const DEBUG_API_IPC_CHANNELS = {
+    request: "debug-api:request",
+    result: "debug-api:result",
+    event: "debug-api:event",
+} as const;
+
+export type DebugApiIpcChannel =
+    (typeof DEBUG_API_IPC_CHANNELS)[keyof typeof DEBUG_API_IPC_CHANNELS];

@@ -313,6 +313,42 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand("examples.runtime.debugAdapters", () =>
+                api.debug.listAdapters(),
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.startDebug",
+                (request) => {
+                    if (
+                        !request ||
+                        typeof request !== "object" ||
+                        Array.isArray(request)
+                    ) {
+                        return {
+                            ok: false,
+                            message: "A debug start request is required.",
+                            snapshot: null,
+                        };
+                    }
+                    // Axon validates adapter ids, trusted roots, and program or
+                    // cwd containment before spawning a managed adapter.
+                    return api.debug.start(
+                        request as Parameters<typeof api.debug.start>[0],
+                    );
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand("examples.runtime.openDebugger", () =>
+                api.debug.openDebugger(),
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

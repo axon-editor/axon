@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@axon/agent-api": "file:../agent-api",
+    "@axon/debug-api": "file:../debug-api",
     "@axon/git-api": "file:../git-api",
     "@axon/previews-api": "file:../previews-api",
     "@axon/settings-api": "file:../settings-api",

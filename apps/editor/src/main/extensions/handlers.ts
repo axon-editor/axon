@@ -7,6 +7,7 @@ import fs from "fs";
 import { BrowserWindow, ipcMain, shell, webContents } from "electron";
 import {
     AGENT_API_IPC_CHANNELS,
+    DEBUG_API_IPC_CHANNELS,
     EXTENSION_IPC_CHANNELS,
     GIT_API_IPC_CHANNELS,
     SETTINGS_API_IPC_CHANNELS,
@@ -59,6 +60,10 @@ import {
     configureTestingHost,
     createTestingHost,
 } from "../tests/api/host/testingHost";
+import {
+    configureDebugHost,
+    createDebugHost,
+} from "../debugger/api/host/debugHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -269,6 +274,28 @@ export function registerExtensionHandlers(
         // Test output and finish events go only to listeners registered for this
         // renderer window.
         testingHost.handleEvent(event.sender.id, payload);
+    });
+
+    const debugHost = createDebugHost({
+        sendToRenderer: (rendererId, request) => {
+            // Debugger sessions, adapter status, and the Debugger modal live in
+            // the window that invoked the extension, so requests target it only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(DEBUG_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureDebugHost(debugHost);
+    ipcMain.on(DEBUG_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale debug result from resolving another
+        // window's pending request after a reload.
+        debugHost.handleResult(event.sender.id, payload);
+    });
+    ipcMain.on(DEBUG_API_IPC_CHANNELS.event, (event, payload) => {
+        // Session snapshot and close events go only to listeners registered for
+        // this renderer window.
+        debugHost.handleEvent(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>
