@@ -112,3 +112,12 @@ export const DEBUG_API_IPC_CHANNELS = {
 
 export type DebugApiIpcChannel =
     (typeof DEBUG_API_IPC_CHANNELS)[keyof typeof DEBUG_API_IPC_CHANNELS];
+
+export const LANGUAGES_API_IPC_CHANNELS = {
+    request: "languages-api:request",
+    result: "languages-api:result",
+    event: "languages-api:event",
+} as const;
+
+export type LanguagesApiIpcChannel =
+    (typeof LANGUAGES_API_IPC_CHANNELS)[keyof typeof LANGUAGES_API_IPC_CHANNELS];

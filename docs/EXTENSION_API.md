@@ -26,6 +26,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/tasks-api` | Workspace task list, run, stop, output and finish events, and Task Runner opening |
 | `@axon/testing-api` | Test discovery, provider and target runs, stop, output and finish events, and Test Explorer opening |
 | `@axon/debug-api` | Adapter listing, debug session start and stop, DAP requests, session events, and Debugger modal opening |
+| `@axon/languages-api` | Language server status and lifecycle, diagnostics refresh, managed tool status, diagnostics and log events, and Language Tools opening |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -76,6 +77,7 @@ It currently covers:
 | Tasks extension API | `@axon/tasks-api`, Tasks host, TaskManager and Tasks extension | Task discovery, run start and stop, output and finish events, and Task Runner opening |
 | Testing extension API | `@axon/testing-api`, Testing host, TestManager and Testing extension | Test discovery, run start and stop, output and finish events, and Test Explorer opening |
 | Debug extension API | `@axon/debug-api`, Debug host, DAP session manager and Debugger extension | Adapter listing, session start and stop, DAP requests, snapshot events, and Debugger modal opening |
+| Languages extension API | `@axon/languages-api`, Languages host, LSP handlers and Language Tools extension | Language server status, lifecycle actions, diagnostics refresh, tool status, diagnostics and log events, and Language Tools opening |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -108,7 +110,7 @@ of defining every capability itself:
 | Tasks API | `packages/tasks-api` | Task discovery, runs, stop, events, Task Runner opening |
 | Testing API | `packages/testing-api` | Discovery, runs, stop, events, Test Explorer opening |
 | Debug API | `packages/debug-api` | Adapter listing, sessions, DAP requests, stop, events, Debugger modal opening |
-| Languages API | future `packages/languages-api` | Contributions and LSP actions |
+| Languages API | `packages/languages-api` | Language server status and lifecycle, diagnostics refresh, tool status, diagnostics and log events, Language Tools opening |
 | Webview API | future `packages/webview-api` | Extension web surfaces |
 | Storage API | future `packages/storage-api` | Global and workspace extension storage |
 | Output API | future `packages/output-api` | Output entries and notifications |
@@ -119,9 +121,10 @@ of defining every capability itself:
 `api.workspace` typed from `@axon/workspace-api`, `api.git` typed from
 `@axon/git-api`, `api.settings` typed from `@axon/settings-api`,
 `api.tasks` typed from `@axon/tasks-api`, `api.testing` typed from
-`@axon/testing-api`, and `api.debug` typed from `@axon/debug-api` alongside its
-existing debug provider registration surface. None of those capability request
-types live in `@axon/extension-api`.
+`@axon/testing-api`, `api.debug` typed from `@axon/debug-api` alongside its
+existing debug provider registration surface, and `api.languages` typed from
+`@axon/languages-api`. None of those capability request types live in
+`@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -861,3 +864,73 @@ await api.debug.openDebugger();
   than extension-provided UI.
 - Adapter installation stays modal-only, and third-party debug adapter
   execution stays outside this pass until the isolated extension host owns it.
+
+## Host-Owned Languages
+
+### Contract
+
+`@axon/languages-api` exports `LanguagesRegistry`:
+
+```ts
+export interface LanguagesRegistry {
+  getServers(request?: LanguagesGetServersRequest): Promise<LanguageServerStatus[]>;
+  start(request?: LanguagesStartRequest): Promise<LanguageServerLifecycleResult>;
+  stop(request?: LanguagesStopRequest): Promise<LanguageServerLifecycleResult>;
+  refreshDiagnostics(
+    request?: LanguagesRefreshDiagnosticsRequest,
+  ): Promise<LanguageServerDiagnosticsRefreshResult>;
+  listTools(): Promise<LanguageToolStatus[]>;
+  onDiagnostics(listener: (event: LanguageDiagnosticsEvent) => void): LanguagesDisposable;
+  onLog(listener: (event: LanguageLogEvent) => void): LanguagesDisposable;
+  openLanguageTools(): Promise<LanguagesActionResult>;
+}
+```
+
+### Example
+
+```ts
+const servers = await api.languages.getServers({ languageId: "typescript" });
+
+await api.languages.start({ languageId: "typescript" });
+await api.languages.refreshDiagnostics();
+
+const tools = await api.languages.listTools();
+
+context.subscriptions.push(
+  api.languages.onDiagnostics((event) => {
+    void event.diagnostics.length;
+  }),
+);
+
+await api.languages.stop();
+await api.languages.openLanguageTools();
+```
+
+### Request Flow
+
+1. An extension calls a method on `api.languages`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main Languages host.
+3. The main Languages host validates root paths and language ids before sending
+   `languages-api:request` to that renderer.
+4. `useLanguagesApiHost` resolves the workspace root against open workspace
+   roots, enforces workspace trust for workspace-scoped operations, reuses the
+   existing LSP and language tool preload methods, maps diagnostics and log
+   events to `rootPath`, and opens the Language Tools modal.
+5. Diagnostics and LSP log events flow from the existing preload event streams
+   through `languages-api:event` to listeners registered for that renderer.
+
+### Security and Behavior
+
+- Workspace-scoped language operations require an open trusted workspace.
+- Relative and explicit roots resolve against open workspace roots; virtual
+  paths and `..` segments are rejected.
+- Language server commands and executables stay owned by Axon. Extensions only
+  choose a root and optional language id, never server paths or request payloads.
+- `listTools()` and `openLanguageTools()` are available without a workspace
+  because they read global tool status or open existing UI without mutating
+  workspace state.
+- Completed tool installation, cancellation, and uninstall stay in the
+  Language Tools modal, and editor-facing completion, hover, navigation,
+  formatting, and rename requests are not exposed to extensions in this pass.
+- Extensions never receive child processes, renderer state, or `window.axon`.

@@ -8,6 +8,7 @@
 import { type AgentRegistry } from "@axon/agent-api";
 import { type DebugRegistry as DebugHostRegistry } from "@axon/debug-api";
 import { type GitRegistry } from "@axon/git-api";
+import { type LanguagesRegistry } from "@axon/languages-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type SettingsRegistry } from "@axon/settings-api";
 import { type TabsRegistry } from "@axon/tabs-api";
@@ -96,6 +97,9 @@ export interface AxonExtensionApi {
     // Testing is owned by @axon/testing-api; Axon owns discovery, commands,
     // process trees, event routing, and the Test Explorer modal.
     testing: TestingRegistry;
+    // Languages are owned by @axon/languages-api; Axon owns server executables,
+    // lifecycle, workspace containment, diagnostics, and the Language Tools modal.
+    languages: LanguagesRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

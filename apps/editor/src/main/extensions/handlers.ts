@@ -10,6 +10,7 @@ import {
     DEBUG_API_IPC_CHANNELS,
     EXTENSION_IPC_CHANNELS,
     GIT_API_IPC_CHANNELS,
+    LANGUAGES_API_IPC_CHANNELS,
     SETTINGS_API_IPC_CHANNELS,
     TABS_IPC_CHANNELS,
     TASKS_API_IPC_CHANNELS,
@@ -64,6 +65,10 @@ import {
     configureDebugHost,
     createDebugHost,
 } from "../debugger/api/host/debugHost";
+import {
+    configureLanguagesHost,
+    createLanguagesHost,
+} from "../lsp/api/host/languagesHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -296,6 +301,29 @@ export function registerExtensionHandlers(
         // Session snapshot and close events go only to listeners registered for
         // this renderer window.
         debugHost.handleEvent(event.sender.id, payload);
+    });
+
+    const languagesHost = createLanguagesHost({
+        sendToRenderer: (rendererId, request) => {
+            // Language server status, the Language Tools modal, and LSP events
+            // live in the window that invoked the extension, so requests target
+            // it only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(LANGUAGES_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureLanguagesHost(languagesHost);
+    ipcMain.on(LANGUAGES_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale languages result from resolving another
+        // window's pending request after a reload.
+        languagesHost.handleResult(event.sender.id, payload);
+    });
+    ipcMain.on(LANGUAGES_API_IPC_CHANNELS.event, (event, payload) => {
+        // Diagnostics and log events go only to listeners registered for this
+        // renderer window.
+        languagesHost.handleEvent(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

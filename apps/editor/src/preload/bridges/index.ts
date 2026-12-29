@@ -13,6 +13,7 @@ import { settingsApiBridge } from "../settingsApi/api";
 import { tasksApiBridge } from "../tasksApi/api";
 import { testingApiBridge } from "../testingApi/api";
 import { debugApiBridge } from "../debugApi/api";
+import { languagesApiBridge } from "../languagesApi/api";
 import { lspApiBridge } from "../lsp/api";
 
 // The editor preload exposes every capability bridge through one spread so the
@@ -29,5 +30,6 @@ export const capabilityBridges = {
     ...tasksApiBridge,
     ...testingApiBridge,
     ...debugApiBridge,
+    ...languagesApiBridge,
     ...lspApiBridge,
 };

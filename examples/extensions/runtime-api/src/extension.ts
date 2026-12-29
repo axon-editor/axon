@@ -349,6 +349,26 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand("examples.runtime.languageServers", () =>
+                api.languages.getServers(),
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.startLanguages",
+                () => api.languages.start(),
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.openLanguageTools",
+                () => api.languages.openLanguageTools(),
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

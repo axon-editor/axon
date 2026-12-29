@@ -44,6 +44,7 @@ import { useSettingsApiHost } from "@axon-editor/workbench/contrib/settings/api/
 import { useTasksApiHost } from "@axon-editor/workbench/contrib/tasks/api/host/useTasksApiHost";
 import { useTestingApiHost } from "@axon-editor/workbench/contrib/testing/api/host/useTestingApiHost";
 import { useDebugApiHost } from "@axon-editor/workbench/contrib/debug/api/host/useDebugApiHost";
+import { useLanguagesApiHost } from "@axon-editor/workbench/contrib/languages/api/host/useLanguagesApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -299,6 +300,12 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
     useDebugApiHost({
         folderPath,
         setDebuggerOpen,
+        workspaceRoots,
+        workspaceTrusted,
+    });
+    useLanguagesApiHost({
+        folderPath,
+        setLanguageToolsOpen,
         workspaceRoots,
         workspaceTrusted,
     });

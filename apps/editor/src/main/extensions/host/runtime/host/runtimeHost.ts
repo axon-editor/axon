@@ -23,8 +23,10 @@ import { getSettingsHost } from "../../../../settings/api/host/settingsHost";
 import { getTasksHost } from "../../../../tasks/api/host/tasksHost";
 import { getTestingHost } from "../../../../tests/api/host/testingHost";
 import { getDebugHost } from "../../../../debugger/api/host/debugHost";
+import { getLanguagesHost } from "../../../../lsp/api/host/languagesHost";
 import { createDebugCapability } from "./capabilities/debug/debugCapability";
 import { createGitCapability } from "./capabilities/gitCapability";
+import { createLanguagesCapability } from "./capabilities/languages/languagesCapability";
 import { createSettingsCapability } from "./capabilities/settingsCapability";
 import { createTasksCapability } from "./capabilities/tasksCapability";
 import { createTestingCapability } from "./capabilities/testing/testingCapability";
@@ -445,6 +447,11 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
             currentRendererId,
             createDisposable,
         ),
+        languages: createLanguagesCapability(
+            record.extensionId,
+            currentRendererId,
+            createDisposable,
+        ),
         previews: {
             async open(request) {
                 const previewHost = getExtensionPreviewHost();
@@ -728,6 +735,7 @@ export async function deactivateRuntimeExtension(extensionId: string) {
     getTasksHost()?.releaseExtension(extensionId);
     getTestingHost()?.releaseExtension(extensionId);
     getDebugHost()?.releaseExtension(extensionId);
+    getLanguagesHost()?.releaseExtension(extensionId);
 
     runtimeRecords.set(extensionId, {
         extensionId,

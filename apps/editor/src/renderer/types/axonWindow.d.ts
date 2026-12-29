@@ -93,6 +93,11 @@ import type {
     DebugApiHostRequest,
     DebugApiHostResult,
 } from "../../shared/debug/extensionApi/debugApi";
+import type {
+    LanguagesApiEventMessage,
+    LanguagesApiHostRequest,
+    LanguagesApiHostResult,
+} from "../../shared/languages/extensionApi/languagesApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -739,6 +744,16 @@ declare global {
                 result: DebugApiHostResult,
             ) => void;
             reportDebugApiEvent: (message: DebugApiEventMessage) => void;
+            onLanguagesApiRequest: (
+                callback: (request: LanguagesApiHostRequest) => void,
+            ) => () => void;
+            reportLanguagesApiResult: (
+                requestId: string,
+                result: LanguagesApiHostResult,
+            ) => void;
+            reportLanguagesApiEvent: (
+                message: LanguagesApiEventMessage,
+            ) => void;
             setExtensionEnabled: (
                 extensionId: string,
                 enabled: boolean,

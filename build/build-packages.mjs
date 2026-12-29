@@ -19,6 +19,7 @@ const packageBuilds = [
   ["@axon/tasks-api", "tasks API"],
   ["@axon/testing-api", "testing API"],
   ["@axon/debug-api", "debug API"],
+  ["@axon/languages-api", "languages API"],
   ["@axon/extension-api", "extension API"],
   ["@axon/protocol", "shared protocol"],
   ["@axon/ipc", "shared IPC channels"],

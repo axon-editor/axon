@@ -95,19 +95,22 @@ Runtime commands execute for trusted built-in extensions today. Terminal, debug,
 view, and workspace-index providers can register ownership and appear in runtime
 diagnostics, while their full provider execution paths are still being built.
 The `previews`, `tabs`, `terminals`, `agents`, `workspace`, `git`, `settings`,
-`tasks`, `testing`, and `debug` handles are typed by `@axon/previews-api`,
-`@axon/tabs-api`, `@axon/terminal-api`, `@axon/agent-api`,
-`@axon/workspace-api`, `@axon/git-api`, `@axon/settings-api`,
-`@axon/tasks-api`, `@axon/testing-api`, and `@axon/debug-api`; their request
-types and host ownership live in those separate API packages. Workspace file,
-search, root, index, and watcher operations route through their own host, Git
-queries, mutations, and UI opens route through the Git host, settings reads,
-updates, previews, and UI opens route through the Settings host, task runs,
-stops, events, and Task Runner opens route through the Tasks host, test
-discovery, runs, stops, events, and Test Explorer opens route through the
-Testing host, and adapter lists, debug session control, events, and Debugger
-modal opens route through the Debug host; workspace index provider execution
-still waits on the isolated extension host. See
+`tasks`, `testing`, `debug`, and `languages` handles are typed by
+`@axon/previews-api`, `@axon/tabs-api`, `@axon/terminal-api`,
+`@axon/agent-api`, `@axon/workspace-api`, `@axon/git-api`,
+`@axon/settings-api`, `@axon/tasks-api`, `@axon/testing-api`,
+`@axon/debug-api`, and `@axon/languages-api`; their request types and host
+ownership live in those separate API packages. Workspace file, search, root,
+index, and watcher operations route through their own host, Git queries,
+mutations, and UI opens route through the Git host, settings reads, updates,
+previews, and UI opens route through the Settings host, task runs, stops,
+events, and Task Runner opens route through the Tasks host, test discovery,
+runs, stops, events, and Test Explorer opens route through the Testing host,
+adapter lists, debug session control, events, and Debugger modal opens route
+through the Debug host, and language server status, lifecycle, diagnostics,
+tool status, events, and Language Tools opens route through the Languages
+host; workspace index provider execution still waits on the isolated extension
+host. See
 [`../../docs/EXTENSION_API.md`](../../docs/EXTENSION_API.md) for the Axon API
 inventory and the host request flows.
 
