@@ -27,6 +27,7 @@ import { getLanguagesHost } from "../../../../lsp/api/host/languagesHost";
 import { createDebugCapability } from "./capabilities/debug/debugCapability";
 import { createGitCapability } from "./capabilities/gitCapability";
 import { createLanguagesCapability } from "./capabilities/languages/languagesCapability";
+import { createWebviewCapability } from "./capabilities/webview/webviewCapability";
 import { createSettingsCapability } from "./capabilities/settingsCapability";
 import { createTasksCapability } from "./capabilities/tasksCapability";
 import { createTestingCapability } from "./capabilities/testing/testingCapability";
@@ -452,6 +453,7 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
             currentRendererId,
             createDisposable,
         ),
+        webview: createWebviewCapability(record.extensionId, currentRendererId),
         previews: {
             async open(request) {
                 const previewHost = getExtensionPreviewHost();

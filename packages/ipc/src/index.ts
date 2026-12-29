@@ -121,3 +121,11 @@ export const LANGUAGES_API_IPC_CHANNELS = {
 
 export type LanguagesApiIpcChannel =
     (typeof LANGUAGES_API_IPC_CHANNELS)[keyof typeof LANGUAGES_API_IPC_CHANNELS];
+
+export const WEBVIEW_API_IPC_CHANNELS = {
+    request: "webview-api:request",
+    result: "webview-api:result",
+} as const;
+
+export type WebviewApiIpcChannel =
+    (typeof WEBVIEW_API_IPC_CHANNELS)[keyof typeof WEBVIEW_API_IPC_CHANNELS];

@@ -369,6 +369,12 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand("examples.runtime.openWebview", () =>
+                api.webview.open(),
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

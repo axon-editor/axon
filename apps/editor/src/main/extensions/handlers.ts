@@ -16,6 +16,7 @@ import {
     TASKS_API_IPC_CHANNELS,
     TERMINAL_API_IPC_CHANNELS,
     TESTING_API_IPC_CHANNELS,
+    WEBVIEW_API_IPC_CHANNELS,
     WORKSPACE_API_IPC_CHANNELS,
 } from "@axon/ipc";
 import {
@@ -69,6 +70,10 @@ import {
     configureLanguagesHost,
     createLanguagesHost,
 } from "../lsp/api/host/languagesHost";
+import {
+    configureWebviewHost,
+    createWebviewHost,
+} from "./api/webview/host/webviewHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -324,6 +329,23 @@ export function registerExtensionHandlers(
         // Diagnostics and log events go only to listeners registered for this
         // renderer window.
         languagesHost.handleEvent(event.sender.id, payload);
+    });
+
+    const webviewHost = createWebviewHost({
+        sendToRenderer: (rendererId, request) => {
+            // Webview tabs belong to the layout of the window that invoked the
+            // extension, so each open targets that renderer only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(WEBVIEW_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureWebviewHost(webviewHost);
+    ipcMain.on(WEBVIEW_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale webview result from resolving another
+        // window's pending request after a reload.
+        webviewHost.handleResult(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

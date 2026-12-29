@@ -98,6 +98,10 @@ import type {
     LanguagesApiHostRequest,
     LanguagesApiHostResult,
 } from "../../shared/languages/extensionApi/languagesApi";
+import type {
+    WebviewApiHostRequest,
+    WebviewApiHostResult,
+} from "../../shared/webview/extensionApi/webviewApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -753,6 +757,13 @@ declare global {
             ) => void;
             reportLanguagesApiEvent: (
                 message: LanguagesApiEventMessage,
+            ) => void;
+            onWebviewApiRequest: (
+                callback: (request: WebviewApiHostRequest) => void,
+            ) => () => void;
+            reportWebviewApiResult: (
+                requestId: string,
+                result: WebviewApiHostResult,
             ) => void;
             setExtensionEnabled: (
                 extensionId: string,

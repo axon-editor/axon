@@ -27,6 +27,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/testing-api` | Test discovery, provider and target runs, stop, output and finish events, and Test Explorer opening |
 | `@axon/debug-api` | Adapter listing, debug session start and stop, DAP requests, session events, and Debugger modal opening |
 | `@axon/languages-api` | Language server status and lifecycle, diagnostics refresh, managed tool status, diagnostics and log events, and Language Tools opening |
+| `@axon/webview-api` | Opening an extension's own packaged webview tab |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -78,6 +79,7 @@ It currently covers:
 | Testing extension API | `@axon/testing-api`, Testing host, TestManager and Testing extension | Test discovery, run start and stop, output and finish events, and Test Explorer opening |
 | Debug extension API | `@axon/debug-api`, Debug host, DAP session manager and Debugger extension | Adapter listing, session start and stop, DAP requests, snapshot events, and Debugger modal opening |
 | Languages extension API | `@axon/languages-api`, Languages host, LSP handlers and Language Tools extension | Language server status, lifecycle actions, diagnostics refresh, tool status, diagnostics and log events, and Language Tools opening |
+| Webview extension API | `@axon/webview-api`, Webview host, ExtensionWebviewServer and ExtensionWebview | Opening an extension's own packaged webview tab in the invoking window |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -111,7 +113,7 @@ of defining every capability itself:
 | Testing API | `packages/testing-api` | Discovery, runs, stop, events, Test Explorer opening |
 | Debug API | `packages/debug-api` | Adapter listing, sessions, DAP requests, stop, events, Debugger modal opening |
 | Languages API | `packages/languages-api` | Language server status and lifecycle, diagnostics refresh, tool status, diagnostics and log events, Language Tools opening |
-| Webview API | future `packages/webview-api` | Extension web surfaces |
+| Webview API | `packages/webview-api` | Open an extension's own packaged webview tab |
 | Storage API | future `packages/storage-api` | Global and workspace extension storage |
 | Output API | future `packages/output-api` | Output entries and notifications |
 
@@ -122,9 +124,9 @@ of defining every capability itself:
 `@axon/git-api`, `api.settings` typed from `@axon/settings-api`,
 `api.tasks` typed from `@axon/tasks-api`, `api.testing` typed from
 `@axon/testing-api`, `api.debug` typed from `@axon/debug-api` alongside its
-existing debug provider registration surface, and `api.languages` typed from
-`@axon/languages-api`. None of those capability request types live in
-`@axon/extension-api`.
+existing debug provider registration surface, `api.languages` typed from
+`@axon/languages-api`, and `api.webview` typed from `@axon/webview-api`. None
+of those capability request types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -934,3 +936,50 @@ await api.languages.openLanguageTools();
   Language Tools modal, and editor-facing completion, hover, navigation,
   formatting, and rename requests are not exposed to extensions in this pass.
 - Extensions never receive child processes, renderer state, or `window.axon`.
+
+## Host-Owned Webviews
+
+### Contract
+
+`@axon/webview-api` exports `WebviewRegistry`:
+
+```ts
+export interface WebviewRegistry {
+  open(): Promise<WebviewActionResult>;
+}
+```
+
+### Example
+
+```ts
+const result = await api.webview.open();
+if (!result.ok) {
+  void result.message;
+}
+```
+
+### Request Flow
+
+1. An extension calls `api.webview.open()`.
+2. The runtime capability pins the calling extension id and asks the main
+   Webview host to open it for the invoking renderer window.
+3. The main Webview host validates the extension id and sends
+   `webview-api:request` to that renderer.
+4. `useWebviewApiHost` checks the existing `getExtensionWebviewTarget` path so
+   disabled extensions and packages without a `webview/` folder fail before a
+   tab is created, then reuses `handleOpenExtensionWebview` to open or focus the
+   existing extension webview tab.
+
+### Security and Behavior
+
+- Extensions can only open their own webview because the runtime capability pins
+  the extension id instead of accepting one from extension code.
+- Target URLs and access tokens stay inside the renderer webview host and are
+  never returned to extension code.
+- No workspace-trust gate is needed because opening a packaged webview tab does
+  not read or mutate workspace state; the iframe keeps its existing sandbox and
+  asset authorization checks.
+- Extension webviews still run in the sandboxed iframe served by Axon's
+  localhost webview server with traversal and token guards.
+- Messaging, dynamic webview registration, reload or close controls, and
+  extensions opening another extension's webview stay outside this pass.

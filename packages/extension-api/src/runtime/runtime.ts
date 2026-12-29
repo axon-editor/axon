@@ -15,6 +15,7 @@ import { type TabsRegistry } from "@axon/tabs-api";
 import { type TasksRegistry } from "@axon/tasks-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
 import { type TestingRegistry } from "@axon/testing-api";
+import { type WebviewRegistry } from "@axon/webview-api";
 import { type WorkspaceRegistry } from "@axon/workspace-api";
 
 export interface Disposable {
@@ -100,6 +101,9 @@ export interface AxonExtensionApi {
     // Languages are owned by @axon/languages-api; Axon owns server executables,
     // lifecycle, workspace containment, diagnostics, and the Language Tools modal.
     languages: LanguagesRegistry;
+    // Webviews are owned by @axon/webview-api; Axon owns extension lookup,
+    // localhost serving, tab placement, and iframe sandboxing.
+    webview: WebviewRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

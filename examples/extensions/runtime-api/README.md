@@ -31,6 +31,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
 - host-owned language server status, lifecycle actions, diagnostics refresh,
   tool listing, and Language Tools opening through `api.languages`, typed by
   `@axon/languages-api`;
+- opening the extension's own packaged webview tab through `api.webview`, typed
+  by `@axon/webview-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.
