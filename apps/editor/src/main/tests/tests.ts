@@ -875,6 +875,33 @@ export class TestManager {
         else this.pendingRunCountByOwner.delete(ownerId);
     }
 
+    stop(runId: string, ownerId?: number): TestStopResult {
+        const run = this.activeRuns.get(runId);
+        if (!run || (ownerId !== undefined && run.ownerId !== ownerId)) {
+            return {
+                ok: true,
+                message: `No active test run matches ${runId}.`,
+                stopped: 0,
+            };
+        }
+        if (this.stoppingRuns.has(runId)) {
+            return {
+                ok: true,
+                message: `Test run ${runId} is already stopping.`,
+                stopped: 0,
+            };
+        }
+        // Mark stopping before terminating so the close handler reports the run
+        // as stopped instead of failed even when the exit code is non-zero.
+        this.stoppingRuns.add(runId);
+        this.terminateProcessTree(runId, run.child);
+        return {
+            ok: true,
+            message: "Stopped 1 active test run.",
+            stopped: 1,
+        };
+    }
+
     stopAll(ownerId?: number): TestStopResult {
         const owners = new Set<number>();
         if (ownerId !== undefined) {

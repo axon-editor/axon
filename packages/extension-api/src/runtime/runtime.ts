@@ -12,6 +12,7 @@ import { type SettingsRegistry } from "@axon/settings-api";
 import { type TabsRegistry } from "@axon/tabs-api";
 import { type TasksRegistry } from "@axon/tasks-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
+import { type TestingRegistry } from "@axon/testing-api";
 import { type WorkspaceRegistry } from "@axon/workspace-api";
 
 export interface Disposable {
@@ -89,6 +90,9 @@ export interface AxonExtensionApi {
     // Tasks are owned by @axon/tasks-api; Axon owns task discovery, command
     // validation, process lifecycle, Output routing, and the Task Runner modal.
     tasks: TasksRegistry;
+    // Testing is owned by @axon/testing-api; Axon owns discovery, commands,
+    // process trees, event routing, and the Test Explorer modal.
+    testing: TestingRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

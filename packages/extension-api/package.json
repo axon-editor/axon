@@ -22,6 +22,7 @@
     "@axon/tabs-api": "file:../tabs-api",
     "@axon/tasks-api": "file:../tasks-api",
     "@axon/terminal-api": "file:../terminal-api",
+    "@axon/testing-api": "file:../testing-api",
     "@axon/workspace-api": "file:../workspace-api"
   },
   "devDependencies": {

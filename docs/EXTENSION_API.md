@@ -24,6 +24,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/git-api` | Git status, diffs, history, graph, branches, stashes, conflicts, worktrees, actions, and UI opens |
 | `@axon/settings-api` | Settings reads, defaults, updates, resets, previews, change events, and UI opens |
 | `@axon/tasks-api` | Workspace task list, run, stop, output and finish events, and Task Runner opening |
+| `@axon/testing-api` | Test discovery, provider and target runs, stop, output and finish events, and Test Explorer opening |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -72,6 +73,7 @@ It currently covers:
 | Git extension API | `@axon/git-api`, Git host, Git extension and main Git handlers | Repository queries, mutations, and host-owned Source Control, diff, graph, and history UI opens |
 | Settings extension API | `@axon/settings-api`, Settings host, main Settings handlers and Settings extension | Settings reads, defaults, updates, resets, preview broadcasts, change events, and Settings UI opens |
 | Tasks extension API | `@axon/tasks-api`, Tasks host, TaskManager and Tasks extension | Task discovery, run start and stop, output and finish events, and Task Runner opening |
+| Testing extension API | `@axon/testing-api`, Testing host, TestManager and Testing extension | Test discovery, run start and stop, output and finish events, and Test Explorer opening |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -102,7 +104,7 @@ of defining every capability itself:
 | Git API | `packages/git-api` | Status, diff, history, branches, actions, Git UI opens |
 | Settings API | `packages/settings-api` | Read, update, reset, preview settings, change events, Settings UI opens |
 | Tasks API | `packages/tasks-api` | Task discovery, runs, stop, events, Task Runner opening |
-| Testing API | future `packages/testing-api` | Discovery, runs, events |
+| Testing API | `packages/testing-api` | Discovery, runs, stop, events, Test Explorer opening |
 | Debug API | future `packages/debug-api` | Providers, sessions, DAP events |
 | Languages API | future `packages/languages-api` | Contributions and LSP actions |
 | Webview API | future `packages/webview-api` | Extension web surfaces |
@@ -113,9 +115,10 @@ of defining every capability itself:
 `api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
 `@axon/terminal-api`, `api.agents` typed from `@axon/agent-api`,
 `api.workspace` typed from `@axon/workspace-api`, `api.git` typed from
-`@axon/git-api`, `api.settings` typed from `@axon/settings-api`, and
-`api.tasks` typed from `@axon/tasks-api`. None of those capability request
-types live in `@axon/extension-api`.
+`@axon/git-api`, `api.settings` typed from `@axon/settings-api`,
+`api.tasks` typed from `@axon/tasks-api`, and `api.testing` typed from
+`@axon/testing-api`. None of those capability request types live in
+`@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -711,3 +714,69 @@ await api.tasks.openTaskRunner();
 - Third-party task provider execution stays tied to the existing declarative
   `taskProviders` contribution until the isolated extension host owns provider
   commands.
+
+## Host-Owned Testing
+
+### Contract
+
+`@axon/testing-api` exports `TestingRegistry`:
+
+```ts
+export interface TestingRegistry {
+  discover(request?: { rootPath?: string }): Promise<TestDiscoveryResult>;
+  run(request: TestRunRequest): Promise<TestRunResult>;
+  stop(request?: TestStopRequest): Promise<TestStopResult>;
+  onOutput(listener: (event: TestOutputEvent) => void): TestingDisposable;
+  onFinished(listener: (event: TestFinishedEvent) => void): TestingDisposable;
+  openTestExplorer(): Promise<TestingActionResult>;
+}
+```
+
+### Example
+
+```ts
+const discovered = await api.testing.discover();
+
+const run = await api.testing.run({
+  providerId: discovered.providers[0].id,
+  targetId: discovered.items[0]?.id ?? null,
+});
+
+context.subscriptions.push(
+  api.testing.onFinished((event) => {
+    void event.status;
+  }),
+);
+
+await api.testing.stop({ runId: run.runId });
+await api.testing.openTestExplorer();
+```
+
+### Request Flow
+
+1. An extension calls a method on `api.testing`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main Testing host.
+3. The main Testing host validates root paths, provider ids, target ids, and
+   run ids before sending `testing-api:request` to that renderer.
+4. `useTestingApiHost` resolves the root against open workspace roots, enforces
+   workspace trust, reuses `window.axon.discoverTests`, `runTests`, and
+   `stopTests`, opens the Test Explorer for runs and explicit opens, and reports
+   normalized discovery, run, and stop results.
+5. Test output and finish events flow from the existing preload event streams
+   through `testing-api:event` to listeners registered for that renderer.
+
+### Security and Behavior
+
+- Testing operations require an open trusted workspace.
+- Relative and explicit roots resolve against open workspace roots; virtual
+  paths and `..` segments are rejected.
+- Runs are performed by the existing `TestManager` discovery and command
+  construction; extensions never name executable paths or arguments directly.
+- Single-run stops verify renderer ownership in `TestManager`; omitting `runId`
+  stops only test runs owned by the invoking renderer window.
+- Extensions never receive child processes, renderer state, or `window.axon`,
+  and `openTestExplorer()` mounts the existing Test Explorer modal rather than
+  extension-provided UI.
+- Third-party test provider execution stays outside this pass until the
+  isolated extension host owns provider commands.

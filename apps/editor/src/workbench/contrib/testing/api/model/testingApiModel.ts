@@ -1,0 +1,82 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) 2026 GordenArcher and Axon Editor Group. All rights reserved.
+ *  Licensed under the MIT License. See LICENSE in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import {
+    isAbsoluteTabPath,
+    isVirtualTabUri,
+} from "@axon-editor/shared/tabs/paths";
+
+export interface TestingWorkspaceRoot {
+    path: string;
+}
+
+interface ResolvedRoot {
+    ok: true;
+    path: string;
+}
+
+interface RootFailure {
+    ok: false;
+    message: string;
+}
+
+export type TestingRootResolution = ResolvedRoot | RootFailure;
+
+const normalizePath = (value: string) =>
+    value.replaceAll("\\", "/").replace(/\/+$/, "");
+
+const hasParentTraversal = (value: string) =>
+    value
+        .replaceAll("\\", "/")
+        .split("/")
+        .some((segment) => segment === "..");
+
+const getRootPaths = (
+    activeRootPath: string | null,
+    workspaceRoots: TestingWorkspaceRoot[],
+) => {
+    if (workspaceRoots.length > 0) {
+        return workspaceRoots.map((root) => root.path);
+    }
+    return activeRootPath ? [activeRootPath] : [];
+};
+
+export const resolveTestingRoot = (
+    rawRootPath: string | undefined,
+    activeRootPath: string | null,
+    workspaceRoots: TestingWorkspaceRoot[],
+): TestingRootResolution => {
+    if (rawRootPath !== undefined && isVirtualTabUri(rawRootPath)) {
+        return { ok: false, message: "Testing root must be a filesystem path." };
+    }
+    if (rawRootPath !== undefined && hasParentTraversal(rawRootPath)) {
+        return {
+            ok: false,
+            message: "Testing paths cannot contain parent directory segments.",
+        };
+    }
+    if (rawRootPath === undefined) {
+        return activeRootPath
+            ? { ok: true, path: activeRootPath }
+            : { ok: false, message: "Open a workspace first." };
+    }
+    if (!isAbsoluteTabPath(rawRootPath) && !activeRootPath) {
+        return { ok: false, message: "Open a workspace first." };
+    }
+    const resolvedPath = isAbsoluteTabPath(rawRootPath)
+        ? rawRootPath
+        : `${activeRootPath!.replace(/[\\/]$/, "")}/${rawRootPath}`;
+    const normalized = normalizePath(resolvedPath);
+    const matchedRoot = getRootPaths(activeRootPath, workspaceRoots).find(
+        (rootPath) => normalizePath(rootPath) === normalized,
+    );
+    if (!matchedRoot) {
+        return {
+            ok: false,
+            message: "The requested root is not an open workspace root.",
+        };
+    }
+    return { ok: true, path: matchedRoot };
+};

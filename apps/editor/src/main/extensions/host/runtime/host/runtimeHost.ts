@@ -21,9 +21,11 @@ import { getAgentHost } from "../../../../agent/api/host/agentHost";
 import { getWorkspaceHost } from "../../../../workspace/api/host/workspaceHost";
 import { getSettingsHost } from "../../../../settings/api/host/settingsHost";
 import { getTasksHost } from "../../../../tasks/api/host/tasksHost";
+import { getTestingHost } from "../../../../tests/api/host/testingHost";
 import { createGitCapability } from "./capabilities/gitCapability";
 import { createSettingsCapability } from "./capabilities/settingsCapability";
 import { createTasksCapability } from "./capabilities/tasksCapability";
+import { createTestingCapability } from "./capabilities/testing/testingCapability";
 
 interface ExtensionInvocationContext {
     rendererId: number | null;
@@ -431,6 +433,11 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
             currentRendererId,
             createDisposable,
         ),
+        testing: createTestingCapability(
+            record.extensionId,
+            currentRendererId,
+            createDisposable,
+        ),
         previews: {
             async open(request) {
                 const previewHost = getExtensionPreviewHost();
@@ -712,6 +719,7 @@ export async function deactivateRuntimeExtension(extensionId: string) {
     getWorkspaceHost()?.releaseExtension(extensionId);
     getSettingsHost()?.releaseExtension(extensionId);
     getTasksHost()?.releaseExtension(extensionId);
+    getTestingHost()?.releaseExtension(extensionId);
 
     runtimeRecords.set(extensionId, {
         extensionId,

@@ -275,6 +275,44 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand("examples.runtime.discoverTests", () =>
+                api.testing.discover(),
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.runTests",
+                (providerId) => {
+                    if (
+                        typeof providerId !== "string" ||
+                        providerId.trim() === ""
+                    ) {
+                        return {
+                            ok: false,
+                            message: "A test provider id is required.",
+                            runId: null,
+                            provider: null,
+                        };
+                    }
+                    // Test runs stay host-owned: the extension only supplies
+                    // the discovered provider id, and Axon builds the command,
+                    // opens Test Explorer, and returns the run id.
+                    return api.testing.run({
+                        providerId: providerId.trim(),
+                    });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.openTestExplorer",
+                () => api.testing.openTestExplorer(),
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

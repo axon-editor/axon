@@ -42,6 +42,7 @@ import { useWorkspaceApiHost } from "@axon-editor/workbench/contrib/workspace/ap
 import { useGitApiHost } from "@axon-editor/workbench/contrib/git/api/host/useGitApiHost";
 import { useSettingsApiHost } from "@axon-editor/workbench/contrib/settings/api/host/useSettingsApiHost";
 import { useTasksApiHost } from "@axon-editor/workbench/contrib/tasks/api/host/useTasksApiHost";
+import { useTestingApiHost } from "@axon-editor/workbench/contrib/testing/api/host/useTestingApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -151,6 +152,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         setSpotifyPlayerOpen,
         setTaskRunnerOpen,
         setTerminalOpen,
+        setTestExplorerOpen,
         setUpdateModalOpen,
         setWorkspaceTrustNonce,
         setCursorInfo,
@@ -283,6 +285,12 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         folderPath,
         handleRunWorkspaceTask,
         setTaskRunnerOpen,
+        workspaceRoots,
+        workspaceTrusted,
+    });
+    useTestingApiHost({
+        folderPath,
+        setTestExplorerOpen,
         workspaceRoots,
         workspaceTrusted,
     });

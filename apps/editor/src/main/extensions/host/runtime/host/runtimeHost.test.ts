@@ -20,6 +20,7 @@ import type { WorkspaceApiHostRequest } from "../../../../../shared/workspace/ex
 import type { GitApiHostRequest } from "../../../../../shared/git/extensionApi/gitApi";
 import type { SettingsApiHostRequest } from "../../../../../shared/core/extensionApi/settingsApi";
 import type { TasksApiHostRequest } from "../../../../../shared/tasks/extensionApi/tasksApi";
+import type { TestingApiHostRequest } from "../../../../../shared/testing/extensionApi/testingApi";
 import {
     configureExtensionPreviewHost,
     createExtensionPreviewHost,
@@ -49,6 +50,10 @@ import {
     configureTasksHost,
     createTasksHost,
 } from "../../../../tasks/api/host/tasksHost";
+import {
+    configureTestingHost,
+    createTestingHost,
+} from "../../../../tests/api/host/testingHost";
 import {
     activateRuntimeExtension,
     deactivateRuntimeExtension,
@@ -116,6 +121,7 @@ beforeEach(() => {
     configureGitHost(null);
     configureSettingsHost(null);
     configureTasksHost(null);
+    configureTestingHost(null);
     // runtimeHost loads extension entrypoints with CommonJS require because the
     // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
     // test-scoped require implementation for the fixture extension.
@@ -134,9 +140,11 @@ afterEach(async () => {
     configureGitHost(null);
     configureSettingsHost(null);
     configureTasksHost(null);
+    configureTestingHost(null);
     delete (globalThis as { __workspaceEvents?: unknown }).__workspaceEvents;
     delete (globalThis as { __settingsEvents?: unknown }).__settingsEvents;
     delete (globalThis as { __taskEvents?: unknown }).__taskEvents;
+    delete (globalThis as { __testEvents?: unknown }).__testEvents;
     vi.unstubAllGlobals();
     for (const directoryPath of tempPaths.splice(0)) {
         fs.rmSync(directoryPath, { recursive: true, force: true });
@@ -776,6 +784,142 @@ describe("runtime extension previews", () => {
         });
         expect(
             (globalThis as { __taskEvents?: unknown[] }).__taskEvents,
+        ).toEqual([event]);
+    });
+
+    it("routes testing through the testing host and delivers output events", async () => {
+        const extensionPath = createTempDirectory("axon-extension-testing-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  globalThis.__testEvents = [];",
+                "  context.subscriptions.push(",
+                "    api.testing.onOutput((event) => globalThis.__testEvents.push(event)),",
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.discover", (request) => api.testing.discover(request)),',
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.run", (request) => api.testing.run(request)),',
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.openExplorer", () => api.testing.openTestExplorer()),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const requests: TestingApiHostRequest[] = [];
+        const provider = {
+            id: "npm:test:/workspace",
+            kind: "npm" as const,
+            label: "npm run test",
+            detail: "node --test",
+            rootPath: "/workspace",
+            scriptName: "test",
+        };
+        const testingHost = createTestingHost({
+            sendToRenderer: (rendererId, request) => {
+                expect(rendererId).toBe(RENDERER_ID);
+                requests.push(request);
+                queueMicrotask(() => {
+                    testingHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result:
+                            request.operation === "discover"
+                                ? {
+                                      ok: true,
+                                      message: "Discovered tests.",
+                                      discovery: {
+                                          ok: true,
+                                          message: "Found 1 test provider.",
+                                          providers: [provider],
+                                          items: [
+                                              {
+                                                  id: provider.id,
+                                                  providerId: provider.id,
+                                                  label: "test",
+                                                  detail: "node --test",
+                                                  path: null,
+                                                  kind: "script",
+                                              },
+                                          ],
+                                      },
+                                  }
+                                : request.operation === "run"
+                                  ? {
+                                        ok: true,
+                                        message: "Started tests.",
+                                        run: {
+                                            runId: "run-1",
+                                            provider,
+                                            label: "test",
+                                            targetId: null,
+                                        },
+                                    }
+                                  : {
+                                        ok: true,
+                                        message: "Opened Test Explorer.",
+                                    },
+                    });
+                });
+                return true;
+            },
+        });
+        configureTestingHost(testingHost);
+
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        await expect(
+            executeRuntimeCommand("test.discover", [{}], RENDERER_ID),
+        ).resolves.toMatchObject({
+            ok: true,
+            providers: [provider],
+        });
+        await expect(
+            executeRuntimeCommand(
+                "test.run",
+                [{ providerId: provider.id, targetId: null }],
+                RENDERER_ID,
+            ),
+        ).resolves.toEqual({
+            ok: true,
+            message: "Started tests.",
+            runId: "run-1",
+            provider,
+            label: "test",
+            targetId: null,
+        });
+        await expect(
+            executeRuntimeCommand("test.openExplorer", [], RENDERER_ID),
+        ).resolves.toEqual({
+            ok: true,
+            message: "Opened Test Explorer.",
+        });
+        expect(requests.map((request) => request.operation)).toEqual([
+            "discover",
+            "run",
+            "openTestExplorer",
+        ]);
+
+        const event = {
+            runId: "run-1",
+            providerId: provider.id,
+            label: "test",
+            rootPath: "/workspace",
+            stream: "stdout" as const,
+            line: "ok",
+        };
+        testingHost.handleEvent(RENDERER_ID, {
+            event: "test-output",
+            payload: event,
+        });
+        testingHost.handleEvent(RENDERER_ID + 1, {
+            event: "test-output",
+            payload: event,
+        });
+        expect(
+            (globalThis as { __testEvents?: unknown[] }).__testEvents,
         ).toEqual([event]);
     });
 });

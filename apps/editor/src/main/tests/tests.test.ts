@@ -217,4 +217,25 @@ describe("test process cancellation", () => {
         expect(secondResult.ok).toBe(true);
         expect(manager.stopAll(2).stopped).toBe(1);
     });
+
+    it("stops a single run only for the renderer that owns it", async () => {
+        const root = await createTestWorkspace();
+        const manager = new TestManager({
+            sendToRenderer: () => undefined,
+            getSpawnEnvironment: async () => process.env,
+        });
+        const provider = (await manager.discover(root)).providers[0];
+        const result = await manager.run(
+            root,
+            provider.id,
+            null,
+            undefined,
+            5,
+        );
+
+        expect(result.ok).toBe(true);
+        expect(manager.stop(result.runId!, 6).stopped).toBe(0);
+        expect(manager.stop(result.runId!, 5).stopped).toBe(1);
+        expect(manager.stop(result.runId!, 5).stopped).toBe(0);
+    }, 15_000);
 });

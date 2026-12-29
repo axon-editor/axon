@@ -13,6 +13,7 @@ import {
     TABS_IPC_CHANNELS,
     TASKS_API_IPC_CHANNELS,
     TERMINAL_API_IPC_CHANNELS,
+    TESTING_API_IPC_CHANNELS,
     WORKSPACE_API_IPC_CHANNELS,
 } from "@axon/ipc";
 import {
@@ -54,6 +55,10 @@ import {
     configureTasksHost,
     createTasksHost,
 } from "../tasks/api/host/tasksHost";
+import {
+    configureTestingHost,
+    createTestingHost,
+} from "../tests/api/host/testingHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -242,6 +247,28 @@ export function registerExtensionHandlers(
         // Output and finish events are forwarded only to listeners registered for
         // this renderer window.
         tasksHost.handleEvent(event.sender.id, payload);
+    });
+
+    const testingHost = createTestingHost({
+        sendToRenderer: (rendererId, request) => {
+            // Test discovery, test output, and the Test Explorer modal live in
+            // the window that invoked the extension, so requests target it only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(TESTING_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureTestingHost(testingHost);
+    ipcMain.on(TESTING_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale testing result from resolving another
+        // window's pending request after a reload.
+        testingHost.handleResult(event.sender.id, payload);
+    });
+    ipcMain.on(TESTING_API_IPC_CHANNELS.event, (event, payload) => {
+        // Test output and finish events go only to listeners registered for this
+        // renderer window.
+        testingHost.handleEvent(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

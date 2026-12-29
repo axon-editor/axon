@@ -76,7 +76,13 @@ export function registerTestHandlers(
         },
     );
 
-    ipcMain.handle("tests:stopAll", async (event): Promise<TestStopResult> => {
-        return testManager.stopAll(event.sender.id);
-    });
+    ipcMain.handle(
+        "tests:stop",
+        async (event, runId?: unknown): Promise<TestStopResult> => {
+            if (typeof runId === "string" && runId.trim().length > 0) {
+                return testManager.stop(runId.trim(), event.sender.id);
+            }
+            return testManager.stopAll(event.sender.id);
+        },
+    );
 }

@@ -83,6 +83,11 @@ import type {
     TasksApiHostRequest,
     TasksApiHostResult,
 } from "../../shared/tasks/extensionApi/tasksApi";
+import type {
+    TestingApiEventMessage,
+    TestingApiHostRequest,
+    TestingApiHostResult,
+} from "../../shared/testing/extensionApi/testingApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -561,7 +566,7 @@ declare global {
                 providerId: string,
                 targetId?: string | null,
             ) => Promise<TestRunResult>;
-            stopTests: () => Promise<TestStopResult>;
+            stopTests: (runId?: string) => Promise<TestStopResult>;
             getGitStatus: (folderPath: string) => Promise<GitStatusResult>;
             cloneGitRepository: (
                 repositoryUrl: string,
@@ -713,6 +718,14 @@ declare global {
                 result: TasksApiHostResult,
             ) => void;
             reportTasksApiEvent: (message: TasksApiEventMessage) => void;
+            onTestingApiRequest: (
+                callback: (request: TestingApiHostRequest) => void,
+            ) => () => void;
+            reportTestingApiResult: (
+                requestId: string,
+                result: TestingApiHostResult,
+            ) => void;
+            reportTestingApiEvent: (message: TestingApiEventMessage) => void;
             setExtensionEnabled: (
                 extensionId: string,
                 enabled: boolean,
