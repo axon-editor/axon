@@ -22,6 +22,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   typed by `@axon/git-api`;
 - host-routed settings reads, updates, and Settings UI opening through
   `api.settings`, typed by `@axon/settings-api`;
+- host-owned task listing, task runs, and Task Runner opening through
+  `api.tasks`, typed by `@axon/tasks-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

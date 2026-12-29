@@ -253,15 +253,24 @@ export class TaskManager {
         return { runId, task };
     }
 
+    stop(runId: string, ownerId?: number) {
+        const task = this.activeTasks.get(runId);
+        if (!task) return false;
+        // Owner checks prevent one renderer from killing another window's task
+        // run when run ids leak through logs or copied diagnostics.
+        if (ownerId !== undefined && task.ownerId !== ownerId) return false;
+        if (!task.child.killed) task.child.kill();
+        this.activeTasks.delete(runId);
+        return true;
+    }
+
     stopAll(ownerId?: number) {
         // Tasks are child processes owned by Axon. If the app quits while a build is
         // still running, leaving those processes alive would make the Output panel
         // lie on the next launch and could keep project tools running in the
         // background without a visible owner.
-        for (const [runId, task] of this.activeTasks) {
-            if (ownerId !== undefined && task.ownerId !== ownerId) continue;
-            if (!task.child.killed) task.child.kill();
-            this.activeTasks.delete(runId);
+        for (const runId of [...this.activeTasks.keys()]) {
+            this.stop(runId, ownerId);
         }
     }
 }

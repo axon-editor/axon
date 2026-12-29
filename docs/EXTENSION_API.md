@@ -23,6 +23,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/workspace-api` | Workspace roots, files, search, index, watchers, and index provider contract |
 | `@axon/git-api` | Git status, diffs, history, graph, branches, stashes, conflicts, worktrees, actions, and UI opens |
 | `@axon/settings-api` | Settings reads, defaults, updates, resets, previews, change events, and UI opens |
+| `@axon/tasks-api` | Workspace task list, run, stop, output and finish events, and Task Runner opening |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -70,6 +71,7 @@ It currently covers:
 | Workspace API | `@axon/workspace-api`, workspace host, sidebar tree, workspace roots, watchers, workspace index | File tree, folder operations, search, index providers, trust checks, and host-routed extension workspace operations |
 | Git extension API | `@axon/git-api`, Git host, Git extension and main Git handlers | Repository queries, mutations, and host-owned Source Control, diff, graph, and history UI opens |
 | Settings extension API | `@axon/settings-api`, Settings host, main Settings handlers and Settings extension | Settings reads, defaults, updates, resets, preview broadcasts, change events, and Settings UI opens |
+| Tasks extension API | `@axon/tasks-api`, Tasks host, TaskManager and Tasks extension | Task discovery, run start and stop, output and finish events, and Task Runner opening |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -99,7 +101,7 @@ of defining every capability itself:
 | Workspace API | `packages/workspace-api` | Files, search, roots, indexing, watchers |
 | Git API | `packages/git-api` | Status, diff, history, branches, actions, Git UI opens |
 | Settings API | `packages/settings-api` | Read, update, reset, preview settings, change events, Settings UI opens |
-| Tasks API | future `packages/tasks-api` | Providers and task runs |
+| Tasks API | `packages/tasks-api` | Task discovery, runs, stop, events, Task Runner opening |
 | Testing API | future `packages/testing-api` | Discovery, runs, events |
 | Debug API | future `packages/debug-api` | Providers, sessions, DAP events |
 | Languages API | future `packages/languages-api` | Contributions and LSP actions |
@@ -111,8 +113,9 @@ of defining every capability itself:
 `api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
 `@axon/terminal-api`, `api.agents` typed from `@axon/agent-api`,
 `api.workspace` typed from `@axon/workspace-api`, `api.git` typed from
-`@axon/git-api`, and `api.settings` typed from `@axon/settings-api`. None of
-those capability request types live in `@axon/extension-api`.
+`@axon/git-api`, `api.settings` typed from `@axon/settings-api`, and
+`api.tasks` typed from `@axon/tasks-api`. None of those capability request
+types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -644,3 +647,67 @@ await api.settings.open();
   routes to the existing Settings tab or window instead of mounting UI.
 - Change subscriptions are scoped to the renderer that registered them and are
   removed when the disposable is torn down or the extension deactivates.
+
+## Host-Owned Tasks
+
+### Contract
+
+`@axon/tasks-api` exports `TasksRegistry`:
+
+```ts
+export interface TasksRegistry {
+  list(request?: TasksListRequest): Promise<WorkspaceTask[]>;
+  run(request: TaskRunRequest): Promise<TaskRunResult>;
+  stop(request?: TaskStopRequest): Promise<TaskActionResult>;
+  onOutput(listener: (event: TaskOutputEvent) => void): TasksDisposable;
+  onFinished(listener: (event: TaskFinishedEvent) => void): TasksDisposable;
+  openTaskRunner(): Promise<TaskActionResult>;
+}
+```
+
+### Example
+
+```ts
+const tasks = await api.tasks.list();
+
+const run = await api.tasks.run({ taskId: "npm:test" });
+
+context.subscriptions.push(
+  api.tasks.onOutput((event) => {
+    void event.line;
+  }),
+);
+
+await api.tasks.stop({ runId: run.runId });
+await api.tasks.openTaskRunner();
+```
+
+### Request Flow
+
+1. An extension calls a method on `api.tasks`.
+2. `runtimeHost` attaches the originating renderer id through
+   `AsyncLocalStorage` and calls the main Tasks host.
+3. The main Tasks host validates root paths, task ids, and run ids before
+   sending `tasks-api:request` to that renderer.
+4. `useTasksApiHost` resolves the root against open workspace roots, enforces
+   workspace trust, reuses `window.axon.listWorkspaceTasks`,
+   `handleRunWorkspaceTask`, and the new `stopWorkspaceTask` bridge, and opens
+   the existing Task Runner modal.
+5. Task output and finish events flow from the existing preload event streams
+   through `tasks-api:event` to listeners registered for that renderer.
+
+### Security and Behavior
+
+- Task operations require an open trusted workspace.
+- Relative and explicit roots resolve against open workspace roots; virtual
+  paths and `..` segments are rejected.
+- Running tasks rechecks task discovery before spawn so stale extension state
+  cannot execute a task that is no longer present.
+- Single-task stops verify renderer ownership in `TaskManager`; omitting
+  `runId` stops only tasks owned by the invoking renderer window.
+- Extensions never receive child processes, renderer state, or `window.axon`,
+  and `openTaskRunner()` mounts the existing Task Runner modal rather than
+  extension-provided UI.
+- Third-party task provider execution stays tied to the existing declarative
+  `taskProviders` contribution until the isolated extension host owns provider
+  commands.

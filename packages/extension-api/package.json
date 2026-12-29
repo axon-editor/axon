@@ -20,6 +20,7 @@
     "@axon/previews-api": "file:../previews-api",
     "@axon/settings-api": "file:../settings-api",
     "@axon/tabs-api": "file:../tabs-api",
+    "@axon/tasks-api": "file:../tasks-api",
     "@axon/terminal-api": "file:../terminal-api",
     "@axon/workspace-api": "file:../workspace-api"
   },

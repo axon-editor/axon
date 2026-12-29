@@ -45,4 +45,21 @@ export function registerTaskHandlers(
             );
         },
     );
+
+    ipcMain.handle("tasks:stop", async (event, runId?: unknown) => {
+        if (typeof runId === "string" && runId.trim().length > 0) {
+            const stopped = taskManager.stop(runId.trim(), event.sender.id);
+            return {
+                ok: stopped,
+                message: stopped
+                    ? "Stopped task run."
+                    : `No task run matches ${runId.trim()}.`,
+            };
+        }
+        taskManager.stopAll(event.sender.id);
+        return {
+            ok: true,
+            message: "Stopped renderer tasks.",
+        };
+    });
 }

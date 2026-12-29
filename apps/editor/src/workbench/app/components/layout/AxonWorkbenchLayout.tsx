@@ -41,6 +41,7 @@ import { useAgentApiHost } from "@axon-editor/workbench/contrib/agent/host/useAg
 import { useWorkspaceApiHost } from "@axon-editor/workbench/contrib/workspace/api/host/useWorkspaceApiHost";
 import { useGitApiHost } from "@axon-editor/workbench/contrib/git/api/host/useGitApiHost";
 import { useSettingsApiHost } from "@axon-editor/workbench/contrib/settings/api/host/useSettingsApiHost";
+import { useTasksApiHost } from "@axon-editor/workbench/contrib/tasks/api/host/useTasksApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -98,6 +99,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         handleOpenPathInTerminal,
         handleOpenTabInTerminal,
         handleRefresh,
+        handleRunWorkspaceTask,
         handleSettingsPreview,
         handleSettingsSave,
         handleSplit,
@@ -147,6 +149,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         setSidebarWidth,
         setSourceControlOpen,
         setSpotifyPlayerOpen,
+        setTaskRunnerOpen,
         setTerminalOpen,
         setUpdateModalOpen,
         setWorkspaceTrustNonce,
@@ -273,6 +276,13 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         folderPath,
         handleOpenSettingsTab,
         handleSettingsPreview,
+        workspaceRoots,
+        workspaceTrusted,
+    });
+    useTasksApiHost({
+        folderPath,
+        handleRunWorkspaceTask,
+        setTaskRunnerOpen,
         workspaceRoots,
         workspaceTrusted,
     });

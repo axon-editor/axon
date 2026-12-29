@@ -245,6 +245,36 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand("examples.runtime.listTasks", () =>
+                api.tasks.list(),
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.runTask",
+                (taskId) => {
+                    if (typeof taskId !== "string" || taskId.trim() === "") {
+                        return {
+                            ok: false,
+                            message: "A task id is required.",
+                        };
+                    }
+                    // Running goes through the host task runner, opens the
+                    // Output panel, and returns the run id for later stop calls.
+                    return api.tasks.run({ taskId: taskId.trim() });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.openTaskRunner",
+                () => api.tasks.openTaskRunner(),
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

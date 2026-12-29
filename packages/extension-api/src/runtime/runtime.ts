@@ -10,6 +10,7 @@ import { type GitRegistry } from "@axon/git-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type SettingsRegistry } from "@axon/settings-api";
 import { type TabsRegistry } from "@axon/tabs-api";
+import { type TasksRegistry } from "@axon/tasks-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
 import { type WorkspaceRegistry } from "@axon/workspace-api";
 
@@ -85,6 +86,9 @@ export interface AxonExtensionApi {
     // Settings are owned by @axon/settings-api; Axon owns validation, persistence,
     // live preview broadcasts, and the concrete Settings tab or window.
     settings: SettingsRegistry;
+    // Tasks are owned by @axon/tasks-api; Axon owns task discovery, command
+    // validation, process lifecycle, Output routing, and the Task Runner modal.
+    tasks: TasksRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

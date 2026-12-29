@@ -11,6 +11,7 @@ import {
     GIT_API_IPC_CHANNELS,
     SETTINGS_API_IPC_CHANNELS,
     TABS_IPC_CHANNELS,
+    TASKS_API_IPC_CHANNELS,
     TERMINAL_API_IPC_CHANNELS,
     WORKSPACE_API_IPC_CHANNELS,
 } from "@axon/ipc";
@@ -49,6 +50,10 @@ import {
     configureSettingsHost,
     createSettingsHost,
 } from "../settings/api/host/settingsHost";
+import {
+    configureTasksHost,
+    createTasksHost,
+} from "../tasks/api/host/tasksHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -215,6 +220,28 @@ export function registerExtensionHandlers(
         // Settings change events are delivered only to extension listeners
         // registered for this renderer window.
         settingsHost.handleEvent(event.sender.id, payload);
+    });
+
+    const tasksHost = createTasksHost({
+        sendToRenderer: (rendererId, request) => {
+            // Task output and the task runner UI live in the window that invoked
+            // the extension, so each request targets that window only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(TASKS_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureTasksHost(tasksHost);
+    ipcMain.on(TASKS_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale task response from resolving a pending
+        // request that belongs to another window.
+        tasksHost.handleResult(event.sender.id, payload);
+    });
+    ipcMain.on(TASKS_API_IPC_CHANNELS.event, (event, payload) => {
+        // Output and finish events are forwarded only to listeners registered for
+        // this renderer window.
+        tasksHost.handleEvent(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

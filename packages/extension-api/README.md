@@ -94,14 +94,15 @@ then the extension loader reads that installed snapshot on the next refresh.
 Runtime commands execute for trusted built-in extensions today. Terminal, debug,
 view, and workspace-index providers can register ownership and appear in runtime
 diagnostics, while their full provider execution paths are still being built.
-The `previews`, `tabs`, `terminals`, `agents`, `workspace`, `git`, and
-`settings` handles are typed by `@axon/previews-api`, `@axon/tabs-api`,
+The `previews`, `tabs`, `terminals`, `agents`, `workspace`, `git`, `settings`,
+and `tasks` handles are typed by `@axon/previews-api`, `@axon/tabs-api`,
 `@axon/terminal-api`, `@axon/agent-api`, `@axon/workspace-api`,
-`@axon/git-api`, and `@axon/settings-api`; their request types and host
-ownership live in those separate API packages. Workspace file, search, root,
-index, and watcher operations route through their own host, Git queries,
-mutations, and UI opens route through the Git host, and settings reads,
-updates, previews, and UI opens route through the Settings host; workspace
+`@axon/git-api`, `@axon/settings-api`, and `@axon/tasks-api`; their request
+types and host ownership live in those separate API packages. Workspace file,
+search, root, index, and watcher operations route through their own host, Git
+queries, mutations, and UI opens route through the Git host, settings reads,
+updates, previews, and UI opens route through the Settings host, and task runs,
+stops, events, and Task Runner opens route through the Tasks host; workspace
 index provider execution still waits on the isolated extension host. See
 [`../../docs/EXTENSION_API.md`](../../docs/EXTENSION_API.md) for the Axon API
 inventory and the host request flows.

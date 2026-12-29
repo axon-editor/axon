@@ -78,6 +78,11 @@ import type {
     SettingsApiHostRequest,
     SettingsApiHostResult,
 } from "../../shared/core/extensionApi/settingsApi";
+import type {
+    TasksApiEventMessage,
+    TasksApiHostRequest,
+    TasksApiHostResult,
+} from "../../shared/tasks/extensionApi/tasksApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -152,6 +157,7 @@ import type {
     TaskFinishedEvent,
     TaskOutputEvent,
     TaskRunResult,
+    TaskStopResult,
     WorkspaceTask,
 } from "../../shared/extensions/tasks";
 import type {
@@ -548,6 +554,7 @@ declare global {
                 folderPath: string,
                 taskId: string,
             ) => Promise<TaskRunResult>;
+            stopWorkspaceTask: (runId?: string) => Promise<TaskStopResult>;
             discoverTests: (folderPath: string) => Promise<TestDiscoveryResult>;
             runTests: (
                 folderPath: string,
@@ -698,6 +705,14 @@ declare global {
                 result: SettingsApiHostResult,
             ) => void;
             reportSettingsApiEvent: (message: SettingsApiEventMessage) => void;
+            onTasksApiRequest: (
+                callback: (request: TasksApiHostRequest) => void,
+            ) => () => void;
+            reportTasksApiResult: (
+                requestId: string,
+                result: TasksApiHostResult,
+            ) => void;
+            reportTasksApiEvent: (message: TasksApiEventMessage) => void;
             setExtensionEnabled: (
                 extensionId: string,
                 enabled: boolean,

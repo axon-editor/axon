@@ -65,4 +65,30 @@ describe("task output ownership", () => {
         manager.stopAll(1);
         manager.stopAll(2);
     });
+
+    it("stops a single run only for the renderer that owns it", async () => {
+        const root = await fs.mkdtemp(path.join(os.tmpdir(), "axon-tasks-"));
+        temporaryRoots.push(root);
+        await fs.writeFile(
+            path.join(root, "package.json"),
+            JSON.stringify({
+                scripts: { hold: 'node -e "setInterval(() => {}, 1000)"' },
+            }),
+            "utf8",
+        );
+        const manager = new TaskManager({
+            getSpawnEnvironment: async () => process.env,
+            sendToRenderer: () => undefined,
+        });
+        const { runId } = await manager.startWorkspaceTask(
+            root,
+            "npm:hold",
+            () => undefined,
+            3,
+        );
+
+        expect(manager.stop(runId, 4)).toBe(false);
+        expect(manager.stop(runId, 3)).toBe(true);
+        expect(manager.stop(runId, 3)).toBe(false);
+    });
 });

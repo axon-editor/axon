@@ -19,6 +19,7 @@ import type { AgentApiHostRequest } from "../../../../../shared/agent/agentApi";
 import type { WorkspaceApiHostRequest } from "../../../../../shared/workspace/extensionApi/workspaceApi";
 import type { GitApiHostRequest } from "../../../../../shared/git/extensionApi/gitApi";
 import type { SettingsApiHostRequest } from "../../../../../shared/core/extensionApi/settingsApi";
+import type { TasksApiHostRequest } from "../../../../../shared/tasks/extensionApi/tasksApi";
 import {
     configureExtensionPreviewHost,
     createExtensionPreviewHost,
@@ -44,6 +45,10 @@ import {
     configureSettingsHost,
     createSettingsHost,
 } from "../../../../settings/api/host/settingsHost";
+import {
+    configureTasksHost,
+    createTasksHost,
+} from "../../../../tasks/api/host/tasksHost";
 import {
     activateRuntimeExtension,
     deactivateRuntimeExtension,
@@ -110,6 +115,7 @@ beforeEach(() => {
     configureWorkspaceHost(null);
     configureGitHost(null);
     configureSettingsHost(null);
+    configureTasksHost(null);
     // runtimeHost loads extension entrypoints with CommonJS require because the
     // compiled Electron main process is CommonJS. Vitest runs ESM, so expose a
     // test-scoped require implementation for the fixture extension.
@@ -127,8 +133,10 @@ afterEach(async () => {
     configureWorkspaceHost(null);
     configureGitHost(null);
     configureSettingsHost(null);
+    configureTasksHost(null);
     delete (globalThis as { __workspaceEvents?: unknown }).__workspaceEvents;
     delete (globalThis as { __settingsEvents?: unknown }).__settingsEvents;
+    delete (globalThis as { __taskEvents?: unknown }).__taskEvents;
     vi.unstubAllGlobals();
     for (const directoryPath of tempPaths.splice(0)) {
         fs.rmSync(directoryPath, { recursive: true, force: true });
@@ -656,5 +664,118 @@ describe("runtime extension previews", () => {
         expect(
             (globalThis as { __settingsEvents?: unknown[] }).__settingsEvents,
         ).toHaveLength(1);
+    });
+
+    it("routes tasks through the tasks host and delivers output events", async () => {
+        const extensionPath = createTempDirectory("axon-extension-tasks-");
+        fs.writeFileSync(
+            path.join(extensionPath, "extension.js"),
+            [
+                "exports.activate = (context, api) => {",
+                "  globalThis.__taskEvents = [];",
+                "  context.subscriptions.push(",
+                "    api.tasks.onOutput((event) => globalThis.__taskEvents.push(event)),",
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.tasksList", (request) => api.tasks.list(request)),',
+                "  );",
+                "  context.subscriptions.push(",
+                '    api.commands.registerCommand("test.tasksRun", (request) => api.tasks.run(request)),',
+                "  );",
+                "};",
+            ].join("\n"),
+        );
+        const extension = createExtension(extensionPath);
+        const requests: TasksApiHostRequest[] = [];
+        const tasksHost = createTasksHost({
+            sendToRenderer: (rendererId, request) => {
+                expect(rendererId).toBe(RENDERER_ID);
+                requests.push(request);
+                queueMicrotask(() => {
+                    tasksHost.handleResult(rendererId, {
+                        requestId: request.requestId,
+                        result:
+                            request.operation === "list"
+                                ? {
+                                      ok: true,
+                                      message: "Listed tasks.",
+                                      tasks: [
+                                          {
+                                              id: "npm:test",
+                                              kind: "npm",
+                                              label: "npm run test",
+                                              detail: "Run tests",
+                                          },
+                                      ],
+                                  }
+                                : {
+                                      ok: true,
+                                      message: "Started task.",
+                                      runId: "run-1",
+                                      task: {
+                                          id: "npm:test",
+                                          kind: "npm",
+                                          label: "npm run test",
+                                          detail: "Run tests",
+                                      },
+                                  },
+                    });
+                });
+                return true;
+            },
+        });
+        configureTasksHost(tasksHost);
+
+        await activateRuntimeExtension(extension, extensionPath, RENDERER_ID);
+        await expect(
+            executeRuntimeCommand("test.tasksList", [{}], RENDERER_ID),
+        ).resolves.toEqual([
+            {
+                id: "npm:test",
+                kind: "npm",
+                label: "npm run test",
+                detail: "Run tests",
+            },
+        ]);
+        await expect(
+            executeRuntimeCommand(
+                "test.tasksRun",
+                [{ taskId: "npm:test" }],
+                RENDERER_ID,
+            ),
+        ).resolves.toEqual({
+            ok: true,
+            message: "Started task.",
+            runId: "run-1",
+            task: {
+                id: "npm:test",
+                kind: "npm",
+                label: "npm run test",
+                detail: "Run tests",
+            },
+        });
+        expect(requests.map((request) => request.operation)).toEqual([
+            "list",
+            "run",
+        ]);
+
+        const event = {
+            runId: "run-1",
+            taskId: "npm:test",
+            label: "npm run test",
+            stream: "stdout" as const,
+            line: "ok",
+        };
+        tasksHost.handleEvent(RENDERER_ID, {
+            event: "task-output",
+            payload: event,
+        });
+        tasksHost.handleEvent(RENDERER_ID + 1, {
+            event: "task-output",
+            payload: event,
+        });
+        expect(
+            (globalThis as { __taskEvents?: unknown[] }).__taskEvents,
+        ).toEqual([event]);
     });
 });

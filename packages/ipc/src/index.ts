@@ -85,3 +85,12 @@ export const SETTINGS_API_IPC_CHANNELS = {
 
 export type SettingsApiIpcChannel =
     (typeof SETTINGS_API_IPC_CHANNELS)[keyof typeof SETTINGS_API_IPC_CHANNELS];
+
+export const TASKS_API_IPC_CHANNELS = {
+    request: "tasks-api:request",
+    result: "tasks-api:result",
+    event: "tasks-api:event",
+} as const;
+
+export type TasksApiIpcChannel =
+    (typeof TASKS_API_IPC_CHANNELS)[keyof typeof TASKS_API_IPC_CHANNELS];

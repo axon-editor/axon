@@ -71,6 +71,7 @@ import {
     type TaskFinishedEvent,
     type TaskOutputEvent,
     type TaskRunResult,
+    type TaskStopResult,
     type WorkspaceTask,
 } from "../shared/extensions/tasks";
 import {
@@ -639,6 +640,8 @@ contextBridge.exposeInMainWorld("axon", {
         taskId: string,
     ): Promise<TaskRunResult> =>
         ipcRenderer.invoke("tasks:run", folderPath, taskId),
+    stopWorkspaceTask: (runId?: string): Promise<TaskStopResult> =>
+        ipcRenderer.invoke("tasks:stop", runId),
     discoverTests: (folderPath: string): Promise<TestDiscoveryResult> =>
         ipcRenderer.invoke("tests:discover", folderPath),
     runTests: (

@@ -608,9 +608,13 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
             openProblemsTab,
         ],
     );
-    const handleRunWorkspaceTask = async (task: WorkspaceTask) => {
-        if (!folderPath) return;
-        if (!requireTrustedWorkspace("Tasks")) return;
+    const handleRunWorkspaceTask = async (
+        task: WorkspaceTask,
+        rootPathOverride?: string,
+    ) => {
+        const taskRootPath = rootPathOverride ?? folderPath;
+        if (!taskRootPath) return null;
+        if (!requireTrustedWorkspace("Tasks")) return null;
         // Task output belongs in the Output panel, not in the terminal tabs. The
         // task runner is non-interactive and project-scoped, so opening Output here
         // gives a predictable place for build/test logs while preserving terminal
@@ -620,10 +624,11 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         setBottomPanelOpen(true);
         appendOutput("task", `Starting ${task.label}.`);
         try {
-            await window.axon.runWorkspaceTask(folderPath, task.id);
+            return await window.axon.runWorkspaceTask(taskRootPath, task.id);
         } catch (err) {
             console.error("failed to start task:", err);
             appendOutput("task", `Failed to start ${task.label}.`, "error");
+            return null;
         }
     };
     const saveFileFromModel = useSaveFileFromModel({

@@ -32,3 +32,8 @@ export interface TaskFinishedEvent {
     exitCode: number | null;
     signal: string | null;
 }
+
+export interface TaskStopResult {
+    ok: boolean;
+    message: string;
+}
