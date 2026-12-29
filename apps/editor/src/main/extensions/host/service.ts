@@ -311,6 +311,7 @@ export class ExtensionHostService {
                 commandId,
                 args,
                 rendererId,
+                folderPath ?? null,
             );
             return {
                 ok: true,

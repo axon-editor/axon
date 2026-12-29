@@ -21,6 +21,7 @@ const packageBuilds = [
   ["@axon/debug-api", "debug API"],
   ["@axon/languages-api", "languages API"],
   ["@axon/webview-api", "webview API"],
+  ["@axon/storage-api", "storage API"],
   ["@axon/extension-api", "extension API"],
   ["@axon/protocol", "shared protocol"],
   ["@axon/ipc", "shared IPC channels"],

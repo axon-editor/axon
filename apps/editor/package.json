@@ -671,6 +671,7 @@
     "@axon/debug-api": "file:../../packages/debug-api",
     "@axon/languages-api": "file:../../packages/languages-api",
     "@axon/webview-api": "file:../../packages/webview-api",
+    "@axon/storage-api": "file:../../packages/storage-api",
     "@axon/ipc": "file:../../packages/ipc",
     "@axon/previews-api": "file:../../packages/previews-api",
     "@axon/protocol": "file:../../packages/protocol",

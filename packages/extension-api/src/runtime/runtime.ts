@@ -11,6 +11,7 @@ import { type GitRegistry } from "@axon/git-api";
 import { type LanguagesRegistry } from "@axon/languages-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type SettingsRegistry } from "@axon/settings-api";
+import { type StorageRegistry } from "@axon/storage-api";
 import { type TabsRegistry } from "@axon/tabs-api";
 import { type TasksRegistry } from "@axon/tasks-api";
 import { type TerminalRegistry } from "@axon/terminal-api";
@@ -104,6 +105,9 @@ export interface AxonExtensionApi {
     // Webviews are owned by @axon/webview-api; Axon owns extension lookup,
     // localhost serving, tab placement, and iframe sandboxing.
     webview: WebviewRegistry;
+    // Storage is owned by @axon/storage-api; Axon owns storage paths,
+    // validation, atomic writes, and workspace authorization.
+    storage: StorageRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

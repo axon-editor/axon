@@ -28,12 +28,14 @@ import { createDebugCapability } from "./capabilities/debug/debugCapability";
 import { createGitCapability } from "./capabilities/gitCapability";
 import { createLanguagesCapability } from "./capabilities/languages/languagesCapability";
 import { createWebviewCapability } from "./capabilities/webview/webviewCapability";
+import { createStorageCapability } from "./capabilities/storage/storageCapability";
 import { createSettingsCapability } from "./capabilities/settingsCapability";
 import { createTasksCapability } from "./capabilities/tasksCapability";
 import { createTestingCapability } from "./capabilities/testing/testingCapability";
 
 interface ExtensionInvocationContext {
     rendererId: number | null;
+    folderPath: string | null;
 }
 
 // Capability requests are routed to the window that invoked the extension
@@ -122,6 +124,8 @@ function createRuntimeStoragePath(
 function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
     const currentRendererId = () =>
         extensionInvocationContext.getStore()?.rendererId ?? null;
+    const currentFolderPath = () =>
+        extensionInvocationContext.getStore()?.folderPath ?? null;
     return {
         commands: {
             registerCommand(commandId, handler) {
@@ -454,6 +458,7 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
             createDisposable,
         ),
         webview: createWebviewCapability(record.extensionId, currentRendererId),
+        storage: createStorageCapability(record.extensionId, currentFolderPath),
         previews: {
             async open(request) {
                 const previewHost = getExtensionPreviewHost();
@@ -678,7 +683,7 @@ export async function activateRuntimeExtension(
         // Activation can call previews.open or tabs.openFile before any command
         // runs, so the originating renderer must be available during activate too.
         const activated = await extensionInvocationContext.run(
-            { rendererId },
+            { rendererId, folderPath: folderPath ?? null },
             () => extensionModule.activate?.(context, api),
         );
         if (activated && typeof activated.dispose === "function") {
@@ -757,6 +762,7 @@ export async function executeRuntimeCommand(
     commandId: string,
     args: unknown[] = [],
     rendererId: number | null = null,
+    folderPath: string | null = null,
 ) {
     const registration = commandHandlers.get(commandId);
     if (!registration) {
@@ -765,7 +771,11 @@ export async function executeRuntimeCommand(
 
     // Command handlers may await capability requests, so run the whole handler
     // inside the renderer context instead of only passing it as a plain argument.
-    return extensionInvocationContext.run({ rendererId }, () =>
+    // Nested commands preserve the current window and workspace context so
+    // capabilities do not lose the authorized root between command hops.
+    const currentContext = extensionInvocationContext.getStore();
+    const nextContext = currentContext ?? { rendererId, folderPath };
+    return extensionInvocationContext.run(nextContext, () =>
         registration.handler(...args),
     );
 }

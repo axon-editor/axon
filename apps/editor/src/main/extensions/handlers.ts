@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import fs from "fs";
-import { BrowserWindow, ipcMain, shell, webContents } from "electron";
+import { app, BrowserWindow, ipcMain, shell, webContents } from "electron";
 import {
     AGENT_API_IPC_CHANNELS,
     DEBUG_API_IPC_CHANNELS,
@@ -74,6 +74,10 @@ import {
     configureWebviewHost,
     createWebviewHost,
 } from "./api/webview/host/webviewHost";
+import {
+    configureStorageHost,
+    createStorageHost,
+} from "./api/storage/host/storageHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -91,6 +95,11 @@ export function registerExtensionHandlers(
     workspaceCapabilities: WorkspaceCapabilityRegistry,
     extensionsWindow?: ExtensionWindowController,
 ) {
+    configureStorageHost(
+        createStorageHost({
+            getUserDataPath: () => app.getPath("userData"),
+        }),
+    );
     const previewHost = createExtensionPreviewHost({
         sendToRenderer: (rendererId, event) => {
             // webContents.fromId is safer than BrowserWindow.getFocusedWindow here

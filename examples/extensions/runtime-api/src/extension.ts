@@ -375,6 +375,46 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.setStorage",
+                (key, value, scope) => {
+                    if (typeof key !== "string" || key.trim() === "") {
+                        return {
+                            ok: false,
+                            message: "A storage key is required.",
+                        };
+                    }
+                    // Storage is JSON key-value data. Axon validates values and
+                    // chooses the global or workspace-backed file.
+                    return api.storage.set({
+                        key: key.trim(),
+                        value,
+                        scope: scope === "workspace" ? "workspace" : "global",
+                    });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.getStorage",
+                (key, scope) => {
+                    if (typeof key !== "string" || key.trim() === "") {
+                        return {
+                            ok: false,
+                            message: "A storage key is required.",
+                            found: false,
+                        };
+                    }
+                    return api.storage.get({
+                        key: key.trim(),
+                        scope: scope === "workspace" ? "workspace" : "global",
+                    });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

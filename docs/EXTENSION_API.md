@@ -28,6 +28,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/debug-api` | Adapter listing, debug session start and stop, DAP requests, session events, and Debugger modal opening |
 | `@axon/languages-api` | Language server status and lifecycle, diagnostics refresh, managed tool status, diagnostics and log events, and Language Tools opening |
 | `@axon/webview-api` | Opening an extension's own packaged webview tab |
+| `@axon/storage-api` | Extension global and workspace key-value storage |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -80,6 +81,7 @@ It currently covers:
 | Debug extension API | `@axon/debug-api`, Debug host, DAP session manager and Debugger extension | Adapter listing, session start and stop, DAP requests, snapshot events, and Debugger modal opening |
 | Languages extension API | `@axon/languages-api`, Languages host, LSP handlers and Language Tools extension | Language server status, lifecycle actions, diagnostics refresh, tool status, diagnostics and log events, and Language Tools opening |
 | Webview extension API | `@axon/webview-api`, Webview host, ExtensionWebviewServer and ExtensionWebview | Opening an extension's own packaged webview tab in the invoking window |
+| Storage extension API | `@axon/storage-api`, Storage host and runtime invocation context | Global and workspace key-value storage with extension isolation and atomic JSON persistence |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -114,7 +116,7 @@ of defining every capability itself:
 | Debug API | `packages/debug-api` | Adapter listing, sessions, DAP requests, stop, events, Debugger modal opening |
 | Languages API | `packages/languages-api` | Language server status and lifecycle, diagnostics refresh, tool status, diagnostics and log events, Language Tools opening |
 | Webview API | `packages/webview-api` | Open an extension's own packaged webview tab |
-| Storage API | future `packages/storage-api` | Global and workspace extension storage |
+| Storage API | `packages/storage-api` | Global and workspace extension key-value storage |
 | Output API | future `packages/output-api` | Output entries and notifications |
 
 `AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
@@ -125,8 +127,9 @@ of defining every capability itself:
 `api.tasks` typed from `@axon/tasks-api`, `api.testing` typed from
 `@axon/testing-api`, `api.debug` typed from `@axon/debug-api` alongside its
 existing debug provider registration surface, `api.languages` typed from
-`@axon/languages-api`, and `api.webview` typed from `@axon/webview-api`. None
-of those capability request types live in `@axon/extension-api`.
+`@axon/languages-api`, `api.webview` typed from `@axon/webview-api`, and
+`api.storage` typed from `@axon/storage-api`. None of those capability request
+types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -983,3 +986,75 @@ if (!result.ok) {
   localhost webview server with traversal and token guards.
 - Messaging, dynamic webview registration, reload or close controls, and
   extensions opening another extension's webview stay outside this pass.
+
+## Host-Owned Storage
+
+### Contract
+
+`@axon/storage-api` exports `StorageRegistry`:
+
+```ts
+export interface StorageRegistry {
+  get(request: StorageGetRequest): Promise<StorageGetResult>;
+  set(request: StorageSetRequest): Promise<StorageActionResult>;
+  delete(request: StorageDeleteRequest): Promise<StorageActionResult>;
+  keys(request?: StorageKeysRequest): Promise<StorageKeysResult>;
+  clear(request?: StorageClearRequest): Promise<StorageActionResult>;
+}
+```
+
+### Example
+
+```ts
+await api.storage.set({
+  key: "lastOpened",
+  scope: "global",
+  value: { file: "src/index.ts" },
+});
+
+const saved = await api.storage.get({ key: "lastOpened" });
+if (saved.ok && saved.found) {
+  void saved.value;
+}
+
+await api.storage.set({
+  key: "buildProfile",
+  scope: "workspace",
+  value: { target: "debug" },
+});
+
+await api.storage.clear({ scope: "workspace" });
+```
+
+### Behavior
+
+1. An extension calls `api.storage`; the capability pins the calling extension
+   id and reads the authorized workspace path from the runtime invocation
+   context.
+2. Global data is stored in
+   `userData/extension-storage/<extensionId>/storage.json`, matching
+   `context.globalStoragePath`.
+3. Workspace data is stored in
+   `<workspace>/.axon/extension-storage/<extensionId>/storage.json`, matching
+   `context.workspaceStoragePath` and using the workspace authorized for the
+   extension command or activation.
+4. `scope` defaults to `"global"`; workspace scope fails when no workspace is
+   open for the invocation.
+
+### Security and Behavior
+
+- Keys are scoped to the calling extension and chosen scope, so one extension
+  cannot read another extension's values.
+- Extensions never supply filesystem paths; extension ids are sanitized and
+  resolved files are checked to stay inside the storage root.
+- Keys must be non-empty, 256 characters or fewer, and free of null characters.
+- Values must be JSON-compatible, finite, non-circular, nested at most 100
+  levels, and no larger than 1 MiB serialized.
+- Storage documents use an entries array rather than a plain object so
+  prototype-polluting keys such as `__proto__` are stored as ordinary strings.
+- Writes use a serialized per-file queue and a sibling temp file rename so
+  concurrent updates cannot be lost and crashes cannot leave partial JSON.
+- Corrupt storage files are reported as errors and are not overwritten by `set`;
+  `clear` can reset them.
+- Change events, cross-extension sharing, direct filesystem access, and
+  migrating existing `context.*StoragePath` usage stay outside this pass.

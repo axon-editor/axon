@@ -33,6 +33,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   `@axon/languages-api`;
 - opening the extension's own packaged webview tab through `api.webview`, typed
   by `@axon/webview-api`;
+- global and workspace key-value persistence through `api.storage`, typed by
+  `@axon/storage-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.
