@@ -103,12 +103,12 @@ export default function GitHistoryEditor({
                         <div className="truncate text-[10px] text-[var(--axon-editor-foreground)] opacity-55">
                             {commit.shortHash} · {commit.authorName} ·{" "}
                             {formatCommitDate(commit.date)}
-                            {commit.authorProfileUrl ? (
+                            {commit.authorProfileUrl && (
                                 <ExternalLink
                                     size={9}
                                     className="ml-1 inline"
                                 />
-                            ) : null}
+                            )}
                         </div>
                     </div>
                 </div>

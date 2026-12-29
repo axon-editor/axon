@@ -165,7 +165,7 @@ export default function SearchSelect<T extends string>({
                 />
             </button>
 
-            {open ? (
+            {open && (
                 <div className="axon-popover axon-select-popover absolute left-0 right-0 top-9 z-[120] overflow-hidden rounded-md border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] shadow-2xl">
                     <div className="flex h-8 items-center gap-2 border-b border-[var(--axon-panel-border)] px-2">
                         <Search
@@ -228,11 +228,11 @@ export default function SearchSelect<T extends string>({
                                             <span className="block truncate">
                                                 {item.label}
                                             </span>
-                                            {item.description ? (
+                                            {item.description && (
                                                 <span className="mt-0.5 block truncate text-[10px] leading-4 opacity-55">
                                                     {item.description}
                                                 </span>
-                                            ) : null}
+                                            )}
                                         </span>
                                     </button>
                                 );
@@ -240,7 +240,7 @@ export default function SearchSelect<T extends string>({
                         )}
                     </div>
                 </div>
-            ) : null}
+            )}
         </div>
     );
 }

@@ -257,7 +257,7 @@ export default function GitHistoryView({
                     isCommitOpen ? "translate-x-0" : "translate-x-full"
                 }`}
             >
-                {selectedCommit ? (
+                {selectedCommit && (
                     <>
                         <div className="shrink-0 border-b border-[var(--axon-sidebar-border)] px-3 py-3">
                             <button
@@ -275,11 +275,11 @@ export default function GitHistoryView({
                                     <div className="text-[13px] font-medium leading-5 text-[var(--axon-editor-foreground)]">
                                         {selectedCommit.subject}
                                     </div>
-                                    {selectedCommit.body.trim() ? (
+                                    {selectedCommit.body.trim() && (
                                         <div className="mt-1 max-h-20 overflow-y-auto text-[11px] leading-4 text-[var(--axon-editor-foreground)] opacity-65">
                                             {selectedCommit.body.trim()}
                                         </div>
-                                    ) : null}
+                                    )}
                                     <div className="mt-2 space-y-1 text-[10px] text-[var(--axon-editor-foreground)] opacity-45">
                                         {selectedCommit.authorProfileUrl ? (
                                             <button
@@ -304,11 +304,11 @@ export default function GitHistoryView({
                                                 {selectedCommit.authorName}
                                             </div>
                                         )}
-                                        {selectedCommit.authorEmail ? (
+                                        {selectedCommit.authorEmail && (
                                             <div className="truncate">
                                                 {selectedCommit.authorEmail}
                                             </div>
-                                        ) : null}
+                                        )}
                                         <div className="font-mono">
                                             {selectedCommit.shortHash}
                                         </div>
@@ -379,7 +379,7 @@ export default function GitHistoryView({
                             )}
                         </div>
                     </>
-                ) : null}
+                )}
             </div>
         </div>
     );

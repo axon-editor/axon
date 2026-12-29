@@ -25,7 +25,7 @@ export default function EmptyPane({
 
     return (
         <div className="relative flex h-full select-none flex-col items-center justify-center bg-[var(--axon-editor-background)] px-8">
-            {onClosePane ? (
+            {onClosePane && (
                 <Tooltip label="Close empty pane" side="left">
                     <button
                         type="button"
@@ -36,7 +36,7 @@ export default function EmptyPane({
                         <X size={13} />
                     </button>
                 </Tooltip>
-            ) : null}
+            )}
             <div className="flex w-full max-w-sm flex-col items-center gap-6">
                 <div className="flex flex-col items-center gap-1.5">
                     <img

@@ -167,7 +167,7 @@ export default function EditorToolbar({
                 </button>
             </Tooltip>
             <div className="mx-1 h-4 w-px bg-[var(--axon-panel-border)]" />
-            {updateInfo?.updateAvailable ? (
+            {updateInfo?.updateAvailable && (
                 <Tooltip
                     label={
                         updatePhase === "downloaded"
@@ -189,10 +189,10 @@ export default function EditorToolbar({
                         {updateButtonLabel}
                     </button>
                 </Tooltip>
-            ) : null}
-            {updateInfo?.updateAvailable ? (
+            )}
+            {updateInfo?.updateAvailable && (
                 <div className="mx-1 h-4 w-px bg-[var(--axon-panel-border)]" />
-            ) : null}
+            )}
 
             {hasWorkspace && (
                 <>
@@ -416,7 +416,7 @@ export default function EditorToolbar({
                             <Info size={13} className="shrink-0" />
                             about Axon
                         </button>
-                        {isDev ? (
+                        {isDev && (
                             <button
                                 onClick={() => {
                                     setDropdown(null);
@@ -427,8 +427,8 @@ export default function EditorToolbar({
                                 <Bug size={13} className="shrink-0" />
                                 inspect console
                             </button>
-                        ) : null}
-                        {updateInfo?.updateAvailable ? (
+                        )}
+                        {updateInfo?.updateAvailable && (
                             <>
                                 <div className="my-1 border-t border-[var(--axon-panel-border)]" />
                                 <button
@@ -442,7 +442,7 @@ export default function EditorToolbar({
                                     update notes
                                 </button>
                             </>
-                        ) : null}
+                        )}
                     </div>
                 )}
             </div>

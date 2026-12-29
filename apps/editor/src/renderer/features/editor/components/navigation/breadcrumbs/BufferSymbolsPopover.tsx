@@ -94,16 +94,16 @@ export default function BufferSymbolsPopover({
                             }
                         >
                             {segment}
-                            {index < breadcrumbSegments.length - 1 ? (
+                            {index < breadcrumbSegments.length - 1 && (
                                 <span className="px-1 text-[var(--axon-editor-foreground)] opacity-25">
                                     /
                                 </span>
-                            ) : null}
+                            )}
                         </span>
                     ))}
-                    {breadcrumbSegments.length === 0 ? (
+                    {breadcrumbSegments.length === 0 && (
                         <span className="truncate">{parentPath}</span>
-                    ) : null}
+                    )}
                 </div>
             </div>
             <div className="flex h-9 items-center gap-2 border-b border-[var(--axon-panel-border)] px-2">
@@ -151,11 +151,11 @@ export default function BufferSymbolsPopover({
                         ))}
                     </div>
                 ))}
-                {filteredSymbols.length === 0 ? (
+                {filteredSymbols.length === 0 && (
                     <div className="px-3 py-3 text-[12px] text-[var(--axon-editor-foreground)] opacity-45">
                         no symbols
                     </div>
-                ) : null}
+                )}
             </div>
         </div>
     );

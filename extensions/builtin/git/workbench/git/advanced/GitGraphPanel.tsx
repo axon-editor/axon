@@ -203,7 +203,7 @@ export default function GitGraphPanel({
                 <span className="truncate text-[12px] text-[var(--axon-editor-foreground)]">
                     {graph?.root?.split(/[\\/]/).pop() ?? "Git history"}
                 </span>
-                {graph?.branch ? <RefChip value={graph.branch} /> : null}
+                {graph?.branch && <RefChip value={graph.branch} />}
                 <Tooltip label="Refresh commit graph" side="bottom">
                     <button
                         type="button"
@@ -266,16 +266,16 @@ export default function GitGraphPanel({
                                 onSelect={() => setSelectedHash(commit.hash)}
                             />
                         ))}
-                        {visibleCommits.length === 0 ? (
+                        {visibleCommits.length === 0 && (
                             <div className="px-4 py-12 text-center text-[12px] text-[var(--axon-editor-foreground)] opacity-40">
                                 {graph?.ok === false
                                     ? graph.message
                                     : "No matching commits."}
                             </div>
-                        ) : null}
+                        )}
                     </div>
                 </div>
-                {selectedCommit || loadingDetail ? (
+                {(selectedCommit || loadingDetail) && (
                     <CommitDetails
                         commit={selectedCommit}
                         loading={loadingDetail && !selectedCommit}
@@ -288,7 +288,7 @@ export default function GitGraphPanel({
                             )
                         }
                     />
-                ) : null}
+                )}
             </div>
         </section>
     );

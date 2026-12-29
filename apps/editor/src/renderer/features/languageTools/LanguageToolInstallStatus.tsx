@@ -77,11 +77,11 @@ export default function LanguageToolInstallStatus({
                                     {progressLabel(progress)}
                                 </div>
                             </div>
-                            {typeof percent === "number" && active ? (
+                            {typeof percent === "number" && active && (
                                 <span className="text-[9px] tabular-nums opacity-50">
                                     {Math.round(percent)}%
                                 </span>
-                            ) : null}
+                            )}
                             <Tooltip
                                 label={
                                     active ? "Cancel installation" : "Dismiss"
@@ -113,7 +113,7 @@ export default function LanguageToolInstallStatus({
                                 </button>
                             </Tooltip>
                         </div>
-                        {active ? (
+                        {active && (
                             <div className="h-0.5 bg-[var(--axon-panel-overlay-hover)]">
                                 <div
                                     className={`h-full bg-[var(--axon-syntax-function)] transition-[width] duration-150 ${
@@ -129,7 +129,7 @@ export default function LanguageToolInstallStatus({
                                     }}
                                 />
                             </div>
-                        ) : null}
+                        )}
                     </div>
                 );
             })}

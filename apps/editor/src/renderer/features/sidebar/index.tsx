@@ -684,7 +684,7 @@ export default function Sidebar({
                         >
                             {getPathBasename(folderPath)}
                         </button>
-                        {folderPath ? (
+                        {folderPath && (
                             <button
                                 type="button"
                                 onClick={toggleWorkspaceTrust}
@@ -706,7 +706,7 @@ export default function Sidebar({
                                     <ShieldAlert size={13} />
                                 )}
                             </button>
-                        ) : null}
+                        )}
                     </div>
 
                     {tree && effectiveView === "files" && (

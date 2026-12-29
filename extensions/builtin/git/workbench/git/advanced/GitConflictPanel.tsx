@@ -71,11 +71,11 @@ export default function GitConflictPanel({
                 <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium uppercase text-[var(--axon-editor-foreground)] opacity-65">
                     <GitMerge size={12} />
                     Conflicts
-                    {conflictItems.length > 0 ? (
+                    {conflictItems.length > 0 && (
                         <span className="rounded bg-[var(--axon-danger-background)] px-1.5 text-[10px] text-[var(--axon-danger-foreground)]">
                             {conflictItems.length}
                         </span>
-                    ) : null}
+                    )}
                 </div>
                 <Tooltip label="Refresh conflicts" side="bottom">
                     <button

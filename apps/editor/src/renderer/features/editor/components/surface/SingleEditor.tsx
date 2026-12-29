@@ -895,7 +895,7 @@ export default function SingleEditor({
         return <EditorLoadingState />;
     }
 
-    const breadcrumbNode = editorSettings.breadcrumbsEnabled ? (
+    const breadcrumbNode = editorSettings.breadcrumbsEnabled && (
         <EditorBreadcrumbHeader
             cursorLine={cursorPosition.line}
             editorRef={editorRef}
@@ -915,7 +915,7 @@ export default function SingleEditor({
             themeSyntax={themeSyntax}
             themeTokens={themeTokens}
         />
-    ) : null;
+    );
 
     const editorNode = (
         <div

@@ -171,7 +171,7 @@ export default function MermaidDiagram({ source }: { source: string }) {
 
     return (
         <div className="my-5 overflow-auto rounded-md border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] p-4">
-            {error ? (
+            {error && (
                 <div
                     role="alert"
                     className="flex items-start gap-2 text-[12px] leading-5 text-[var(--axon-danger-foreground)]"
@@ -179,7 +179,7 @@ export default function MermaidDiagram({ source }: { source: string }) {
                     <AlertTriangle size={14} className="mt-0.5 shrink-0" />
                     <span>{error}</span>
                 </div>
-            ) : null}
+            )}
             <div
                 ref={containerRef}
                 aria-busy={!svg && !error}

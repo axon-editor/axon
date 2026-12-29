@@ -117,7 +117,7 @@ export default function MonacoEditorSurface({
                 background: "var(--axon-editor-background)",
             }}
         >
-            {editorBackgroundImageUrl ? (
+            {editorBackgroundImageUrl && (
                 <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0"
@@ -135,7 +135,7 @@ export default function MonacoEditorSurface({
                         ...backgroundStyle,
                     }}
                 />
-            ) : null}
+            )}
             {saving && (
                 <div className="absolute right-4 top-2 z-10 text-[11px] text-[var(--axon-editor-foreground)] opacity-55">
                     saving...

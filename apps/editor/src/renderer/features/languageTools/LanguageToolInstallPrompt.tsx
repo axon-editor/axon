@@ -52,13 +52,13 @@ export default function LanguageToolInstallPrompt({ prompt }: Props) {
                         hover, navigation, and formatting.
                     </div>
 
-                    {prompt.installing && progressLabel ? (
+                    {prompt.installing && progressLabel && (
                         <div className="mt-3">
                             <div className="mb-1 flex items-center justify-between text-[10px] opacity-55">
                                 <span>{progressLabel}</span>
-                                {typeof progressPercent === "number" ? (
+                                {typeof progressPercent === "number" && (
                                     <span>{Math.round(progressPercent)}%</span>
-                                ) : null}
+                                )}
                             </div>
                             <div className="h-1 overflow-hidden rounded bg-[var(--axon-panel-overlay-hover)]">
                                 <div
@@ -76,13 +76,13 @@ export default function LanguageToolInstallPrompt({ prompt }: Props) {
                                 />
                             </div>
                         </div>
-                    ) : null}
+                    )}
 
-                    {prompt.error ? (
+                    {prompt.error && (
                         <div className="mt-2 rounded border border-[#8d3b45] bg-[#5b2028]/30 px-2 py-1.5 text-[10px] leading-4 text-[#ff9ca8]">
                             {prompt.error}
                         </div>
-                    ) : null}
+                    )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                         <button
@@ -96,7 +96,7 @@ export default function LanguageToolInstallPrompt({ prompt }: Props) {
                             <Download size={12} />
                             {prompt.installing ? "Installing" : "Install"}
                         </button>
-                        {prompt.installing ? (
+                        {prompt.installing && (
                             <button
                                 type="button"
                                 onClick={() => void prompt.cancel()}
@@ -109,7 +109,7 @@ export default function LanguageToolInstallPrompt({ prompt }: Props) {
                                     ? "Cancelling"
                                     : "Cancel"}
                             </button>
-                        ) : null}
+                        )}
                         <button
                             type="button"
                             onClick={prompt.dismiss}

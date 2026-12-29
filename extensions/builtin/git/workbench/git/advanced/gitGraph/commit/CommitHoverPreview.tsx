@@ -32,11 +32,11 @@ export default function CommitHoverPreview({
             <div className="text-[12px] font-medium leading-5">
                 {commit.subject}
             </div>
-            {commit.body ? (
+            {commit.body && (
                 <div className="mt-1 line-clamp-3 whitespace-pre-wrap text-[11px] leading-4 opacity-60">
                     {commit.body}
                 </div>
-            ) : null}
+            )}
             <div className="mt-3 grid gap-1.5 text-[10px] opacity-50">
                 <span className="flex items-center gap-2">
                     <CommitAuthorAvatar commit={commit} className="h-5 w-5" />

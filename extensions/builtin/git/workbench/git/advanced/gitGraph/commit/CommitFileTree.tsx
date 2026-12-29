@@ -76,13 +76,13 @@ export default function CommitFileTree({
                         {node.file?.status.slice(0, 1).toUpperCase() ?? ""}
                     </span>
                 </button>
-                {folder && !closed ? (
+                {folder && !closed && (
                     <CommitFileTree
                         nodes={node.children}
                         onOpenFile={onOpenFile}
                         depth={depth + 1}
                     />
-                ) : null}
+                )}
             </div>
         );
     });

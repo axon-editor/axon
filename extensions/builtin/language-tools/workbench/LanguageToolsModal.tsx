@@ -326,7 +326,7 @@ export default function LanguageToolsModal({
                         )}
                     </button>
                 </Tooltip>
-                {tool.installed ? (
+                {tool.installed && (
                     <Tooltip label="Uninstall" side="top">
                         <button
                             type="button"
@@ -342,7 +342,7 @@ export default function LanguageToolsModal({
                             <Trash2 size={12} />
                         </button>
                     </Tooltip>
-                ) : null}
+                )}
             </div>
         );
     };
@@ -510,11 +510,11 @@ export default function LanguageToolsModal({
                                         {serverMatchesLanguage(
                                             server,
                                             language,
-                                        ) ? (
+                                        ) && (
                                             <span className="text-[9px] text-[var(--axon-syntax-function)]">
                                                 active
                                             </span>
-                                        ) : null}
+                                        )}
                                     </div>
                                     <div className="mt-0.5 truncate text-[10px] text-[var(--axon-editor-foreground)] opacity-45">
                                         {toolProgress
@@ -522,7 +522,7 @@ export default function LanguageToolsModal({
                                             : (server.lastError ??
                                               server.detail)}
                                     </div>
-                                    {toolProgress ? (
+                                    {toolProgress && (
                                         <div className="mt-1.5 h-1 overflow-hidden rounded bg-[var(--axon-panel-overlay-hover)]">
                                             <div
                                                 className={`h-full bg-[var(--axon-syntax-function)] transition-[width] duration-150 ${
@@ -540,7 +540,7 @@ export default function LanguageToolsModal({
                                                 }}
                                             />
                                         </div>
-                                    ) : null}
+                                    )}
                                 </div>
                                 {renderToolActions(tool)}
                             </div>
@@ -564,7 +564,7 @@ export default function LanguageToolsModal({
                                           )
                                         : tool.detail}
                                 </div>
-                                {progressByTool.has(tool.id) ? (
+                                {progressByTool.has(tool.id) && (
                                     <div className="mt-1.5 h-1 overflow-hidden rounded bg-[var(--axon-panel-overlay-hover)]">
                                         <div
                                             className={`h-full bg-[var(--axon-syntax-function)] transition-[width] duration-150 ${
@@ -584,27 +584,27 @@ export default function LanguageToolsModal({
                                             }}
                                         />
                                     </div>
-                                ) : null}
+                                )}
                             </div>
                             {renderToolActions(tool)}
                         </div>
                     ))}
 
                     {visibleServers.length === 0 &&
-                    standaloneTools.length === 0 ? (
-                        <div className="px-3 py-8 text-center text-[11px] text-[var(--axon-editor-foreground)] opacity-40">
-                            No workspace languages detected
-                        </div>
-                    ) : null}
+                        standaloneTools.length === 0 && (
+                            <div className="px-3 py-8 text-center text-[11px] text-[var(--axon-editor-foreground)] opacity-40">
+                                No workspace languages detected
+                            </div>
+                        )}
                 </div>
 
-                {message ? (
+                {message && (
                     <div className="shrink-0 border-t border-[var(--axon-panel-border)] px-3 py-2 text-[10px] leading-4 text-[var(--axon-editor-foreground)] opacity-55">
                         {message}
                     </div>
-                ) : null}
+                )}
 
-                {scope === "workspace" ? (
+                {scope === "workspace" && (
                     <button
                         type="button"
                         onClick={() => setScope("all")}
@@ -612,7 +612,7 @@ export default function LanguageToolsModal({
                     >
                         Browse all language tools
                     </button>
-                ) : null}
+                )}
             </div>
         </div>
     );

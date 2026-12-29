@@ -98,21 +98,24 @@ export default function MediaPreview({ filePath }: Props) {
                         className="max-w-full max-h-full rounded"
                         style={{ outline: "none" }}
                     />
-                ) : src ? (
-                    <img
-                        src={src}
-                        alt={filename}
-                        draggable={false}
-                        style={{
-                            transform: `scale(${zoom}) rotate(${rotation}deg)`,
-                            transformOrigin: "center",
-                            transition: "transform 0.15s ease",
-                            imageRendering: zoom > 2 ? "pixelated" : "auto",
-                            maxWidth: zoom <= 1 ? "100%" : "none",
-                            maxHeight: zoom <= 1 ? "100%" : "none",
-                        }}
-                    />
-                ) : null}
+                ) : (
+                    src && (
+                        <img
+                            src={src}
+                            alt={filename}
+                            draggable={false}
+                            style={{
+                                transform: `scale(${zoom}) rotate(${rotation}deg)`,
+                                transformOrigin: "center",
+                                transition: "transform 0.15s ease",
+                                imageRendering:
+                                    zoom > 2 ? "pixelated" : "auto",
+                                maxWidth: zoom <= 1 ? "100%" : "none",
+                                maxHeight: zoom <= 1 ? "100%" : "none",
+                            }}
+                        />
+                    )
+                )}
             </div>
         </div>
     );

@@ -230,7 +230,7 @@ function ContextMenu({
                 <X size={13} />
                 <span>Close</span>
             </button>
-            {onClosePane ? (
+            {onClosePane && (
                 <button
                     type="button"
                     className={menuItemClass}
@@ -239,8 +239,8 @@ function ContextMenu({
                     <PanelRightClose size={13} />
                     <span>Close pane</span>
                 </button>
-            ) : null}
-            {onSplitTab ? (
+            )}
+            {onSplitTab && (
                 <>
                     <button
                         type="button"
@@ -263,8 +263,8 @@ function ContextMenu({
                         <span>Split down</span>
                     </button>
                 </>
-            ) : null}
-            {onMoveTabToNextPane && hasMultiplePanes ? (
+            )}
+            {onMoveTabToNextPane && hasMultiplePanes && (
                 <button
                     type="button"
                     className={menuItemClass}
@@ -275,8 +275,8 @@ function ContextMenu({
                     <ArrowRight size={13} />
                     <span>Move to next pane</span>
                 </button>
-            ) : null}
-            {onTogglePaneMaximize && hasMultiplePanes ? (
+            )}
+            {onTogglePaneMaximize && hasMultiplePanes && (
                 <button
                     type="button"
                     className={menuItemClass}
@@ -291,7 +291,7 @@ function ContextMenu({
                         {isMaximized ? "Restore pane" : "Maximize pane"}
                     </span>
                 </button>
-            ) : null}
+            )}
             <button
                 type="button"
                 className={menuItemClass}
@@ -332,7 +332,7 @@ function ContextMenu({
                 <PanelRightClose size={13} />
                 <span>Close tabs to right</span>
             </button>
-            {onOpenInTerminal ? (
+            {onOpenInTerminal && (
                 <button
                     type="button"
                     disabled={isVirtualTab}
@@ -342,7 +342,7 @@ function ContextMenu({
                     <TerminalIcon size={13} />
                     <span>Open in terminal</span>
                 </button>
-            ) : null}
+            )}
             <button
                 type="button"
                 disabled={isVirtualTab}
@@ -470,7 +470,7 @@ export default function TabBar({
                         }
                     />
                 ))}
-                {contextMenu ? (
+                {contextMenu && (
                     <ContextMenu
                         menu={contextMenu}
                         openTabs={openTabs}
@@ -486,7 +486,7 @@ export default function TabBar({
                         onMoveTabToNextPane={onMoveTabToNextPane}
                         onClosePane={onClosePane}
                     />
-                ) : null}
+                )}
             </div>
         </SortableContext>
     );

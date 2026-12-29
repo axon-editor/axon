@@ -67,12 +67,12 @@ const ChromeTab = forwardRef<HTMLDivElement, Props>(function ChromeTab(
             {...props}
             className={`axon-tab group relative flex h-9 w-fit min-w-[92px] max-w-[220px] shrink-0 cursor-pointer select-none items-center gap-1.5 overflow-hidden border-r px-2.5 pl-3 text-[12px] transition-colors before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-0.5 before:rounded-r ${stateClass} ${className}`}
         >
-            {pinned ? (
+            {pinned && (
                 <Pin
                     size={12}
                     className="axon-tab-pin shrink-0 text-[var(--axon-syntax-function)]"
                 />
-            ) : null}
+            )}
 
             {tooltipLabel ? (
                 <Tooltip
@@ -95,7 +95,7 @@ const ChromeTab = forwardRef<HTMLDivElement, Props>(function ChromeTab(
                 </span>
             )}
 
-            {dirty ? (
+            {dirty && (
                 <span
                     aria-label="Unsaved changes"
                     className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -104,9 +104,9 @@ const ChromeTab = forwardRef<HTMLDivElement, Props>(function ChromeTab(
                             : "bg-[var(--axon-syntax-function)]"
                     }`}
                 />
-            ) : null}
+            )}
 
-            {onClose ? (
+            {onClose && (
                 <Tooltip label={closeLabel} side="bottom">
                     <button
                         type="button"
@@ -118,7 +118,7 @@ const ChromeTab = forwardRef<HTMLDivElement, Props>(function ChromeTab(
                         <X size={11} />
                     </button>
                 </Tooltip>
-            ) : null}
+            )}
         </div>
     );
 });

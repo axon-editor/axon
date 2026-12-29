@@ -233,7 +233,7 @@ export default function AppMenuButton({
                 </button>
             </Tooltip>
 
-            {open ? (
+            {open && (
                 <div
                     className="axon-popup-surface absolute left-1 top-9 z-[80] w-[320px] overflow-hidden rounded-lg border border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] py-2 shadow-[0_20px_70px_rgba(0,0,0,0.42)]"
                     style={{ animation: "axonContextIn 120ms ease-out" }}
@@ -287,7 +287,7 @@ export default function AppMenuButton({
                         </div>
                     ))}
                 </div>
-            ) : null}
+            )}
         </div>
     );
 }

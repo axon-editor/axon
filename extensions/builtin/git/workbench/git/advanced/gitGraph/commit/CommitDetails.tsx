@@ -71,11 +71,11 @@ export default function CommitDetails({
                 <div className="text-[13px] font-medium leading-5 text-[var(--axon-editor-foreground)]">
                     {commit.subject}
                 </div>
-                {commit.body ? (
+                {commit.body && (
                     <div className="mt-3 whitespace-pre-wrap text-[11px] leading-5 text-[var(--axon-editor-foreground)] opacity-65">
                         {commit.body}
                     </div>
-                ) : null}
+                )}
                 <div className="mt-4 grid gap-2 text-[10px] text-[var(--axon-editor-foreground)] opacity-50">
                     <div className="flex items-center gap-2">
                         <CalendarDays size={12} />

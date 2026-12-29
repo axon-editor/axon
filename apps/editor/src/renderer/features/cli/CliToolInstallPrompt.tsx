@@ -43,16 +43,16 @@ export default function CliToolInstallPrompt({ prompt }: Props) {
                         </span>{" "}
                         work from any project.
                     </div>
-                    {prompt.error ? (
+                    {prompt.error && (
                         <div className="mt-2 rounded border border-[var(--axon-danger-foreground)] bg-[var(--axon-danger-background)] px-2 py-1.5 text-[10px] leading-4 text-[var(--axon-danger-foreground)]">
                             {prompt.error}
-                            {prompt.status.installCommand ? (
+                            {prompt.status.installCommand && (
                                 <div className="mt-1 font-mono text-[var(--axon-danger-foreground)]">
                                     {prompt.status.installCommand}
                                 </div>
-                            ) : null}
+                            )}
                         </div>
-                    ) : null}
+                    )}
                     <div className="mt-3 flex items-center gap-2">
                         <button
                             type="button"

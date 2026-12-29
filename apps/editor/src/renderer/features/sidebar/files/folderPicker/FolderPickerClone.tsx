@@ -68,16 +68,16 @@ export default function FolderPickerClone({
                         />
                     </div>
 
-                    {cloneError ? (
+                    {cloneError && (
                         <div
                             role="alert"
                             className="mt-3 rounded-md border border-[color-mix(in_srgb,var(--axon-danger-foreground)_35%,transparent)] bg-[color-mix(in_srgb,var(--axon-danger-foreground)_8%,transparent)] px-3 py-2 text-[11px] leading-5 text-[var(--axon-danger-foreground)]"
                         >
                             {cloneError}
                         </div>
-                    ) : null}
+                    )}
 
-                    {cloning && cloneProgress ? (
+                    {cloning && cloneProgress && (
                         <div
                             className="mt-5 border-t border-[var(--axon-panel-border)] pt-4"
                             aria-live="polite"
@@ -92,11 +92,11 @@ export default function FolderPickerClone({
                                         <span className="truncate">
                                             {cloneProgress.message}
                                         </span>
-                                        {cloneProgress.percent !== null ? (
+                                        {cloneProgress.percent !== null && (
                                             <span className="shrink-0 tabular-nums opacity-55">
                                                 {cloneProgress.percent}%
                                             </span>
-                                        ) : null}
+                                        )}
                                     </div>
                                     <div className="mt-2 h-1 overflow-hidden rounded-full bg-[var(--axon-panel-overlay-hover)]">
                                         <div
@@ -117,8 +117,7 @@ export default function FolderPickerClone({
                                 </div>
                             </div>
                         </div>
-                    ) : null}
-
+                    )}
                     <div className="mt-5 flex justify-end">
                         <button
                             type="submit"

@@ -58,11 +58,11 @@ export default function UpdateModal({
                             {updateInfo.currentVersion} {"->"}{" "}
                             {updateInfo.latestVersion}
                         </div>
-                        {statusMessage ? (
+                        {statusMessage && (
                             <div className="mt-1 max-w-[520px] truncate text-[11px] text-[var(--axon-editor-foreground)] opacity-55">
                                 {statusMessage}
                             </div>
-                        ) : null}
+                        )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -91,7 +91,7 @@ export default function UpdateModal({
                                     : "Update"}
                             </button>
                         )}
-                        {failed ? (
+                        {failed && (
                             <button
                                 type="button"
                                 onClick={onOpenUpdatePage}
@@ -100,7 +100,7 @@ export default function UpdateModal({
                                 <ExternalLink size={11} />
                                 GitHub
                             </button>
-                        ) : null}
+                        )}
                         <Tooltip label="Close update notes" side="left">
                             <button
                                 type="button"
@@ -114,14 +114,14 @@ export default function UpdateModal({
                     </div>
                 </div>
 
-                {downloading ? (
+                {downloading && (
                     <div className="h-1 shrink-0 bg-[#0b0e14]">
                         <div
                             className="h-full bg-[#80c8e0] transition-[width]"
                             style={{ width: `${progress}%` }}
                         />
                     </div>
-                ) : null}
+                )}
 
                 <div className="min-h-0 flex-1 overflow-hidden">
                     <MarkdownPreview

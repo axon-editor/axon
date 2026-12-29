@@ -288,11 +288,11 @@ export default function CodeSnapshot({
                         className="block max-w-[calc(100vw-24rem)] shadow-[0_24px_80px_rgba(0,0,0,0.48)]"
                     />
                 </div>
-                {exportError ? (
+                {exportError && (
                     <div className="fixed bottom-5 right-5 max-w-md rounded border border-[#7d3840] bg-[#2a1519] px-3 py-2 text-[12px] text-[#f0a7ae] shadow-xl">
                         {exportError}
                     </div>
-                ) : null}
+                )}
             </main>
         </div>
     );

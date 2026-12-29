@@ -471,7 +471,7 @@ export default function EditorPane({
                 )}
             </div>
             <DragOverlay>
-                {draggingTab ? <GhostTab path={draggingTab.filePath} /> : null}
+                {draggingTab && <GhostTab path={draggingTab.filePath} />}
             </DragOverlay>
         </DndContext>
     );

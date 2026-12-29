@@ -117,24 +117,24 @@ export default function CommitRow({
                     {commit.relativeDate}
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5 truncate opacity-55">
-                    {details ? (
+                    {details && (
                         <CommitAuthorAvatar
                             commit={details}
                             className="h-4 w-4"
                         />
-                    ) : null}
+                    )}
                     {commit.authorName}
                 </span>
                 <span className="truncate font-mono opacity-45">
                     {commit.shortHash}
                 </span>
             </button>
-            {details && previewPosition ? (
+            {details && previewPosition && (
                 <CommitHoverPreview
                     commit={details}
                     position={previewPosition}
                 />
-            ) : null}
+            )}
         </>
     );
 }

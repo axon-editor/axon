@@ -162,11 +162,11 @@ export default function WorkspaceOverviewModal({
                                             <span className="truncate text-sm font-medium text-[var(--axon-editor-foreground)]">
                                                 {root.name}
                                             </span>
-                                            {active ? (
+                                            {active && (
                                                 <span className="rounded bg-[var(--axon-panel-overlay-hover)] px-1.5 text-[10px] text-[var(--axon-syntax-function)]">
                                                     active
                                                 </span>
-                                            ) : null}
+                                            )}
                                         </div>
                                         <div className="truncate text-[11px] text-[var(--axon-editor-foreground)] opacity-45">
                                             {root.path}

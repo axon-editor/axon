@@ -274,9 +274,7 @@ export default function WelcomeTab({
                                                     : "border-[var(--axon-panel-border)] bg-[var(--axon-panel-background)] text-[var(--axon-editor-foreground)] opacity-45 group-hover:opacity-100"
                                             }`}
                                         >
-                                            {selected ? (
-                                                <Check size={14} />
-                                            ) : null}
+                                            {selected && <Check size={14} />}
                                         </span>
                                         <span className="min-w-0">
                                             <span className="block truncate font-medium">

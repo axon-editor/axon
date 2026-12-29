@@ -159,7 +159,7 @@ export default function GitWorkflowPanel({
                     <GitBranch size={12} />
                     Git workflow
                 </button>
-                {expanded ? (
+                {expanded && (
                     <Tooltip label="Refresh branches and stashes" side="bottom">
                         <button
                             type="button"
@@ -170,10 +170,10 @@ export default function GitWorkflowPanel({
                             <RefreshCw size={12} />
                         </button>
                     </Tooltip>
-                ) : null}
+                )}
             </div>
 
-            {expanded ? (
+            {expanded && (
                 <div className="space-y-2">
                     <div className="flex gap-2">
                         <input
@@ -227,11 +227,11 @@ export default function GitWorkflowPanel({
                                     <span className="truncate">
                                         {branch.name}
                                     </span>
-                                    {branch.current ? (
+                                    {branch.current && (
                                         <span className="text-[var(--axon-syntax-function)]">
                                             current
                                         </span>
-                                    ) : null}
+                                    )}
                                 </button>
                             ))}
                     </div>
@@ -322,13 +322,13 @@ export default function GitWorkflowPanel({
                                 </Tooltip>
                             </div>
                         ))}
-                        {(stashes?.stashes ?? []).length === 0 ? (
+                        {(stashes?.stashes ?? []).length === 0 && (
                             <div className="px-2 py-2 text-[11px] text-[var(--axon-editor-foreground)] opacity-35">
                                 {stashes?.ok === false
                                     ? stashes.message
                                     : "no stashes - refresh after creating one"}
                             </div>
-                        ) : null}
+                        )}
                     </div>
 
                     <GitConflictPanel
@@ -343,7 +343,7 @@ export default function GitWorkflowPanel({
                         onOutput={onOutput}
                     />
                 </div>
-            ) : null}
+            )}
         </div>
     );
 }
