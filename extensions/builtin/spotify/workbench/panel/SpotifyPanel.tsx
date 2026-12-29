@@ -17,7 +17,7 @@ import SpotifyPlaylists from "../library/SpotifyPlaylists";
 import SpotifyWave from "../player/SpotifyWave";
 import type { SpotifyActions, SpotifyState } from "../lib/useSpotify";
 
-function NowPlayingArtwork({ src, alt }: { src?: string; alt: string }) {
+const NowPlayingArtwork = ({ src, alt }: { src?: string; alt: string }) => {
     const [failed, setFailed] = useState(false);
 
     if (src && !failed) {
@@ -50,13 +50,13 @@ interface Props {
     spotifyActions: SpotifyActions;
 }
 
-export default function SpotifyPanel({
+const SpotifyPanel = ({
     visible: _visible,
     playerOpen,
     onTogglePlayer,
     spotifyState: state,
     spotifyActions: actions,
-}: Props) {
+}: Props) => {
     const refreshStatus = actions.refreshStatus;
 
     // When OAuth callback fires, re-check status so panel transitions to browser.
@@ -162,4 +162,6 @@ export default function SpotifyPanel({
             </div>
         </div>
     );
-}
+};
+
+export default SpotifyPanel;

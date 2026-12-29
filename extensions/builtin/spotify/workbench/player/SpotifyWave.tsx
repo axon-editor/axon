@@ -3,27 +3,31 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export default function SpotifyWave({
-    active,
-    className = "",
-    label,
-}: {
+const WAVE_BAR_COUNT = 5;
+
+interface Props {
     active: boolean;
     className?: string;
     label?: string;
-}) {
+}
+
+const SpotifyWave = ({ active, className = "", label }: Props) => {
+    const bars = Array.from({ length: WAVE_BAR_COUNT }, (_, index) => index);
+
     return (
         <span
             className={`axon-spotify-wave ${active ? "axon-spotify-wave--active" : ""} ${className}`}
             aria-label={label ?? (active ? "Playing" : "Paused")}
             tabIndex={label ? 0 : undefined}
         >
-            {[0, 1, 2, 3, 4].map((bar) => (
+            {bars.map((bar) => (
                 <span key={bar} className="axon-spotify-wave__bar" />
             ))}
-            {label ? (
+            {label && (
                 <span className="axon-spotify-wave__label">{label}</span>
-            ) : null}
+            )}
         </span>
     );
-}
+};
+
+export default SpotifyWave;

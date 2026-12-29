@@ -4,15 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 // Spotify PKCE OAuth flow, token storage, and refresh.
-// The code verifier is stored via an explicit getter/setter (not a bare
-// module-level variable) so it survives across CommonJS module boundaries
-// without being silently reset by a duplicate require() call.
+// The code verifier is stored via an explicit getter/setter instead of a bare
+// module-level variable so it survives across CommonJS module boundaries without
+// being silently reset by a duplicate require() call.
 
 import * as crypto from "crypto";
 import { app, shell } from "electron";
 import * as fs from "fs";
 import * as path from "path";
-import type { SpotifyTokens } from "../../shared/extensions/spotify";
+import type { SpotifyTokens } from "../../../shared/extensions/spotify";
 
 const SPOTIFY_SCOPES = [
     "user-read-playback-state",
@@ -26,63 +26,91 @@ const SPOTIFY_SCOPES = [
 
 const REDIRECT_URI = "axon://spotify-callback";
 const TOKEN_FILENAME = "spotify-tokens.json";
+const AUTH_URL = "https://accounts.spotify.com/authorize";
+const TOKEN_URL = "https://accounts.spotify.com/api/token";
+const CODE_CHALLENGE_METHOD = "S256";
+const VERIFIER_BYTES = 96;
+const TOKEN_FILE_MODE = 0o600;
+const MS_PER_SECOND = 1000;
 
-function getTokenPath(): string {
-    return path.join(app.getPath("userData"), TOKEN_FILENAME);
-}
+const getTokenPath = (): string =>
+    path.join(app.getPath("userData"), TOKEN_FILENAME);
 
-// Store the verifier on the global object so it's shared across all
+// Store the verifier on the global object so it is shared across all
 // CommonJS require() calls to this module. Module-level variables in
 // CommonJS can end up isolated when the same file is required via different
-// resolved paths (e.g. dist/main/spotify/auth.js required from two different
-// callers with different relative paths), causing pendingCodeVerifier to be
-// undefined in the open-url handler even though startAuthFlow set it.
+// resolved paths (for example dist/main paths required from two callers),
+// causing the pending verifier to be undefined in the open-url handler even
+// though startAuthFlow set it.
 const VERIFIER_KEY = "__axon_spotify_code_verifier__";
 
-function getVerifier(): string | null {
-    return (
-        ((global as Record<string, unknown>)[VERIFIER_KEY] as string | null) ??
-        null
-    );
-}
+const getVerifier = (): string | null =>
+    ((global as Record<string, unknown>)[VERIFIER_KEY] as string | null) ??
+    null;
 
-function setVerifier(v: string | null): void {
-    (global as Record<string, unknown>)[VERIFIER_KEY] = v;
-}
+const setVerifier = (value: string | null): void => {
+    (global as Record<string, unknown>)[VERIFIER_KEY] = value;
+};
 
-function generateCodeVerifier(): string {
-    return crypto.randomBytes(96).toString("base64url");
-}
+const generateCodeVerifier = (): string =>
+    crypto.randomBytes(VERIFIER_BYTES).toString("base64url");
 
-async function generateCodeChallenge(verifier: string): Promise<string> {
+const generateCodeChallenge = async (verifier: string): Promise<string> => {
     const hash = crypto.createHash("sha256").update(verifier).digest();
     return hash.toString("base64url");
-}
+};
 
-export function loadTokens(): SpotifyTokens | null {
+const parseStoredTokens = (raw: string): SpotifyTokens | null => {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        return null;
+    }
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const candidate = parsed as Partial<SpotifyTokens>;
+    if (
+        typeof candidate.accessToken !== "string" ||
+        typeof candidate.refreshToken !== "string" ||
+        typeof candidate.expiresAt !== "number"
+    ) {
+        return null;
+    }
+    return {
+        accessToken: candidate.accessToken,
+        refreshToken: candidate.refreshToken,
+        expiresAt: candidate.expiresAt,
+    };
+};
+
+export const loadTokens = (): SpotifyTokens | null => {
     const tokenPath = getTokenPath();
     try {
         if (!fs.existsSync(tokenPath)) return null;
         const raw = fs.readFileSync(tokenPath, "utf-8");
-        return JSON.parse(raw) as SpotifyTokens;
+        return parseStoredTokens(raw);
     } catch {
         return null;
     }
-}
+};
 
-export function saveTokens(tokens: SpotifyTokens): void {
+export const saveTokens = (tokens: SpotifyTokens): void => {
     const tokenPath = getTokenPath();
-    fs.writeFileSync(tokenPath, JSON.stringify(tokens), { mode: 0o600 });
-}
+    fs.writeFileSync(tokenPath, JSON.stringify(tokens), {
+        mode: TOKEN_FILE_MODE,
+    });
+};
 
-export function clearTokens(): void {
+export const clearTokens = (): void => {
     const tokenPath = getTokenPath();
     try {
         if (fs.existsSync(tokenPath)) fs.unlinkSync(tokenPath);
-    } catch {}
-}
+    } catch {
+        // A missing or already-removed token file is the desired end state.
+    }
+};
 
-export async function startAuthFlow(clientId: string): Promise<void> {
+export const startAuthFlow = async (clientId: string): Promise<void> => {
     const verifier = generateCodeVerifier();
     setVerifier(verifier);
 
@@ -93,30 +121,30 @@ export async function startAuthFlow(clientId: string): Promise<void> {
         client_id: clientId,
         scope: SPOTIFY_SCOPES,
         redirect_uri: REDIRECT_URI,
-        code_challenge_method: "S256",
+        code_challenge_method: CODE_CHALLENGE_METHOD,
         code_challenge: challenge,
     });
 
-    const authUrl = `https://accounts.spotify.com/authorize?${params.toString()}`;
+    const authUrl = `${AUTH_URL}?${params.toString()}`;
     await shell.openExternal(authUrl);
-}
+};
 
-export async function exchangeCodeForTokens(
+export const exchangeCodeForTokens = async (
     clientId: string,
     code: string,
-): Promise<SpotifyTokens | null> {
+): Promise<SpotifyTokens | null> => {
     const verifier = getVerifier();
 
     if (!verifier) {
-        // The verifier is missing — either no auth flow was started in this
-        // process session, or it was already consumed by a previous exchange.
+        // The verifier is missing because no auth flow was started in this
+        // process session, or because a previous exchange consumed it.
         console.error(
             "[spotify] no pending code verifier, cannot exchange token.",
         );
         return null;
     }
 
-    // Clear immediately so a replayed callback can't reuse the same verifier.
+    // Clear immediately so a replayed callback cannot reuse the same verifier.
     setVerifier(null);
 
     const body = new URLSearchParams({
@@ -127,7 +155,7 @@ export async function exchangeCodeForTokens(
         code_verifier: verifier,
     });
 
-    const response = await fetch("https://accounts.spotify.com/api/token", {
+    const response = await fetch(TOKEN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: body.toString(),
@@ -149,24 +177,24 @@ export async function exchangeCodeForTokens(
     const tokens: SpotifyTokens = {
         accessToken: data.access_token,
         refreshToken: data.refresh_token,
-        expiresAt: Date.now() + data.expires_in * 1000,
+        expiresAt: Date.now() + data.expires_in * MS_PER_SECOND,
     };
 
     saveTokens(tokens);
     return tokens;
-}
+};
 
-export async function refreshAccessToken(
+export const refreshAccessToken = async (
     clientId: string,
     refreshToken: string,
-): Promise<SpotifyTokens | null> {
+): Promise<SpotifyTokens | null> => {
     const body = new URLSearchParams({
         grant_type: "refresh_token",
         refresh_token: refreshToken,
         client_id: clientId,
     });
 
-    const response = await fetch("https://accounts.spotify.com/api/token", {
+    const response = await fetch(TOKEN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: body.toString(),
@@ -183,9 +211,9 @@ export async function refreshAccessToken(
     const tokens: SpotifyTokens = {
         accessToken: data.access_token,
         refreshToken: data.refresh_token ?? refreshToken,
-        expiresAt: Date.now() + data.expires_in * 1000,
+        expiresAt: Date.now() + data.expires_in * MS_PER_SECOND,
     };
 
     saveTokens(tokens);
     return tokens;
-}
+};

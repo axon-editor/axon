@@ -3,12 +3,12 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Floating now-playing player — draggable, lives at App level outside the
-// sidebar so it can be placed anywhere on screen. Toggled via the equalizer
-// button in the sidebar's now-playing bar.
+// Floating now-playing player. It is draggable and lives at the layout root
+// outside the sidebar so it can overlay any workbench region without becoming
+// part of the flex row. Toggled via the equalizer button in the sidebar.
 //
 // Drag handle is the album art area. Position persists to localStorage.
-// Progress bar updates via requestAnimationFrame at 60fps between poll ticks.
+// Progress bar updates via requestAnimationFrame between poll ticks.
 
 import {
     useCallback,
@@ -39,24 +39,30 @@ import SpotifyWave from "./SpotifyWave";
 
 const POSITION_KEY = "axon:spotifyPlayerPos";
 const DEFAULT_POS = { x: 24, y: 80 };
+const PLAYER_WIDTH_PX = 320;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MAX_VOLUME_PERCENT = 100;
+const FALLBACK_DURATION_MS = 1;
 
-function loadPos(): { x: number; y: number } {
+const loadPos = (): { x: number; y: number } => {
     try {
         const raw = localStorage.getItem(POSITION_KEY);
         return raw ? JSON.parse(raw) : DEFAULT_POS;
     } catch {
         return DEFAULT_POS;
     }
-}
+};
 
-function savePos(pos: { x: number; y: number }) {
+const savePos = (pos: { x: number; y: number }) => {
     localStorage.setItem(POSITION_KEY, JSON.stringify(pos));
-}
+};
 
-function fmt(ms: number): string {
-    const s = Math.floor(ms / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+const formatTime = (ms: number): string => {
+    const seconds = Math.floor(ms / MS_PER_SECOND);
+    const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
+    return `${minutes}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
+};
 
 interface Props {
     playback: SpotifyPlaybackState | null;
@@ -76,7 +82,7 @@ interface Props {
     onClose: () => void;
 }
 
-export default function SpotifyFloatingPlayer({
+const SpotifyFloatingPlayer = ({
     playback,
     onPlay,
     onPause,
@@ -92,7 +98,7 @@ export default function SpotifyFloatingPlayer({
     onSelectDevice,
     onRefreshDevices,
     onClose,
-}: Props) {
+}: Props) => {
     const playbackProgress = playback?.progress_ms ?? null;
     const playbackItemId = playback?.item?.id ?? null;
     const playbackDuration = playback?.item?.duration_ms ?? null;
@@ -180,7 +186,7 @@ export default function SpotifyFloatingPlayer({
     };
 
     const track = playback?.item ?? null;
-    const duration = track?.duration_ms ?? 1;
+    const duration = track?.duration_ms ?? FALLBACK_DURATION_MS;
     const progress = Math.min(localProgress, duration);
     const pct = (progress / duration) * 100;
     const volume = playback?.device?.volume_percent ?? 50;
@@ -196,7 +202,7 @@ export default function SpotifyFloatingPlayer({
             style={{
                 left: pos.x,
                 top: pos.y,
-                width: 320,
+                width: PLAYER_WIDTH_PX,
                 filter: "drop-shadow(0 12px 32px rgba(0,0,0,0.4))",
             }}
             onPointerMove={onDragMove}
@@ -309,8 +315,8 @@ export default function SpotifyFloatingPlayer({
                             )}
                         </div>
                         <div className="mt-1 flex justify-between text-[9px] text-[var(--axon-editor-foreground)] opacity-35">
-                            <span>{fmt(progress)}</span>
-                            <span>{fmt(duration)}</span>
+                            <span>{formatTime(progress)}</span>
+                            <span>{formatTime(duration)}</span>
                         </div>
                     </div>
 
@@ -390,7 +396,7 @@ export default function SpotifyFloatingPlayer({
                                 void onSetVolume(
                                     Math.round(
                                         ((e.clientX - rect.left) / rect.width) *
-                                            100,
+                                            MAX_VOLUME_PERCENT,
                                     ),
                                 );
                             }}
@@ -427,4 +433,6 @@ export default function SpotifyFloatingPlayer({
             </div>
         </div>
     );
-}
+};
+
+export default SpotifyFloatingPlayer;

@@ -170,6 +170,7 @@ export default defineConfig({
             "../../extensions/builtin/markdown/workbench/**/*.test.{ts,tsx}",
             "../../extensions/builtin/pdf-preview/workbench/**/*.test.{ts,tsx}",
             "../../extensions/builtin/planning/workbench/**/*.test.{ts,tsx}",
+            "../../extensions/builtin/spotify/workbench/**/*.test.{ts,tsx}",
         ],
         restoreMocks: true,
     },

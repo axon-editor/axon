@@ -80,14 +80,16 @@ import {
 interface AppProps {
     initialExtensionState: ExtensionState;
 }
-function formatOutputTime(date = new Date()) {
+const formatOutputTime = (date = new Date()) => {
     return date.toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
     });
-}
-export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
+};
+export const useAxonAppViewModel = ({
+    initialExtensionState,
+}: AppProps) => {
     const shouldShowOnboardingRef = useRef(!hasSeenAxonOnboarding());
     const [folderPath, setFolderPath] = useState<string | null>(null);
     const [workspaceRoots, setWorkspaceRoots] = useState<WorkspaceRoot[]>([]);
@@ -221,9 +223,9 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
     const cliToolInstallPrompt = useCliToolInstallPrompt();
     const languageToolInstallations = useManagedLanguageToolInstallations();
     const [workspaceTrustNonce, setWorkspaceTrustNonce] = useState(0);
-    const sidebarSpotifyVisible =
-        sidebarView === "spotify" && !sidebarCollapsed;
-    const [spotifyState, spotifyActions] = useSpotify(sidebarSpotifyVisible);
+    const spotifyVisible =
+        (sidebarView === "spotify" && !sidebarCollapsed) || spotifyPlayerOpen;
+    const [spotifyState, spotifyActions] = useSpotify(spotifyVisible);
     const {
         activeFileContent,
         activeFileSymbols,
@@ -975,9 +977,11 @@ export function useAxonAppViewModel({ initialExtensionState }: AppProps) {
         canGoBack,
         canGoForward,
     };
-}
+};
 export type AxonAppViewProps = ReturnType<typeof useAxonAppViewModel>;
-export default function App(props: AppProps) {
+const App = (props: AppProps) => {
     const viewProps = useAxonAppViewModel(props);
     return <AxonAppView {...viewProps} />;
-}
+};
+
+export default App;

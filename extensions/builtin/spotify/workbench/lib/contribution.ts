@@ -18,9 +18,9 @@ export interface SpotifyWorkbenchContribution {
     viewTitle: string;
 }
 
-export function resolveSpotifyWorkbenchContribution(
+export const resolveSpotifyWorkbenchContribution = (
     extensionState: ExtensionState | null | undefined,
-): SpotifyWorkbenchContribution | null {
+): SpotifyWorkbenchContribution | null => {
     const resolved = resolveRequiredWorkbenchContribution(
         extensionState,
         BUILTIN_WORKBENCH_CONTRIBUTIONS.spotify,
@@ -32,4 +32,4 @@ export function resolveSpotifyWorkbenchContribution(
         viewId: AXON_SPOTIFY_VIEW_ID,
         viewTitle: resolved.views[AXON_SPOTIFY_VIEW_ID]?.title ?? "Spotify",
     };
-}
+};

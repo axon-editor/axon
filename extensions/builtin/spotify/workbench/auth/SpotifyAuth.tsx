@@ -17,7 +17,7 @@ interface Props {
     error: string | null;
 }
 
-export default function SpotifyAuth({ onConnect, error }: Props) {
+const SpotifyAuth = ({ onConnect, error }: Props) => {
     return (
         <div className="flex flex-col gap-4 px-4 py-5">
             <div className="flex items-center gap-2.5">
@@ -60,4 +60,6 @@ export default function SpotifyAuth({ onConnect, error }: Props) {
             </div>
         </div>
     );
-}
+};
+
+export default SpotifyAuth;

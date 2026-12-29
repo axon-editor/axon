@@ -23,7 +23,7 @@ import {
 } from "../../fonts/fonts";
 import { getSettingsPath, getUserSettingsPath } from "../store/paths";
 import { pickWorkspaceOverlay, lspSettingsEqual } from "../workspace/scope";
-import { setClientId } from "../../spotify/api";
+import { setClientId } from "../../spotify/api/spotifyApi";
 import { AXON_SPOTIFY_CLIENT_ID } from "../../generated/buildConfig";
 import { AXON_AUTO_SAVE_MENU_ITEM_ID } from "../../window/menu/menu";
 import { extensionHostService } from "../../extensions/host/service";

@@ -13,7 +13,7 @@ import {
     exchangeCodeForTokens,
     loadTokens,
     startAuthFlow,
-} from "./auth";
+} from "../auth/spotifyAuth";
 import {
     getClientId,
     getDevices,
@@ -31,7 +31,7 @@ import {
     setVolume,
     skipToNext,
     skipToPrevious,
-} from "./api";
+} from "../api/spotifyApi";
 import type {
     SpotifyActionResult,
     SpotifyAuthResult,
@@ -41,13 +41,13 @@ import type {
     SpotifyPlayTrackRequest,
     SpotifyStatusResult,
     SpotifyTracksResult,
-} from "../../shared/extensions/spotify";
-import { readSettingsFromDisk } from "../settings/store/io";
-import { getUserSettingsPath } from "../settings/store/paths";
-import { AXON_SPOTIFY_CLIENT_ID } from "../generated/buildConfig";
+} from "../../../shared/extensions/spotify";
+import { readSettingsFromDisk } from "../../settings/store/io";
+import { getUserSettingsPath } from "../../settings/store/paths";
+import { AXON_SPOTIFY_CLIENT_ID } from "../../generated/buildConfig";
 
 // Called from index.ts after the app is ready and the client ID is set.
-export function registerSpotifyHandlers(): void {
+export const registerSpotifyHandlers = (): void => {
     // spotify:auth, opens the Spotify OAuth URL in the system browser.
     // The actual token exchange happens later via spotify:callback when the
     // axon:// protocol handler fires.
@@ -269,16 +269,12 @@ export function registerSpotifyHandlers(): void {
             request: SpotifyPlayTrackRequest,
         ): Promise<SpotifyActionResult> => {
             try {
-                const ok = await play(
-                    request.trackUri,
-                    request.contextUri,
-                    request.deviceId,
-                );
+                const ok = await play(request);
                 return {
                     ok,
                     message: ok
                         ? "Playing."
-                        : "Playback command failed — no active Spotify device.",
+                        : "Playback command failed: no active Spotify device.",
                 };
             } catch (err) {
                 return {
@@ -379,4 +375,4 @@ export function registerSpotifyHandlers(): void {
             }
         },
     );
-}
+};

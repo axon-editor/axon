@@ -22,20 +22,19 @@ interface Props {
     onRefreshDevices: () => Promise<void>;
 }
 
-function deviceLabel(device: SpotifyDevice) {
-    return `${device.name}${device.is_active ? " active" : ""}`;
-}
+const deviceLabel = (device: SpotifyDevice) =>
+    `${device.name}${device.is_active ? " active" : ""}`;
 
 const NO_DEVICE_VALUE = "__none";
 
-export default function SpotifyDeviceSelector({
+const SpotifyDeviceSelector = ({
     devices,
     selectedDeviceId,
     loading,
     compact = false,
     onSelectDevice,
     onRefreshDevices,
-}: Props) {
+}: Props) => {
     const selectableDevices = devices.filter(
         (device) => device.id && !device.is_restricted,
     );
@@ -90,4 +89,6 @@ export default function SpotifyDeviceSelector({
             </Tooltip>
         </div>
     );
-}
+};
+
+export default SpotifyDeviceSelector;

@@ -15,7 +15,7 @@ import { SPOTIFY_GREEN, SPOTIFY_INK } from "./spotifyBrand";
 // inverts the brand colors when the glyph and badge use different fills.
 const BADGE_SIZE_PX = 28;
 
-export default function SpotifyLogo() {
+const SpotifyLogo = () => {
     return (
         <div
             className="flex shrink-0 items-center justify-center rounded-full"
@@ -38,4 +38,6 @@ export default function SpotifyLogo() {
             </svg>
         </div>
     );
-}
+};
+
+export default SpotifyLogo;

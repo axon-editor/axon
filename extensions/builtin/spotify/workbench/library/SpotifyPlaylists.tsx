@@ -8,37 +8,47 @@
 
 import { useCallback, useState, type UIEvent } from "react";
 import { ChevronLeft, ChevronRight, Music2 } from "lucide-react";
-import type {
-    SpotifyPlaylist,
-    SpotifyPlayTrackRequest,
-    SpotifyTrack,
+import {
+    SPOTIFY_LIKED_SONGS_ID,
+    type SpotifyPlaylist,
+    type SpotifyPlayTrackRequest,
+    type SpotifyTrack,
 } from "@axon-editor/shared/extensions/spotify";
-import { SPOTIFY_LIKED_SONGS_ID } from "@axon-editor/shared/extensions/spotify";
 import SpotifyWave from "../player/SpotifyWave";
+import { buildSpotifyTrackPlayRequest } from "./model/spotifyPlaybackRequest";
 
-function formatMs(ms: number): string {
-    const s = Math.floor(ms / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const TRACK_LOAD_SCROLL_THRESHOLD_PX = 160;
+const DEFAULT_ARTWORK_FALLBACK_SIZE_PX = 14;
 
-function MusicFallbackIcon({ size = 14 }: { size?: number }) {
-    return (
-        <Music2
-            size={size}
-            className="text-[var(--axon-editor-foreground)] opacity-35"
-        />
-    );
-}
+const formatDuration = (durationMs: number): string => {
+    const totalSeconds = Math.floor(durationMs / MS_PER_SECOND);
+    const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+    const seconds = totalSeconds % SECONDS_PER_MINUTE;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+};
 
-function SpotifyArtwork({
+const MusicFallbackIcon = ({
+    size = DEFAULT_ARTWORK_FALLBACK_SIZE_PX,
+}: {
+    size?: number;
+}) => (
+    <Music2
+        size={size}
+        className="text-[var(--axon-editor-foreground)] opacity-35"
+    />
+);
+
+const SpotifyArtwork = ({
     src,
     alt,
-    size = 14,
+    size = DEFAULT_ARTWORK_FALLBACK_SIZE_PX,
 }: {
     src?: string;
     alt: string;
     size?: number;
-}) {
+}) => {
     const [failed, setFailed] = useState(false);
 
     if (src && !failed) {
@@ -58,7 +68,7 @@ function SpotifyArtwork({
             <MusicFallbackIcon size={size} />
         </div>
     );
-}
+};
 
 interface Props {
     playlists: SpotifyPlaylist[];
@@ -75,7 +85,7 @@ interface Props {
     onPlay: (request: SpotifyPlayTrackRequest) => Promise<void>;
 }
 
-export default function SpotifyPlaylists({
+const SpotifyPlaylists = ({
     playlists,
     tracks,
     activePlaylistId,
@@ -88,9 +98,9 @@ export default function SpotifyPlaylists({
     onLoadMoreTracks,
     onBack,
     onPlay,
-}: Props) {
+}: Props) => {
     const activePlaylist =
-        playlists.find((p) => p.id === activePlaylistId) ?? null;
+        playlists.find((playlist) => playlist.id === activePlaylistId) ?? null;
     const handleTracksScroll = useCallback(
         (event: UIEvent<HTMLDivElement>) => {
             if (!hasMoreTracks || loadingTracks || loadingMoreTracks) return;
@@ -98,11 +108,27 @@ export default function SpotifyPlaylists({
             const target = event.currentTarget;
             const distanceFromBottom =
                 target.scrollHeight - target.scrollTop - target.clientHeight;
-            if (distanceFromBottom > 160) return;
+            if (distanceFromBottom > TRACK_LOAD_SCROLL_THRESHOLD_PX) return;
 
             void onLoadMoreTracks();
         },
         [hasMoreTracks, loadingMoreTracks, loadingTracks, onLoadMoreTracks],
+    );
+
+    // Playback needs the playlist context and clicked index kept together so
+    // Liked Songs can queue the following loaded tracks instead of one track.
+    const handleTrackPlay = useCallback(
+        (trackIndex: number) => {
+            if (!activePlaylist) return;
+            void onPlay(
+                buildSpotifyTrackPlayRequest(
+                    activePlaylist,
+                    tracks,
+                    trackIndex,
+                ),
+            );
+        },
+        [activePlaylist, onPlay, tracks],
     );
 
     if (activePlaylistId && activePlaylist) {
@@ -149,16 +175,7 @@ export default function SpotifyPlaylists({
                                     <button
                                         key={`${track.id}-${index}`}
                                         className="flex h-10 w-full cursor-pointer items-center gap-2.5 px-3 text-left text-[var(--axon-editor-foreground)] transition-colors hover:bg-[var(--axon-panel-overlay-hover)]"
-                                        onClick={() =>
-                                            void onPlay({
-                                                trackUri: track.uri,
-                                                contextUri:
-                                                    activePlaylist.id ===
-                                                    SPOTIFY_LIKED_SONGS_ID
-                                                        ? undefined
-                                                        : activePlaylist.uri,
-                                            })
-                                        }
+                                        onClick={() => handleTrackPlay(index)}
                                     >
                                         <div className="flex w-[18px] shrink-0 items-center justify-center text-[9px]">
                                             {isActive ? (
@@ -187,7 +204,7 @@ export default function SpotifyPlaylists({
                                             </div>
                                         </div>
                                         <div className="shrink-0 text-[9px] opacity-30">
-                                            {formatMs(track.duration_ms)}
+                                            {formatDuration(track.duration_ms)}
                                         </div>
                                     </button>
                                 );
@@ -204,7 +221,6 @@ export default function SpotifyPlaylists({
         );
     }
 
-    // Playlist list
     return (
         <div className="flex flex-col flex-1 overflow-hidden">
             <div className="shrink-0 border-b border-[var(--axon-panel-border)] px-3 py-2">
@@ -250,4 +266,6 @@ export default function SpotifyPlaylists({
             </div>
         </div>
     );
-}
+};
+
+export default SpotifyPlaylists;

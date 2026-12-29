@@ -123,7 +123,14 @@ export interface SpotifyActionResult {
 export interface SpotifyPlayTrackRequest {
     trackUri?: string;
     contextUri?: string;
+    uris?: string[];
     deviceId?: string | null;
 }
 
 export const SPOTIFY_LIKED_SONGS_ID = "axon:spotify:liked-songs";
+
+// Spotify rejects or mishandles the Liked Songs collection context URI on some
+// clients, so Liked Songs playback is sent as a track URI list. The play
+// endpoint also caps a single URIs list, so the renderer slices the queue with
+// the same limit before sending it.
+export const SPOTIFY_MAX_PLAY_URIS = 100;

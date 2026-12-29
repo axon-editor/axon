@@ -41,7 +41,7 @@ interface DevicePreference {
     type: string;
 }
 
-function loadDevicePreference(): DevicePreference | null {
+const loadDevicePreference = (): DevicePreference | null => {
     try {
         const stored = localStorage.getItem(DEVICE_PREFERENCE_KEY);
         if (!stored) return null;
@@ -53,13 +53,13 @@ function loadDevicePreference(): DevicePreference | null {
     } catch {
         return null;
     }
-}
+};
 
 // Spotify documents device IDs as non-guaranteed cache keys. Persisting the
 // human-readable name and type lets Axon restore a user's chosen device after
 // Spotify rotates its ID, then resolve the fresh ID from the live device list
 // before sending playback commands.
-function saveDevicePreference(device: SpotifyDevice | null) {
+const saveDevicePreference = (device: SpotifyDevice | null) => {
     try {
         if (!device) {
             localStorage.removeItem(DEVICE_PREFERENCE_KEY);
@@ -72,9 +72,9 @@ function saveDevicePreference(device: SpotifyDevice | null) {
     } catch {
         return;
     }
-}
+};
 
-function getNextOffset(next: string | null, fallback: number) {
+const getNextOffset = (next: string | null, fallback: number) => {
     if (!next) return null;
     try {
         const offset = Number(new URL(next).searchParams.get("offset"));
@@ -82,7 +82,7 @@ function getNextOffset(next: string | null, fallback: number) {
     } catch {
         return fallback;
     }
-}
+};
 
 export interface SpotifyState {
     status: SpotifyStatusResult | null;
@@ -122,7 +122,9 @@ export interface SpotifyActions {
     refreshStatus: () => Promise<void>;
 }
 
-export function useSpotify(visible: boolean): [SpotifyState, SpotifyActions] {
+export const useSpotify = (
+    visible: boolean,
+): [SpotifyState, SpotifyActions] => {
     const [status, setStatus] = useState<SpotifyStatusResult | null>(null);
     const [playback, setPlayback] = useState<SpotifyPlaybackState | null>(null);
     const [devices, setDevices] = useState<SpotifyDevice[]>([]);
@@ -255,7 +257,9 @@ export function useSpotify(visible: boolean): [SpotifyState, SpotifyActions] {
         void refreshStatus();
     }, [refreshStatus]);
 
-    // 2s polling loop, only while visible and connected.
+    // Poll on a fixed cadence while the sidebar or floating player can show
+    // fresh state. The ref keeps the interval alive across visibility changes
+    // so toggling the floating player does not restart the request loop.
     useEffect(() => {
         if (!status?.connected) return;
 
@@ -443,4 +447,4 @@ export function useSpotify(visible: boolean): [SpotifyState, SpotifyActions] {
         },
         actions,
     ];
-}
+};

@@ -72,7 +72,7 @@ const MAC_TRAFFIC_LIGHT_INSET_PX = 80;
 // and matches the zen-mode end inset.
 const WINDOWS_CAPTION_INSET_PX = 150;
 
-export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
+const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
     const {
         activeFileContent,
         activePane,
@@ -370,7 +370,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
             name,
             args,
         );
-    const agentSidebarNode = shouldShowAgentSidebar ? (
+    const agentSidebarNode = shouldShowAgentSidebar && (
         <React.Suspense fallback={null}>
             <AxonAgentSidebar
                 activeFileContent={activeFileContent}
@@ -401,7 +401,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                 onWidthChange={setAgentSidebarWidth}
             />
         </React.Suspense>
-    ) : null;
+    );
     const mainSidebarOrder = mainSidebarSide === "right" ? 3 : 1;
     const editorOrder = 2;
     const agentSidebarOrder = 4;
@@ -531,30 +531,6 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                     />
                 </div>
 
-                {spotifyPlayerOpen &&
-                    canShowSpotify &&
-                    spotifyState.status?.connected && (
-                        <React.Suspense fallback={null}>
-                            <SpotifyFloatingPlayer
-                                playback={spotifyState.playback}
-                                onPlay={spotifyActions.play}
-                                onPause={spotifyActions.pause}
-                                onNext={spotifyActions.next}
-                                onPrevious={spotifyActions.previous}
-                                onSeek={spotifyActions.seek}
-                                onSetVolume={spotifyActions.setVolume}
-                                onSetShuffle={spotifyActions.setShuffle}
-                                onSetRepeat={spotifyActions.setRepeat}
-                                devices={spotifyState.devices}
-                                selectedDeviceId={spotifyState.selectedDeviceId}
-                                loadingDevices={spotifyState.loadingDevices}
-                                onSelectDevice={spotifyActions.selectDevice}
-                                onRefreshDevices={spotifyActions.refreshDevices}
-                                onClose={() => setSpotifyPlayerOpen(false)}
-                            />
-                        </React.Suspense>
-                    )}
-
                 <div
                     className={`axon-layout-editor relative flex flex-col flex-1 overflow-hidden ${
                         terminalPanelOpen
@@ -576,7 +552,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                                     } as React.CSSProperties
                                 }
                             >
-                                {platform !== "darwin" ? (
+                                {platform !== "darwin" && (
                                     <AppMenuButton
                                         autoSaveEnabled={
                                             settings.editor.autoSave
@@ -584,7 +560,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                                         hasWorkspace={!!folderPath}
                                         onCommand={runCommand}
                                     />
-                                ) : null}
+                                )}
                                 <div className="flex min-w-0 flex-1 overflow-hidden" />
                                 <div
                                     style={
@@ -654,12 +630,12 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                                         canGoForward={canGoForward}
                                     />
                                 </div>
-                                {platform === "win32" ? (
+                                {platform === "win32" && (
                                     <div
                                         className="w-[138px] shrink-0"
                                         aria-hidden="true"
                                     />
-                                ) : null}
+                                )}
                             </div>
                         )}
 
@@ -846,7 +822,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                         )}
                     </div>
 
-                    {workspaceTrusted && terminalContribution ? (
+                    {workspaceTrusted && terminalContribution && (
                         <React.Suspense fallback={null}>
                             <Terminal
                                 open={terminalOpen}
@@ -887,18 +863,42 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
                                 nativeControlInset={terminalNativeControlInset}
                             />
                         </React.Suspense>
-                    ) : null}
+                    )}
                 </div>
 
-                {agentSidebarNode ? (
+                {agentSidebarNode && (
                     <div
                         className="flex shrink-0"
                         style={{ order: agentSidebarOrder }}
                     >
                         {agentSidebarNode}
                     </div>
-                ) : null}
+                )}
             </div>
+
+            {spotifyPlayerOpen &&
+                canShowSpotify &&
+                spotifyState.status?.connected && (
+                    <React.Suspense fallback={null}>
+                        <SpotifyFloatingPlayer
+                            playback={spotifyState.playback}
+                            onPlay={spotifyActions.play}
+                            onPause={spotifyActions.pause}
+                            onNext={spotifyActions.next}
+                            onPrevious={spotifyActions.previous}
+                            onSeek={spotifyActions.seek}
+                            onSetVolume={spotifyActions.setVolume}
+                            onSetShuffle={spotifyActions.setShuffle}
+                            onSetRepeat={spotifyActions.setRepeat}
+                            devices={spotifyState.devices}
+                            selectedDeviceId={spotifyState.selectedDeviceId}
+                            loadingDevices={spotifyState.loadingDevices}
+                            onSelectDevice={spotifyActions.selectDevice}
+                            onRefreshDevices={spotifyActions.refreshDevices}
+                            onClose={() => setSpotifyPlayerOpen(false)}
+                        />
+                    </React.Suspense>
+                )}
 
             {chromeMounted && (
                 <div className="axon-status-rail axon-zen-chrome">
@@ -913,4 +913,6 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
             <WorkspaceSafetyOverlays {...props} />
         </div>
     );
-}
+};
+
+export default AxonWorkbenchLayout;

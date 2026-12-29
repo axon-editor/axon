@@ -4,24 +4,27 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { app, BrowserWindow } from "electron";
-import { getClientId } from "./api";
-import { exchangeCodeForTokens } from "./auth";
+import { getClientId } from "../api/spotifyApi";
+import { exchangeCodeForTokens } from "../auth/spotifyAuth";
+
+const SPOTIFY_CALLBACK_HOSTNAME = "spotify-callback";
+const SPOTIFY_PROTOCOL = "axon";
 
 interface SpotifyProtocolDependencies {
     sendToRenderer: (channel: string, payload?: unknown) => void;
 }
 
-function isSpotifyCallbackUrl(rawUrl: string) {
+const isSpotifyCallbackUrl = (rawUrl: string) => {
     try {
-        return new URL(rawUrl).hostname === "spotify-callback";
+        return new URL(rawUrl).hostname === SPOTIFY_CALLBACK_HOSTNAME;
     } catch {
         return false;
     }
-}
+};
 
-async function exchangeSpotifyCallbackCode(rawUrl: string) {
+const exchangeSpotifyCallbackCode = async (rawUrl: string) => {
     const parsedUrl = new URL(rawUrl);
-    if (parsedUrl.hostname !== "spotify-callback") return false;
+    if (parsedUrl.hostname !== SPOTIFY_CALLBACK_HOSTNAME) return false;
 
     const code = parsedUrl.searchParams.get("code");
     if (!code) return false;
@@ -31,18 +34,18 @@ async function exchangeSpotifyCallbackCode(rawUrl: string) {
 
     await exchangeCodeForTokens(clientId, code);
     return true;
-}
+};
 
-export function registerSpotifyProtocolClient() {
+export const registerSpotifyProtocolClient = () => {
     // Axon owns axon:// links so Spotify can redirect OAuth back to the desktop
     // app. This registration must stay in the main process because the OS routes
     // custom protocol URLs to the app bundle, not to the renderer.
-    app.setAsDefaultProtocolClient("axon");
-}
+    app.setAsDefaultProtocolClient(SPOTIFY_PROTOCOL);
+};
 
-export function registerSpotifyOpenUrlHandler({
+export const registerSpotifyOpenUrlHandler = ({
     sendToRenderer,
-}: SpotifyProtocolDependencies) {
+}: SpotifyProtocolDependencies) => {
     // macOS delivers axon://spotify-callback as an open-url app event. This has
     // to be registered before app.whenReady because OAuth callbacks can arrive
     // while Electron is still booting.
@@ -54,12 +57,11 @@ export function registerSpotifyOpenUrlHandler({
             const exchanged = await exchangeSpotifyCallbackCode(openedUrl);
             if (!exchanged) return;
 
-            const window = BrowserWindow.getAllWindows().find((candidate) => {
-                return (
+            const window = BrowserWindow.getAllWindows().find(
+                (candidate) =>
                     !candidate.isDestroyed() &&
-                    !candidate.webContents.isDestroyed()
-                );
-            });
+                    !candidate.webContents.isDestroyed(),
+            );
             if (window) {
                 try {
                     window.webContents.send("spotify:connected");
@@ -73,12 +75,12 @@ export function registerSpotifyOpenUrlHandler({
             console.error("[spotify] open-url token exchange failed:", err);
         }
     });
-}
+};
 
-export async function handleSpotifySecondInstanceArg(
+export const handleSpotifySecondInstanceArg = async (
     argv: string[],
     { sendToRenderer }: SpotifyProtocolDependencies,
-) {
+) => {
     const deepLink = argv.find((arg) => isSpotifyCallbackUrl(arg));
     if (!deepLink) return false;
 
@@ -90,13 +92,13 @@ export async function handleSpotifySecondInstanceArg(
     }
 
     return true;
-}
+};
 
-export async function handleSpotifyProtocolRequest(
+export const handleSpotifyProtocolRequest = async (
     requestUrl: URL,
     { sendToRenderer }: SpotifyProtocolDependencies,
-) {
-    if (requestUrl.hostname !== "spotify-callback") return null;
+) => {
+    if (requestUrl.hostname !== SPOTIFY_CALLBACK_HOSTNAME) return null;
 
     try {
         const exchanged = await exchangeSpotifyCallbackCode(
@@ -119,4 +121,4 @@ export async function handleSpotifyProtocolRequest(
     </body></html>`,
         { headers: { "Content-Type": "text/html" } },
     );
-}
+};

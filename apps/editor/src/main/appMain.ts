@@ -68,14 +68,14 @@ import {
     createTerminalShellResolver,
     registerCoreProxyHandlers,
 } from "./core/proxy/proxy";
-import { registerSpotifyHandlers } from "./spotify/handlers";
+import { registerSpotifyHandlers } from "./spotify/handlers/spotifyHandlers";
 import { registerAiHandlers } from "./ai/handlers/handlers";
 import { stopOpenCodeServer } from "./ai/providers/opencode/server/lifecycle";
 import { setOpenCodeProvidersChangedListener } from "./ai/providers/opencode/server/providerWatcher";
 import { registerManagedLanguageToolHandlers } from "./languageTools/manager/handlers";
 import { ManagedLanguageToolManager } from "./languageTools/manager/manager";
 import { warmUpAiRuntime } from "./ai/streaming/runtimeWarmup";
-import { setClientId } from "./spotify/api";
+import { setClientId } from "./spotify/api/spotifyApi";
 import {
     registerWorkspaceCapabilityHandlers,
     WorkspaceCapabilityRegistry,
@@ -87,7 +87,7 @@ import {
     handleSpotifySecondInstanceArg,
     registerSpotifyOpenUrlHandler,
     registerSpotifyProtocolClient,
-} from "./spotify/protocol";
+} from "./spotify/protocol/spotifyProtocol";
 import {
     allowedAssetProtocolOrigin,
     createAssetProtocolResponse,
