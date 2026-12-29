@@ -116,6 +116,15 @@ export default defineConfig({
                 "terminal",
                 "workbench",
             ),
+            "@axon-builtin-spotify": path.resolve(
+                __dirname,
+                "..",
+                "..",
+                "extensions",
+                "builtin",
+                "spotify",
+                "workbench",
+            ),
             "@dnd-kit/core": dependencyPath(
                 "@dnd-kit",
                 "core",

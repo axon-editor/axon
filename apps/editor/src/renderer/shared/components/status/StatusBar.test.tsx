@@ -60,6 +60,7 @@ const createProps = (): ComponentProps<typeof StatusBar> => ({
     onViewChange: () => {},
     planningEnabled: false,
     view: "files",
+    spotifyPlaying: false,
 });
 
 describe("StatusBar Git Graph control", () => {

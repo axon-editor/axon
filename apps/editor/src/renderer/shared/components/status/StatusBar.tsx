@@ -25,13 +25,14 @@ import {
 } from "lucide-react";
 import Tooltip from "../primitives/Tooltip";
 import Reveal from "../primitives/Reveal";
+import SpotifyWave from "@axon-builtin-spotify/player/SpotifyWave";
 import { type BottomPanelTab } from "../../../../platform/panel/bottomPanel";
 import { type ResolvedThemeTokens } from "../../lib/theme/themeTokens";
 import AnimatedWorkspaceCount from "../animated/AnimatedWorkspaceCount";
 
 type view = "files" | "history" | "spotify" | "planning";
 
-function getLanguageStatusLabel(language: string) {
+const getLanguageStatusLabel = (language: string) => {
     const labels: Record<string, string> = {
         javascript: "JavaScript",
         javascriptreact: "JSX",
@@ -48,7 +49,7 @@ function getLanguageStatusLabel(language: string) {
     // while leaving the internal id untouched for diagnostics, tokenization, and
     // completions.
     return labels[language.toLowerCase()] ?? language;
-}
+};
 
 interface Props {
     activeFile: string | null;
@@ -87,9 +88,10 @@ interface Props {
     onViewChange: (view: view) => void;
     planningEnabled: boolean;
     view: view;
+    spotifyPlaying: boolean;
 }
 
-export default function StatusBar({
+const StatusBar = ({
     activeFile,
     codeSnapshotAvailable,
     hasWorkspace,
@@ -126,7 +128,8 @@ export default function StatusBar({
     onViewChange,
     planningEnabled,
     view,
-}: Props) {
+    spotifyPlaying,
+}: Props) => {
     const languageLabel = getLanguageStatusLabel(language);
     const activeControlClass =
         "bg-[var(--axon-panel-overlay-hover)] text-[var(--axon-syntax-function)]";
@@ -244,14 +247,21 @@ export default function StatusBar({
                     <button
                         type="button"
                         onClick={() => onViewChange("spotify")}
-                        aria-label="Show Spotify"
+                        aria-label="Toggle Spotify"
+                        aria-pressed={
+                            view === "spotify" && !sidebarCollapsed
+                        }
                         className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
-                            view === "spotify"
+                            view === "spotify" && !sidebarCollapsed
                                 ? activeControlClass
                                 : idleControlClass
                         }`}
                     >
-                        <Music4 size={13} />
+                        {spotifyPlaying ? (
+                            <SpotifyWave active />
+                        ) : (
+                            <Music4 size={13} />
+                        )}
                     </button>
                 </Tooltip>
 
@@ -306,7 +316,7 @@ export default function StatusBar({
             <div className="ml-auto flex shrink-0 items-center gap-1">
                 <Reveal show={!!activeFile} contentClassName="gap-1">
                     <>
-                        {codeSnapshotAvailable ? (
+                        {codeSnapshotAvailable && (
                             <>
                                 <Tooltip
                                     label="Capture code snapshot"
@@ -323,7 +333,7 @@ export default function StatusBar({
                                 </Tooltip>
                                 <div className="h-4 w-px bg-[var(--axon-panel-border)]" />
                             </>
-                        ) : null}
+                        )}
                         <span className="flex h-5 items-center gap-1 px-1.5 text-[var(--axon-editor-foreground)] opacity-70">
                             <FileCode size={11} />
                             {languageLabel}
@@ -442,4 +452,6 @@ export default function StatusBar({
             </div>
         </div>
     );
-}
+};
+
+export default StatusBar;

@@ -12,7 +12,7 @@ import {
 } from "@axon-builtin-git/git/lib/gitGraphTab";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
-export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
+const WorkbenchStatusBar = (props: AxonWorkbenchLayoutProps) => {
     const {
         activePane,
         agentSidebarOpen,
@@ -34,6 +34,7 @@ export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
         settings,
         sidebarCollapsed,
         sidebarView,
+        spotifyState,
         terminalOpen,
         themeTokens,
         workspaceIndex,
@@ -107,9 +108,19 @@ export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
                 settings.planning.enabled && settings.planning.showInSidebar
             }
             view={sidebarView}
+            spotifyPlaying={spotifyState.playback?.is_playing ?? false}
             onViewChange={(nextView) => {
                 if (nextView === "history") {
                     runCommand(AXON_COMMANDS.OPEN_GIT_HISTORY);
+                } else if (
+                    nextView === "spotify" &&
+                    sidebarView === "spotify" &&
+                    !sidebarCollapsed
+                ) {
+                    // The Spotify status icon is a toggle so a second click
+                    // closes the listening sidebar instead of only refocusing it.
+                    setSidebarCollapsed(true);
+                    return;
                 } else {
                     setSidebarView(nextView);
                 }
@@ -117,4 +128,6 @@ export default function WorkbenchStatusBar(props: AxonWorkbenchLayoutProps) {
             }}
         />
     );
-}
+};
+
+export default WorkbenchStatusBar;
