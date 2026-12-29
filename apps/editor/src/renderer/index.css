@@ -96,7 +96,7 @@
   overflow: hidden !important;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32) !important;
   min-width: min(300px, calc(100vw - 24px)) !important;
-  max-width: min(420px, calc(100vw - 24px)) !important;
+  max-width: min(430px, calc(100vw - 24px)) !important;
 }
 
 .monaco-editor .suggest-widget .monaco-list {
@@ -133,9 +133,10 @@
   opacity: 0.8 !important;
 }
 
+/* The symbol name must keep its full width; only the inline signature absorbs
+   or gives up space when a row is too wide for the compact popup. */
 .monaco-editor .suggest-widget .monaco-list-row .main .left .monaco-icon-label {
-  flex: 0 1 auto !important;
-  min-width: 0 !important;
+  flex: 0 0 auto !important;
 }
 
 .monaco-editor .suggest-widget .monaco-list-row .left .signature-label {
@@ -143,7 +144,7 @@
   line-height: 1.35 !important;
   opacity: 0.55 !important;
   margin-left: 10px !important;
-  flex: 1 1 auto !important;
+  flex: 1 1 0 !important;
   min-width: 0 !important;
   align-self: center !important;
 }
