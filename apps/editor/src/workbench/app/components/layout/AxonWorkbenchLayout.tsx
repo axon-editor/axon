@@ -46,6 +46,7 @@ import { useTestingApiHost } from "@axon-editor/workbench/contrib/testing/api/ho
 import { useDebugApiHost } from "@axon-editor/workbench/contrib/debug/api/host/useDebugApiHost";
 import { useLanguagesApiHost } from "@axon-editor/workbench/contrib/languages/api/host/useLanguagesApiHost";
 import { useWebviewApiHost } from "@axon-editor/workbench/contrib/webview/api/host/useWebviewApiHost";
+import { useOutputApiHost } from "@axon-editor/workbench/contrib/output/api/host/useOutputApiHost";
 import { type AiUiState } from "@axon-editor/shared/ai/ai";
 import type { AxonWorkbenchLayoutProps } from "../../AxonAppView";
 
@@ -81,6 +82,7 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         agentResumeRequested,
         agentSidebarOpen,
         appThemeCssVariables,
+        appendOutput,
         availableFonts,
         bottomPanelOpen,
         bottomPanelTab,
@@ -312,6 +314,13 @@ export default function AxonWorkbenchLayout(props: AxonWorkbenchLayoutProps) {
         workspaceTrusted,
     });
     useWebviewApiHost({ handleOpenExtensionWebview });
+    useOutputApiHost({
+        appendOutput,
+        outputEntries,
+        setBottomPanelOpen,
+        setBottomPanelTab,
+        setTerminalOpen,
+    });
     const agentOpenFilePaths = Array.from(
         new Set(
             layout.panes

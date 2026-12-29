@@ -9,6 +9,7 @@ import { type AgentRegistry } from "@axon/agent-api";
 import { type DebugRegistry as DebugHostRegistry } from "@axon/debug-api";
 import { type GitRegistry } from "@axon/git-api";
 import { type LanguagesRegistry } from "@axon/languages-api";
+import { type OutputRegistry } from "@axon/output-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type SettingsRegistry } from "@axon/settings-api";
 import { type StorageRegistry } from "@axon/storage-api";
@@ -108,6 +109,9 @@ export interface AxonExtensionApi {
     // Storage is owned by @axon/storage-api; Axon owns storage paths,
     // validation, atomic writes, and workspace authorization.
     storage: StorageRegistry;
+    // Output is owned by @axon/output-api; Axon owns the bounded output buffer,
+    // source attribution, and the Output panel.
+    output: OutputRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

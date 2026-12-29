@@ -35,6 +35,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   by `@axon/webview-api`;
 - global and workspace key-value persistence through `api.storage`, typed by
   `@axon/storage-api`;
+- appending output entries, reading bounded snapshots, and opening the Output
+  panel through `api.output`, typed by `@axon/output-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

@@ -102,6 +102,10 @@ import type {
     WebviewApiHostRequest,
     WebviewApiHostResult,
 } from "../../shared/webview/extensionApi/webviewApi";
+import type {
+    OutputApiHostRequest,
+    OutputApiHostResult,
+} from "../../shared/output/extensionApi/outputApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -764,6 +768,13 @@ declare global {
             reportWebviewApiResult: (
                 requestId: string,
                 result: WebviewApiHostResult,
+            ) => void;
+            onOutputApiRequest: (
+                callback: (request: OutputApiHostRequest) => void,
+            ) => () => void;
+            reportOutputApiResult: (
+                requestId: string,
+                result: OutputApiHostResult,
             ) => void;
             setExtensionEnabled: (
                 extensionId: string,

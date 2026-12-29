@@ -415,6 +415,42 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.appendOutput",
+                (message, level) => {
+                    if (typeof message !== "string" || message.trim() === "") {
+                        return {
+                            ok: false,
+                            message: "An output message is required.",
+                        };
+                    }
+                    const allowedLevels = [
+                        "info",
+                        "success",
+                        "warning",
+                        "error",
+                    ] as const;
+                    const outputLevel = allowedLevels.find(
+                        (candidate) => candidate === level,
+                    );
+                    // Axon attributes the entry to this extension and keeps the
+                    // shared Output panel bounded.
+                    return api.output.append({
+                        message: message.trim(),
+                        level: outputLevel ?? "info",
+                    });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.openOutput",
+                () => api.output.open(),
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

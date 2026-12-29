@@ -129,3 +129,11 @@ export const WEBVIEW_API_IPC_CHANNELS = {
 
 export type WebviewApiIpcChannel =
     (typeof WEBVIEW_API_IPC_CHANNELS)[keyof typeof WEBVIEW_API_IPC_CHANNELS];
+
+export const OUTPUT_API_IPC_CHANNELS = {
+    request: "output-api:request",
+    result: "output-api:result",
+} as const;
+
+export type OutputApiIpcChannel =
+    (typeof OUTPUT_API_IPC_CHANNELS)[keyof typeof OUTPUT_API_IPC_CHANNELS];

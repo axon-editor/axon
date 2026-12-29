@@ -29,6 +29,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/languages-api` | Language server status and lifecycle, diagnostics refresh, managed tool status, diagnostics and log events, and Language Tools opening |
 | `@axon/webview-api` | Opening an extension's own packaged webview tab |
 | `@axon/storage-api` | Extension global and workspace key-value storage |
+| `@axon/output-api` | Appending validated output entries, reading bounded output snapshots, and opening the Output panel |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -82,6 +83,7 @@ It currently covers:
 | Languages extension API | `@axon/languages-api`, Languages host, LSP handlers and Language Tools extension | Language server status, lifecycle actions, diagnostics refresh, tool status, diagnostics and log events, and Language Tools opening |
 | Webview extension API | `@axon/webview-api`, Webview host, ExtensionWebviewServer and ExtensionWebview | Opening an extension's own packaged webview tab in the invoking window |
 | Storage extension API | `@axon/storage-api`, Storage host and runtime invocation context | Global and workspace key-value storage with extension isolation and atomic JSON persistence |
+| Output extension API | `@axon/output-api`, Output host and runtime capability | Appending extension-attributed entries, bounded output snapshots, and Output panel opening |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -117,7 +119,7 @@ of defining every capability itself:
 | Languages API | `packages/languages-api` | Language server status and lifecycle, diagnostics refresh, tool status, diagnostics and log events, Language Tools opening |
 | Webview API | `packages/webview-api` | Open an extension's own packaged webview tab |
 | Storage API | `packages/storage-api` | Global and workspace extension key-value storage |
-| Output API | future `packages/output-api` | Output entries and notifications |
+| Output API | `packages/output-api` | Extension output entries, bounded snapshots, Output panel opening |
 
 `AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
 `api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
@@ -127,9 +129,10 @@ of defining every capability itself:
 `api.tasks` typed from `@axon/tasks-api`, `api.testing` typed from
 `@axon/testing-api`, `api.debug` typed from `@axon/debug-api` alongside its
 existing debug provider registration surface, `api.languages` typed from
-`@axon/languages-api`, `api.webview` typed from `@axon/webview-api`, and
-`api.storage` typed from `@axon/storage-api`. None of those capability request
-types live in `@axon/extension-api`.
+`@axon/languages-api`, `api.webview` typed from `@axon/webview-api`,
+`api.storage` typed from `@axon/storage-api`, and `api.output` typed from
+`@axon/output-api`. None of those capability request types live in
+`@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -1058,3 +1061,58 @@ await api.storage.clear({ scope: "workspace" });
   `clear` can reset them.
 - Change events, cross-extension sharing, direct filesystem access, and
   migrating existing `context.*StoragePath` usage stay outside this pass.
+
+## Host-Owned Output
+
+### Contract
+
+`@axon/output-api` exports `OutputRegistry`:
+
+```ts
+export interface OutputRegistry {
+  append(request: OutputAppendRequest): Promise<OutputActionResult>;
+  get(request?: OutputGetRequest): Promise<OutputGetResult>;
+  open(): Promise<OutputActionResult>;
+}
+```
+
+### Example
+
+```ts
+await api.output.append({
+  message: "Indexed 42 files.",
+  level: "info",
+});
+
+const output = await api.output.get({ limit: 25 });
+if (output.ok) {
+  void output.entries.length;
+}
+
+await api.output.open();
+```
+
+### Request Flow
+
+1. An extension calls a method on `api.output`.
+2. The runtime capability pins the calling extension id and asks the main
+   Output host to append, read, or open output for the invoking renderer.
+3. The main Output host validates the extension id, message, level, and limit
+   before sending `output-api:request` to that renderer.
+4. `useOutputApiHost` appends through the existing output entry helper with the
+   extension id as the source, returns a bounded copy of current entries for
+   reads, and switches to the existing Output panel tab for opens.
+
+### Security and Behavior
+
+- `append` attributes every entry to the calling extension id; extensions
+  cannot spoof built-in task, Git, settings, or workspace output sources.
+- Messages must be non-empty and at most 10,000 characters; levels are `info`,
+  `success`, `warning`, or `error` and default to `info`.
+- `get` returns a chronological snapshot of the shared workbench output buffer,
+  which already keeps only the latest 200 entries; `limit` must be an integer
+  from 1 to 200.
+- Output operations are UI-only and require no workspace-trust gate; `append`
+  never steals focus or opens the panel automatically.
+- Clearing output, custom channels or filters, notifications/toasts, and
+  separate extension-owned output panels stay outside this pass.

@@ -11,6 +11,7 @@ import {
     EXTENSION_IPC_CHANNELS,
     GIT_API_IPC_CHANNELS,
     LANGUAGES_API_IPC_CHANNELS,
+    OUTPUT_API_IPC_CHANNELS,
     SETTINGS_API_IPC_CHANNELS,
     TABS_IPC_CHANNELS,
     TASKS_API_IPC_CHANNELS,
@@ -78,6 +79,10 @@ import {
     configureStorageHost,
     createStorageHost,
 } from "./api/storage/host/storageHost";
+import {
+    configureOutputHost,
+    createOutputHost,
+} from "./api/output/host/outputHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -355,6 +360,23 @@ export function registerExtensionHandlers(
         // Sender matching keeps a stale webview result from resolving another
         // window's pending request after a reload.
         webviewHost.handleResult(event.sender.id, payload);
+    });
+
+    const outputHost = createOutputHost({
+        sendToRenderer: (rendererId, request) => {
+            // Output entries and panel state live in the invoking window, so
+            // every append, read, and open targets that renderer only.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(OUTPUT_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureOutputHost(outputHost);
+    ipcMain.on(OUTPUT_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale output result from resolving another
+        // window's pending request after a reload.
+        outputHost.handleResult(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

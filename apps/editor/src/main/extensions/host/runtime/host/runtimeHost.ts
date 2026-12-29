@@ -29,6 +29,7 @@ import { createGitCapability } from "./capabilities/gitCapability";
 import { createLanguagesCapability } from "./capabilities/languages/languagesCapability";
 import { createWebviewCapability } from "./capabilities/webview/webviewCapability";
 import { createStorageCapability } from "./capabilities/storage/storageCapability";
+import { createOutputCapability } from "./capabilities/output/outputCapability";
 import { createSettingsCapability } from "./capabilities/settingsCapability";
 import { createTasksCapability } from "./capabilities/tasksCapability";
 import { createTestingCapability } from "./capabilities/testing/testingCapability";
@@ -459,6 +460,7 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
         ),
         webview: createWebviewCapability(record.extensionId, currentRendererId),
         storage: createStorageCapability(record.extensionId, currentFolderPath),
+        output: createOutputCapability(record.extensionId, currentRendererId),
         previews: {
             async open(request) {
                 const previewHost = getExtensionPreviewHost();
