@@ -717,3 +717,110 @@ func TestHandlerFinishesWhenBackgroundEndpointUnavailable(t *testing.T) {
 		t.Fatalf("legacy finish = %#v, done = %v", collected, handler.done)
 	}
 }
+
+func TestAwaitQuestionSkipsStaleAnswers(t *testing.T) {
+	answers := make(chan tuiclient.QuestionAnswer, 2)
+	answers <- tuiclient.QuestionAnswer{ID: "stale", Answers: [][]string{{"Old"}}}
+	answers <- tuiclient.QuestionAnswer{ID: "current", Answers: [][]string{{"New"}}}
+
+	answer, ok := awaitQuestion(context.Background(), answers, "current")
+	if !ok {
+		t.Fatal("awaitQuestion stopped on the stale answer")
+	}
+	if answer.ID != "current" || len(answer.Answers) != 1 || answer.Answers[0][0] != "New" {
+		t.Fatalf("awaitQuestion answer = %#v", answer)
+	}
+}
+
+func TestResolveSessionOnlyRecreatesOnNotFound(t *testing.T) {
+	for _, testCase := range []struct {
+		name       string
+		status     int
+		wantError  bool
+		wantNew    bool
+		wantCreate bool
+	}{
+		{name: "transient error", status: http.StatusServiceUnavailable, wantError: true},
+		{name: "missing session", status: http.StatusNotFound, wantNew: true, wantCreate: true},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			var createCalled atomic.Bool
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				switch {
+				case request.Method == http.MethodPost && request.URL.Path == "/api/session/session-1/model":
+					writer.WriteHeader(testCase.status)
+				case request.Method == http.MethodPost && request.URL.Path == "/api/session":
+					createCalled.Store(true)
+					_, _ = writer.Write([]byte(`{"data":{"id":"new-session"}}`))
+				default:
+					http.NotFound(writer, request)
+				}
+			}))
+			defer server.Close()
+
+			api := opencodeclient.New(&opencodeServer.Handle{BaseURL: server.URL, Password: "secret"})
+			sessionID, isNew, err := resolveSession(
+				context.Background(),
+				api,
+				tuiclient.Request{
+					Prompt:           "continue",
+					FolderPath:       t.TempDir(),
+					BackendSessionID: "session-1",
+				},
+				opencodeclient.SessionModel{ProviderID: "provider", ID: "model"},
+			)
+			if testCase.wantError {
+				if err == nil {
+					t.Fatalf("transient SetModel failure was treated as a missing session: %q", sessionID)
+				}
+				if createCalled.Load() {
+					t.Fatal("transient SetModel failure created a replacement session")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("resolveSession returned %v", err)
+			}
+			if isNew != testCase.wantNew || sessionID != "new-session" {
+				t.Fatalf("resolveSession = (%q, %t)", sessionID, isNew)
+			}
+			if createCalled.Load() != testCase.wantCreate {
+				t.Fatalf("create called = %t", createCalled.Load())
+			}
+		})
+	}
+}
+
+func TestRegisterAxonToolsFailsWhenConnectFails(t *testing.T) {
+	var addCalled, connectCalled atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch {
+		case request.Method == http.MethodPut && request.URL.Path == "/api/experimental/mcp/axon":
+			addCalled.Store(true)
+			writer.WriteHeader(http.StatusNoContent)
+		case request.Method == http.MethodPost && request.URL.Path == "/api/experimental/mcp/axon/connect":
+			connectCalled.Store(true)
+			http.Error(writer, "bridge unreachable", http.StatusInternalServerError)
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+
+	api := opencodeclient.New(&opencodeServer.Handle{BaseURL: server.URL, Password: "secret"})
+	_, err := registerAxonTools(
+		context.Background(),
+		api,
+		tuiclient.Request{FolderPath: t.TempDir()},
+		func(tuiclient.Event) error { return nil },
+	)
+	if err == nil {
+		t.Fatal("ConnectMCPServer failure was ignored")
+	}
+	if !addCalled.Load() || !connectCalled.Load() {
+		t.Fatalf("MCP requests add=%t connect=%t", addCalled.Load(), connectCalled.Load())
+	}
+	if !strings.Contains(err.Error(), "bridge unreachable") {
+		t.Fatalf("connect error lost server detail: %v", err)
+	}
+}

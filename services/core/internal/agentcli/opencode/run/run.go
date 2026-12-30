@@ -168,7 +168,13 @@ func registerAxonTools(
 		bridge.ClearContext(active)
 		return nil, err
 	}
-	_ = api.ConnectMCPServer(ctx, axonMCPServerName, request.FolderPath)
+	// Registration alone leaves the server without a completed handshake, so a
+	// connect failure must surface as a tool-availability error instead of
+	// silently running the turn without Axon's CLI tools.
+	if err := api.ConnectMCPServer(ctx, axonMCPServerName, request.FolderPath); err != nil {
+		bridge.ClearContext(active)
+		return nil, fmt.Errorf("connect Axon MCP server: %w", err)
+	}
 	return active, nil
 }
 
@@ -204,8 +210,15 @@ func resolveSession(
 	model opencodeclient.SessionModel,
 ) (string, bool, error) {
 	if sessionID := strings.TrimSpace(request.BackendSessionID); sessionID != "" {
-		if err := api.SetModel(ctx, sessionID, model); err == nil {
+		err := api.SetModel(ctx, sessionID, model)
+		if err == nil {
 			return sessionID, false, nil
+		}
+		// Only a confirmed missing session justifies starting over. Treating a
+		// timeout or 5xx as a deleted id dropped the provider history and
+		// re-injected a truncated transcript on the next request.
+		if !opencodeclient.IsNotFound(err) {
+			return "", false, fmt.Errorf("switch OpenCode session model: %w", err)
 		}
 	}
 

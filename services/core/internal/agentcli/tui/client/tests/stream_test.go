@@ -49,6 +49,10 @@ func TestStreamParsesToolLifecycle(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	// state.Dir gives AXON_STATE_DIR priority over HOME and also switches to
+	// .axon-dev when NODE_ENV is development. Pin the override to this test's
+	// temp directory so the client never reads the developer's live core files.
+	t.Setenv("AXON_STATE_DIR", filepath.Join(home, ".axon"))
 	t.Setenv("AXON_CORE_TOKEN", "")
 	if err := os.MkdirAll(filepath.Join(home, ".axon"), 0o755); err != nil {
 		t.Fatalf("create axon home: %v", err)

@@ -57,10 +57,11 @@ type Model struct {
 	// gets a fresh report before the footer needs to show anything.
 	usage *client.UsageInfo
 
-	events    chan client.Event
-	cancel    context.CancelFunc
-	decisions chan client.Decision
-	questions chan client.QuestionAnswer
+	events           chan client.Event
+	streamGeneration uint64
+	cancel           context.CancelFunc
+	decisions        chan client.Decision
+	questions        chan client.QuestionAnswer
 
 	approvalOpen bool
 	approval     components.Approval
@@ -78,7 +79,8 @@ type Model struct {
 }
 
 type streamEventMsg struct {
-	event client.Event
+	event      client.Event
+	generation uint64
 }
 
 const spinnerFPS = time.Second / 10
@@ -157,14 +159,18 @@ func (m Model) Init() tea.Cmd {
 
 // waitForEvent turns the agent channel into Bubble Tea messages. A closed
 // channel becomes Done so a crashed producer cannot leave the TUI streaming
-// forever.
-func waitForEvent(events <-chan client.Event) tea.Cmd {
+// forever. The generation tag lets a reset or session swap drop a late message
+// that was already scheduled against the previous turn's channel.
+func waitForEvent(events <-chan client.Event, generation uint64) tea.Cmd {
 	return func() tea.Msg {
 		event, ok := <-events
 		if !ok {
-			return streamEventMsg{event: client.Event{Kind: client.Done}}
+			return streamEventMsg{
+				event:      client.Event{Kind: client.Done},
+				generation: generation,
+			}
 		}
-		return streamEventMsg{event: event}
+		return streamEventMsg{event: event, generation: generation}
 	}
 }
 

@@ -85,6 +85,10 @@ func TestRunApprovesAndExecutesWrite(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	// state.Dir prefers AXON_STATE_DIR over HOME, and NODE_ENV=development
+	// redirects it to .axon-dev. Pinning the override keeps this test on the
+	// temp core files instead of a live core inherited from the shell.
+	t.Setenv("AXON_STATE_DIR", filepath.Join(home, ".axon"))
 	t.Setenv("AXON_CORE_TOKEN", "")
 	if err := os.MkdirAll(filepath.Join(home, ".axon"), 0o755); err != nil {
 		t.Fatalf("create axon home: %v", err)

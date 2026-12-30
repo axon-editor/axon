@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/configstore"
 	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
@@ -175,6 +176,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case streamEventMsg:
+		// A reset, load, or new turn bumps the generation. Any message already
+		// waiting on the old channel must not mutate the replacement session.
+		if msg.generation != m.streamGeneration {
+			return m, nil
+		}
 		return m.HandleStreamEvent(msg.event)
 
 	case spinner.TickMsg:
@@ -198,7 +204,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // leaves a resumable conversation.
 func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 	prompt := strings.TrimSpace(value)
-	if prompt == "" {
+	if prompt == "" || m.conversation.Streaming {
 		return m, nil
 	}
 	if strings.HasPrefix(prompt, "/") {
@@ -215,6 +221,7 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 		m.session.Backend = backend
 		m.usage = nil
 	}
+	m.clearTurn()
 	m.session.Model = m.modelID
 	m.conversation.Messages = append(m.conversation.Messages, components.Message{
 		ID:      store.NewID(),
@@ -245,12 +252,6 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 	m.decisions = decisions
 	m.questions = questions
 	m.cancel = cancel
-	m.approvalOpen = false
-	m.approval = components.Approval{}
-	m.approvalID = ""
-	m.questionOpen = false
-	m.question = client.QuestionRequest{}
-	m.questionAnswersStore = nil
 	m.updateTranscript()
 	// Persist the question before the model answers. If the process dies
 	// mid-stream the user can still resume and see what was asked.
@@ -276,7 +277,7 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 		},
 	}, events)
 
-	return m, tea.Batch(waitForEvent(events), m.spinner.Tick)
+	return m, tea.Batch(waitForEvent(events, m.streamGeneration), m.spinner.Tick)
 }
 
 // handleSlash keeps the command list in the screen model because each command
@@ -284,20 +285,19 @@ func (m Model) sendPrompt(value string) (tea.Model, tea.Cmd) {
 // process itself. Arguments are split once so model and resume pickers can
 // open pre-filtered instead of making the user retype the query.
 func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
+	if m.conversation.Streaming {
+		return m, nil
+	}
 	m.composer.Reset()
 	command, args := splitSlash(prompt)
 	switch command {
 	case "quit", "exit":
 		return m, tea.Quit
 	case "clear", "new", "reset":
+		m.clearTurn()
 		m.conversation.Messages = nil
 		m.session.Reset()
 		m.session.Model = m.modelID
-		m.approvalOpen = false
-		m.approval = components.Approval{}
-		m.approvalID = ""
-		m.conversation.ThoughtOpen = false
-		m.decisions = nil
 		m.status = "Ready"
 		m.usage = nil
 		m.usageOpen = false
@@ -469,7 +469,9 @@ func (m *Model) assignModel(id string) {
 // leave the slash list underneath it.
 func (m Model) runSlashSelection() (tea.Model, tea.Cmd) {
 	command, ok := m.composer.SelectedCommand()
-	if !ok {
+	if !ok || m.conversation.Streaming {
+		// The slash menu bypassed Enter's streaming guard, letting /new replace
+		// the session while the old provider turn was still streaming events.
 		return m, nil
 	}
 	m.composer.Open = false
@@ -647,8 +649,11 @@ func (m Model) updateQuestion(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		m.finishQuestion(true)
 	case "backspace", "ctrl+h":
-		if len(m.questionInput) > 0 {
-			m.questionInput = m.questionInput[:len(m.questionInput)-1]
+		if m.questionInput != "" {
+			// Trim one UTF-8 rune rather than one byte; slicing the last byte
+			// leaves invalid text after any non-ASCII custom answer.
+			_, size := utf8.DecodeLastRuneInString(m.questionInput)
+			m.questionInput = m.questionInput[:len(m.questionInput)-size]
 		}
 	default:
 		if msg.Type == tea.KeyRunes {
@@ -691,12 +696,7 @@ func (m *Model) finishQuestion(rejected bool) {
 		default:
 		}
 	}
-	m.questionOpen = false
-	m.question = client.QuestionRequest{}
-	m.questionIndex = 0
-	m.questionSelection = 0
-	m.questionInput = ""
-	m.questionSelections = nil
+	m.clearQuestion()
 	m.status = "Working..."
 	m.updateTranscript()
 }
@@ -732,13 +732,9 @@ func (m *Model) openQuestion(request *client.QuestionRequest) {
 	if request == nil || len(request.Questions) == 0 {
 		return
 	}
+	m.clearQuestion()
 	m.question = *request
 	m.questionOpen = true
-	m.questionIndex = 0
-	m.questionSelection = 0
-	m.questionAnswersStore = nil
-	m.questionInput = ""
-	m.questionSelections = nil
 	m.status = "Waiting for answer"
 }
 
@@ -881,9 +877,55 @@ func (m Model) HandleStreamEvent(event client.Event) (tea.Model, tea.Cmd) {
 	}
 
 	if m.conversation.Streaming && m.events != nil {
-		return m, waitForEvent(m.events)
+		return m, waitForEvent(m.events, m.streamGeneration)
 	}
 	return m, nil
+}
+
+// clearApproval drops the pending tool confirmation. Resetting the request id
+// matters because a stale approval action must never match the next tool call.
+func (m *Model) clearApproval() {
+	m.approvalOpen = false
+	m.approval = components.Approval{}
+	m.approvalID = ""
+}
+
+// clearQuestion resets every multi-prompt cursor, selection, and custom input.
+// Leaving questionIndex from a prior prompt could open the next form out of
+// bounds or skip its first prompt.
+func (m *Model) clearQuestion() {
+	m.questionOpen = false
+	m.question = client.QuestionRequest{}
+	m.questionIndex = 0
+	m.questionSelection = 0
+	m.questionAnswersStore = nil
+	m.questionInput = ""
+	m.questionSelections = nil
+}
+
+// clearTurn cancels a live provider turn and drops every piece of per-turn UI
+// state. Bumping the generation makes already-scheduled waitForEvent commands
+// from the old stream harmless after a reset or session swap.
+func (m *Model) clearTurn() {
+	// Cancel before clearing the channels so the agent goroutine stops
+	// producing events for a turn the model is about to discard.
+	if m.cancel != nil {
+		m.cancel()
+	}
+	// The Bubble Tea runtime may already hold a waitForEvent command from the
+	// old channel. Its generation tag becomes stale after this increment.
+	m.streamGeneration++
+	m.conversation.Streaming = false
+	m.conversation.Responding = false
+	m.conversation.ThoughtOpen = false
+	m.cancel = nil
+	m.events = nil
+	m.decisions = nil
+	m.questions = nil
+	// Approval and question prompts belong to the old stream and must not
+	// survive into a reset session or a newly loaded conversation.
+	m.clearApproval()
+	m.clearQuestion()
 }
 
 // finishStream collapses the live thought block and persists the turn before
@@ -891,20 +933,9 @@ func (m Model) HandleStreamEvent(event client.Event) (tea.Model, tea.Cmd) {
 // resumable instead of leaving a half-written conversation in memory only.
 func (m *Model) finishStream(status string) {
 	m.conversation.CollapseThinking()
-	m.updateTranscript()
-	m.conversation.Streaming = false
-	m.conversation.Responding = false
+	m.clearTurn()
 	m.status = status
-	m.cancel = nil
-	m.events = nil
-	m.decisions = nil
-	m.approvalOpen = false
-	m.approval = components.Approval{}
-	m.approvalID = ""
-	m.questionOpen = false
-	m.question = client.QuestionRequest{}
-	m.questionAnswersStore = nil
-	m.conversation.ThoughtOpen = false
+	m.updateTranscript()
 	m.saveSession()
 }
 
@@ -917,12 +948,17 @@ func (m *Model) loadSession(id string) {
 		m.status = "Could not load conversation"
 		return
 	}
+	// Loading replaces the visible conversation, so any active stream and its
+	// approval or question prompts have to be torn down first. Otherwise old
+	// events could append to or stamp a provider id onto the loaded session.
+	m.clearTurn()
 	m.conversation.Messages = messages
 	if m.session.Model != "" {
 		m.modelID = m.session.Model
 	}
 	m.status = "Ready"
 	m.usage = nil
+	m.usageOpen = false
 	m.updateTranscript()
 }
 

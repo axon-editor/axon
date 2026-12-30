@@ -405,18 +405,26 @@ func questionFromData(data map[string]any) (tuiclient.QuestionRequest, bool) {
 	return request, len(request.Questions) > 0
 }
 
+// awaitQuestion ignores stale answers from a previous prompt because the TUI
+// channel lives for the whole turn. Returning on the first mismatch used to
+// cancel the current question when a stale response was still queued.
 func awaitQuestion(ctx context.Context, questions <-chan tuiclient.QuestionAnswer, id string) (tuiclient.QuestionAnswer, bool) {
 	if questions == nil {
 		return tuiclient.QuestionAnswer{}, false
 	}
-	select {
-	case answer, ok := <-questions:
-		if !ok || answer.ID != id {
+	for {
+		select {
+		case answer, ok := <-questions:
+			if !ok {
+				return tuiclient.QuestionAnswer{}, false
+			}
+			if answer.ID != id {
+				continue
+			}
+			return answer, true
+		case <-ctx.Done():
 			return tuiclient.QuestionAnswer{}, false
 		}
-		return answer, true
-	case <-ctx.Done():
-		return tuiclient.QuestionAnswer{}, false
 	}
 }
 

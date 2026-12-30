@@ -125,15 +125,28 @@ func Ensure(ctx context.Context, folder string) (*Handle, error) {
 		pending = wait
 		serverMu.Unlock()
 
-		handle, err := start(folder)
+		handle, err := start(ctx, folder)
 
+		var previous *Handle
 		serverMu.Lock()
 		if err == nil {
+			// Swap only after the new server is ready so a failed start leaves
+			// the old workspace usable. stopHandle runs off the lock because a
+			// graceful shutdown waits for the child process to exit.
+			if current != nil && current != handle {
+				previous = current
+			}
 			current = handle
 		}
 		pending = nil
 		close(wait)
 		serverMu.Unlock()
+
+		if previous != nil {
+			// The new handle is already serving its workspace. A shutdown error
+			// from the replaced child is not worth hiding that usable server.
+			_ = stopHandle(previous)
+		}
 		return handle, err
 	}
 }
@@ -151,7 +164,10 @@ func databasePath() (string, error) {
 // configurable: the CLI's approval bridge only knows how to answer the tool
 // classes the managed config asks about, so auto-approving anything else would
 // execute workspace changes with no visible prompt.
-func start(folder string) (*Handle, error) {
+func start(ctx context.Context, folder string) (*Handle, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	binary, err := Detect()
 	if err != nil {
 		return nil, err
@@ -194,6 +210,9 @@ func start(folder string) (*Handle, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := command.Start(); err != nil {
 		return nil, err
 	}
@@ -211,12 +230,19 @@ func start(folder string) (*Handle, error) {
 	serverMu.Lock()
 	startingHandle = handle
 	serverMu.Unlock()
+	ready := false
 	defer func() {
 		serverMu.Lock()
 		if startingHandle == handle {
 			startingHandle = nil
 		}
 		serverMu.Unlock()
+		// Any failed or cancelled startup must reap the child. Without this the
+		// process outlives a cancelled Ensure and keeps its port and workspace
+		// lock after the caller has moved on.
+		if !ready {
+			_ = stopHandle(handle)
+		}
 	}()
 	go func() {
 		_ = command.Wait()
@@ -228,10 +254,13 @@ func start(folder string) (*Handle, error) {
 	client := &http.Client{Timeout: 800 * time.Millisecond}
 	authorization := handle.Authorization()
 	for attempt := 0; attempt < startAttempts; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if !handle.alive() {
 			return nil, fmt.Errorf("OpenCode server exited during startup.\n%s", handle.Logs())
 		}
-		request, err := http.NewRequest(http.MethodGet, baseURL+"/api/info", nil)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/info", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -240,13 +269,19 @@ func start(folder string) (*Handle, error) {
 		if err == nil {
 			_ = response.Body.Close()
 			if response.StatusCode >= 200 && response.StatusCode < 300 {
+				ready = true
 				return handle, nil
 			}
 		}
-		time.Sleep(startPoll)
+		timer := time.NewTimer(startPoll)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
 	}
 
-	_ = stopHandle(handle)
 	return nil, fmt.Errorf("OpenCode server did not start.\n%s", handle.Logs())
 }
 

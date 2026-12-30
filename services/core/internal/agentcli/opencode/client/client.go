@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -48,6 +49,33 @@ func New(handle *server.Handle) *Client {
 	}
 }
 
+// HTTPError preserves the response status for callers that must distinguish a
+// deleted resource from a transient outage. The formatted message stays the
+// same because OpenCode's detail body is what users need to fix most failures.
+type HTTPError struct {
+	Method     string
+	Path       string
+	StatusCode int
+	Detail     string
+}
+
+func (e *HTTPError) Error() string {
+	return fmt.Sprintf(
+		"OpenCode %s %s returned %d: %s",
+		e.Method,
+		e.Path,
+		e.StatusCode,
+		e.Detail,
+	)
+}
+
+// IsNotFound reports whether err came from an HTTP 404. Callers should only
+// discard a saved provider id on a confirmed not-found response.
+func IsNotFound(err error) bool {
+	var httpError *HTTPError
+	return errors.As(err, &httpError) && httpError.StatusCode == http.StatusNotFound
+}
+
 // request returns the response body as an error detail on failure. OpenCode
 // often explains the real problem there, and dropping it leaves the TUI with a
 // bare status code that cannot tell the user what to fix.
@@ -81,13 +109,12 @@ func (c *Client) request(
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		detail, _ := io.ReadAll(io.LimitReader(response.Body, errorBodyLimit))
-		return fmt.Errorf(
-			"OpenCode %s %s returned %d: %s",
-			method,
-			path,
-			response.StatusCode,
-			strings.TrimSpace(string(detail)),
-		)
+		return &HTTPError{
+			Method:     method,
+			Path:       path,
+			StatusCode: response.StatusCode,
+			Detail:     strings.TrimSpace(string(detail)),
+		}
 	}
 	if output == nil || response.StatusCode == http.StatusNoContent {
 		return nil
