@@ -21,14 +21,40 @@ import (
 const (
 	toolPreviewLines  = 6
 	expandedToolLines = 200
+	HitTool           = "tool"
+	HitThought        = "thought"
+	HitCode           = "code"
 )
+
+// Hit is one clickable block in the last rendered transcript. Start and End
+// are content rows before the viewport's scroll offset is applied.
+type Hit struct {
+	Kind      string
+	MessageID string
+	Block     int
+	Start     int
+	End       int
+}
+
+type localHit struct {
+	kind  string
+	block int
+	start int
+	end   int
+}
+
+type cachedBlock struct {
+	text string
+	hits []localHit
+}
 
 type Renderer struct {
 	width     int
 	workspace string
 	markdown  *markdown.Renderer
-	cache     map[string]string
+	cache     map[string]cachedBlock
 	positions map[string]int
+	hits      []Hit
 	spinner   string
 	thoughtID string
 	toolID    string
@@ -36,7 +62,7 @@ type Renderer struct {
 
 func New() *Renderer {
 	return &Renderer{
-		cache:     make(map[string]string),
+		cache:     make(map[string]cachedBlock),
 		positions: make(map[string]int),
 	}
 }
@@ -45,6 +71,12 @@ func New() *Renderer {
 func (r *Renderer) OffsetFor(id string) (int, bool) {
 	offset, ok := r.positions[id]
 	return offset, ok
+}
+
+// Hits returns clickable regions from the last Render call. The app maps these
+// content rows through the viewport offset to screen coordinates.
+func (r *Renderer) Hits() []Hit {
+	return r.hits
 }
 
 // SetActivity tells the transcript which thought or tool is currently running.
@@ -88,20 +120,30 @@ func (r *Renderer) Render(messages []components.Message, active int) string {
 	blocks := make([]string, 0, len(messages))
 	seen := make(map[string]struct{}, len(messages))
 	r.positions = make(map[string]int, len(messages))
+	r.hits = r.hits[:0]
 	line := 0
 	for index, message := range messages {
 		key := cacheKey(message, index == active, r.spinner, r.thoughtID, r.toolID)
 		seen[key] = struct{}{}
-		rendered, ok := r.cache[key]
+		block, ok := r.cache[key]
 		if !ok {
-			rendered = r.render(message, width, index == active)
-			r.cache[key] = rendered
+			block = r.render(message, width, index == active)
+			r.cache[key] = block
 		}
 		if message.ID != "" {
 			r.positions[message.ID] = line
 		}
-		blocks = append(blocks, rendered)
-		line += strings.Count(rendered, "\n") + 2
+		for _, hit := range block.hits {
+			r.hits = append(r.hits, Hit{
+				Kind:      hit.kind,
+				MessageID: message.ID,
+				Block:     hit.block,
+				Start:     line + hit.start,
+				End:       line + hit.end,
+			})
+		}
+		blocks = append(blocks, block.text)
+		line += strings.Count(block.text, "\n") + 2
 	}
 	for key := range r.cache {
 		if _, ok := seen[key]; !ok {
@@ -112,7 +154,7 @@ func (r *Renderer) Render(messages []components.Message, active int) string {
 	return strings.Join(blocks, "\n\n")
 }
 
-func (r *Renderer) render(message components.Message, width int, active bool) string {
+func (r *Renderer) render(message components.Message, width int, active bool) cachedBlock {
 	if message.Tool != nil {
 		return r.renderTool(message.Tool, width)
 	}
@@ -120,9 +162,10 @@ func (r *Renderer) render(message components.Message, width int, active bool) st
 		return r.renderThought(message, width)
 	}
 	if message.Role == "user" {
-		return renderUser(message.Content, width)
+		text := renderUser(message.Content, width)
+		return cachedBlock{text: text}
 	}
-	return renderAssistant(message.Content, width, active, r.markdown)
+	return r.renderAssistant(message, active)
 }
 
 func renderUser(content string, width int) string {
@@ -141,15 +184,49 @@ func renderUser(content string, width int) string {
 	return strings.Join(surface.Block(lines, width, theme.UserSurface), "\n")
 }
 
-func renderAssistant(
-	content string,
-	width int,
-	active bool,
-	renderer *markdown.Renderer,
-) string {
-	lines := splitContent(renderer.Render(content))
-	for index := range lines {
-		lines[index] = surface.TrimTrailing(lines[index])
+type contentPart struct {
+	code      bool
+	index     int
+	text      string
+	opening   string
+	closing   string
+	bodyLines int
+}
+
+func (r *Renderer) renderAssistant(message components.Message, active bool) cachedBlock {
+	lines := make([]string, 0)
+	hits := make([]localHit, 0)
+	appendSegment := func(segment []string) int {
+		if len(segment) == 0 {
+			return -1
+		}
+		if len(lines) > 0 {
+			lines = append(lines, "")
+		}
+		start := len(lines)
+		lines = append(lines, segment...)
+		return start
+	}
+	for _, part := range splitContentParts(message.Content) {
+		if !part.code {
+			appendSegment(markdownLines(r.markdown.Render(part.text)))
+			continue
+		}
+		input := part.text
+		if message.CollapsedCode[part.index] {
+			input = collapsedCode(part)
+		}
+		segment := markdownLines(r.markdown.Render(input))
+		if len(segment) == 0 {
+			continue
+		}
+		start := appendSegment(segment)
+		hits = append(hits, localHit{
+			kind:  HitCode,
+			block: part.index,
+			start: start,
+			end:   len(lines),
+		})
 	}
 	if active {
 		cursor := theme.Cursor.Render("▍")
@@ -159,10 +236,131 @@ func renderAssistant(
 			lines[len(lines)-1] += cursor
 		}
 	}
-	return strings.Join(lines, "\n")
+	return cachedBlock{text: strings.Join(lines, "\n"), hits: hits}
 }
 
-func (r *Renderer) renderThought(message components.Message, width int) string {
+func splitContentParts(content string) []contentPart {
+	lines := strings.Split(content, "\n")
+	parts := make([]contentPart, 0)
+	proseStart := 0
+	flushProse := func(end int) {
+		if end <= proseStart {
+			return
+		}
+		text := strings.Join(lines[proseStart:end], "\n")
+		if strings.TrimSpace(text) != "" {
+			parts = append(parts, contentPart{text: text})
+		}
+	}
+	codeIndex := 0
+	for index := 0; index < len(lines); {
+		if !isFenceOpen(lines[index]) {
+			index++
+			continue
+		}
+		flushProse(index)
+		opening := lines[index]
+		closeIndex := index + 1
+		for closeIndex < len(lines) && !isFenceClose(lines[closeIndex], opening) {
+			closeIndex++
+		}
+		closed := closeIndex < len(lines)
+		blockEnd := closeIndex
+		bodyEnd := closeIndex
+		closing := ""
+		if closed {
+			closing = lines[closeIndex]
+			blockEnd = closeIndex + 1
+		} else {
+			blockEnd = len(lines)
+			bodyEnd = len(lines)
+		}
+		parts = append(parts, contentPart{
+			code:      true,
+			index:     codeIndex,
+			text:      strings.Join(lines[index:blockEnd], "\n"),
+			opening:   opening,
+			closing:   closing,
+			bodyLines: max(0, bodyEnd-(index+1)),
+		})
+		codeIndex++
+		index = blockEnd
+		proseStart = index
+	}
+	flushProse(len(lines))
+	return parts
+}
+
+func fenceRun(line string) (byte, int, bool) {
+	trimmed := strings.TrimLeft(line, " ")
+	if len(trimmed) < 3 {
+		return 0, 0, false
+	}
+	marker := trimmed[0]
+	if marker != '`' && marker != '~' {
+		return 0, 0, false
+	}
+	count := 0
+	for count < len(trimmed) && trimmed[count] == marker {
+		count++
+	}
+	if count < 3 {
+		return 0, 0, false
+	}
+	return marker, count, true
+}
+
+func isFenceOpen(line string) bool {
+	_, _, ok := fenceRun(line)
+	return ok
+}
+
+func isFenceClose(line, opening string) bool {
+	marker, count, ok := fenceRun(opening)
+	if !ok {
+		return false
+	}
+	closeMarker, closeCount, ok := fenceRun(line)
+	if !ok || closeMarker != marker || closeCount < count {
+		return false
+	}
+	rest := strings.TrimSpace(strings.TrimLeft(line, " ")[closeCount:])
+	return rest == ""
+}
+
+func collapsedCode(part contentPart) string {
+	label := fmt.Sprintf("… %d lines hidden · click to expand", part.bodyLines)
+	if part.bodyLines == 1 {
+		label = "… 1 line hidden · click to expand"
+	}
+	var builder strings.Builder
+	builder.WriteString(part.opening)
+	builder.WriteString("\n")
+	builder.WriteString(label)
+	if part.closing != "" {
+		builder.WriteString("\n")
+		builder.WriteString(part.closing)
+	}
+	return builder.String()
+}
+
+func markdownLines(rendered string) []string {
+	lines := splitContent(rendered)
+	for index := range lines {
+		lines[index] = surface.TrimTrailing(lines[index])
+	}
+	start := 0
+	for start < len(lines) && strings.TrimSpace(lines[start]) == "" {
+		start++
+	}
+	end := len(lines)
+	for end > start && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+	return lines[start:end]
+}
+
+func (r *Renderer) renderThought(message components.Message, width int) cachedBlock {
 	active := message.ID != "" && message.ID == r.thoughtID
 
 	var header string
@@ -186,7 +384,15 @@ func (r *Renderer) renderThought(message components.Message, width int) string {
 			lines = append(lines, "  "+surface.TrimTrailing(line))
 		}
 	}
-	return strings.Join(lines, "\n")
+	text := strings.Join(lines, "\n")
+	return cachedBlock{
+		text: text,
+		hits: []localHit{{
+			kind:  HitThought,
+			start: 0,
+			end:   len(lines),
+		}},
+	}
 }
 
 func splitContent(content string) []string {
@@ -216,7 +422,7 @@ func thoughtPreview(content string) string {
 	return truncateValue(line, 64)
 }
 
-func (r *Renderer) renderTool(tool *components.Tool, width int) string {
+func (r *Renderer) renderTool(tool *components.Tool, width int) cachedBlock {
 	active := tool.CallID != "" && tool.CallID == r.toolID && tool.Running
 	lines := []string{ansi.Truncate(
 		toolHeader(tool, r.workspace, active, r.spinner),
@@ -239,7 +445,14 @@ func (r *Renderer) renderTool(tool *components.Tool, width int) string {
 		}
 		lines = append(lines, "  "+theme.ToolMeta.Render(hint))
 	}
-	return strings.Join(lines, "\n")
+	return cachedBlock{
+		text: strings.Join(lines, "\n"),
+		hits: []localHit{{
+			kind:  HitTool,
+			start: 0,
+			end:   len(lines),
+		}},
+	}
 }
 
 func toolHeader(
@@ -483,13 +696,14 @@ func cacheKey(
 	// Content only grows during a turn, so length plus state is enough to
 	// invalidate the block without hashing the full answer on every delta.
 	return fmt.Sprintf(
-		"%s|%s|%d|%t|%t|%t|%s|%s",
+		"%s|%s|%d|%t|%t|%t|%v|%s|%s",
 		message.ID,
 		message.Role,
 		len(message.Content),
 		message.Thinking,
 		message.Collapsed,
 		active,
+		message.CollapsedCode,
 		toolKey,
 		activity,
 	)

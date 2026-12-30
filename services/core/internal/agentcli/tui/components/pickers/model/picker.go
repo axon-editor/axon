@@ -163,10 +163,57 @@ const (
 	pickerVisibleRows       = 7
 	pickerPanelHeight       = pickerVisibleRows + 6
 	pickerHorizontalPadding = 2
+	pickerBodyStartRow      = 4
 )
+
+// ClickRow is one selectable model row relative to the rendered picker.
+type ClickRow struct {
+	Row int
+	ID  string
+}
 
 func (m Picker) PanelHeight() int {
 	return pickerPanelHeight
+}
+
+func (m Picker) visibleOffset() int {
+	offset := m.offset
+	if m.selected < offset {
+		offset = m.selected
+	}
+	if m.selected >= offset+pickerVisibleRows {
+		offset = m.selected - pickerVisibleRows + 1
+	}
+	return offset
+}
+
+func (m Picker) ClickRows() []ClickRow {
+	offset := m.visibleOffset()
+	rows := make([]ClickRow, 0, pickerVisibleRows)
+	for line := 0; line < pickerVisibleRows && offset+line < len(m.rows); line++ {
+		row := m.rows[offset+line]
+		if row.Header {
+			continue
+		}
+		rows = append(rows, ClickRow{
+			Row: pickerBodyStartRow + line,
+			ID:  row.Model.ID,
+		})
+	}
+	return rows
+}
+
+// SelectID moves the highlight to a clicked model. Enter then follows the same
+// availability check as keyboard selection.
+func (m *Picker) SelectID(id string) bool {
+	for index, row := range m.rows {
+		if row.Header || row.Model.ID != id {
+			continue
+		}
+		m.selected = index
+		return true
+	}
+	return false
 }
 
 // View renders the filterable catalog as a compact ash panel above the
@@ -177,13 +224,7 @@ func (m Picker) View(width, _ int) string {
 	innerWidth := max(1, width-pickerHorizontalPadding*2)
 	blank := theme.PanelSurface.Render(strings.Repeat(" ", width))
 
-	visible := pickerVisibleRows
-	if m.selected < m.offset {
-		m.offset = m.selected
-	}
-	if m.selected >= m.offset+visible {
-		m.offset = m.selected - visible + 1
-	}
+	offset := m.visibleOffset()
 
 	rows := make([]string, 0, pickerPanelHeight)
 	rows = append(rows, blank, blank)
@@ -199,12 +240,12 @@ func (m Picker) View(width, _ int) string {
 		bodyRows++
 		rows = append(rows, panelTextRow(theme.PanelHint, message, innerWidth, width))
 	} else {
-		for index := m.offset; index < len(m.rows) && index < m.offset+visible; index++ {
+		for index := offset; index < len(m.rows) && index < offset+pickerVisibleRows; index++ {
 			rows = append(rows, m.renderRow(m.rows[index], index == m.selected, innerWidth, width))
 			bodyRows++
 		}
 	}
-	for bodyRows < visible {
+	for bodyRows < pickerVisibleRows {
 		rows = append(rows, blank)
 		bodyRows++
 	}

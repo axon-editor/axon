@@ -63,6 +63,40 @@ func (m Picker) SelectedPosition() int {
 	return m.selected
 }
 
+const thoughtChromeRows = 2
+
+// ClickRow is one thought row in the full-screen picker. Index is the message
+// position, not the picker offset, so clicking toggles the right transcript row.
+type ClickRow struct {
+	Row   int
+	Index int
+}
+
+func (m Picker) visibleOffset(height int) int {
+	visible := max(1, height-thoughtChromeRows)
+	offset := m.offset
+	if m.selected < offset {
+		offset = m.selected
+	}
+	if m.selected >= offset+visible {
+		offset = m.selected - visible + 1
+	}
+	return offset
+}
+
+func (m Picker) ClickRows(height int) []ClickRow {
+	visible := max(1, height-thoughtChromeRows)
+	offset := m.visibleOffset(height)
+	rows := make([]ClickRow, 0, visible)
+	for line := 0; line < visible && offset+line < len(m.options); line++ {
+		rows = append(rows, ClickRow{
+			Row:   1 + line,
+			Index: m.options[offset+line].Index,
+		})
+	}
+	return rows
+}
+
 func (m Picker) View(width, height int) string {
 	width = max(1, width)
 	height = max(4, height)
@@ -74,20 +108,12 @@ func (m Picker) View(width, height int) string {
 		)
 	}
 
-	visible := height - 2
-	if visible < 1 {
-		visible = 1
-	}
-	if m.selected < m.offset {
-		m.offset = m.selected
-	}
-	if m.selected >= m.offset+visible {
-		m.offset = m.selected - visible + 1
-	}
+	visible := max(1, height-thoughtChromeRows)
+	offset := m.visibleOffset(height)
 
-	rows := make([]string, 0, visible+2)
+	rows := make([]string, 0, visible+thoughtChromeRows)
 	rows = append(rows, theme.Header.Render("Thoughts"))
-	for index := m.offset; index < len(m.options) && index < m.offset+visible; index++ {
+	for index := offset; index < len(m.options) && index < offset+visible; index++ {
 		option := m.options[index]
 		prefix := "  "
 		if index == m.selected {

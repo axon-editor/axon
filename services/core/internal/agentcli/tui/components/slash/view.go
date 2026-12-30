@@ -15,6 +15,7 @@ const (
 	// ANSI cells have no alpha channel, so approximate a 20% black overlay with
 	// an ash-gray surface that stays subtle against a dark terminal.
 	menuHorizontalPadding = 2
+	menuCommandStartRow   = 3
 )
 
 var (
@@ -34,14 +35,7 @@ func (m Menu) View(width int) string {
 	width = max(1, width)
 	innerWidth := max(1, width-menuHorizontalPadding*2)
 
-	visible := m.Len()
-	if visible > maxVisibleCommands {
-		visible = maxVisibleCommands
-	}
-	start := 0
-	if visible > 0 && m.selected >= visible {
-		start = m.selected - visible + 1
-	}
+	start, visible := m.VisibleRange()
 
 	rows := make([]string, 0, visible+5)
 	blank := menuSurface.Render(strings.Repeat(" ", width))

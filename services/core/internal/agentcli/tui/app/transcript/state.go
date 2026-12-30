@@ -89,6 +89,62 @@ func (s *State) ToggleToolOutput() {
 	}
 }
 
+// ToggleTool flips the card clicked in the transcript. The keyboard shortcut
+// still targets the newest card, but a click must act on the exact message the
+// pointer landed on.
+func (s *State) ToggleTool(messageID string) bool {
+	for index := range s.Messages {
+		if s.Messages[index].ID != messageID || s.Messages[index].Tool == nil {
+			continue
+		}
+		s.Messages[index].Tool.Expanded = !s.Messages[index].Tool.Expanded
+		return true
+	}
+	return false
+}
+
+func (s *State) ToggleThought(messageID string) bool {
+	for index := range s.Messages {
+		if s.Messages[index].ID != messageID || !s.Messages[index].Thinking {
+			continue
+		}
+		s.Messages[index].Collapsed = !s.Messages[index].Collapsed
+		return true
+	}
+	return false
+}
+
+// ToggleThoughtAt addresses a thought by transcript position for the thought
+// picker, where the row already carries the message index.
+func (s *State) ToggleThoughtAt(index int) bool {
+	if index < 0 || index >= len(s.Messages) || !s.Messages[index].Thinking {
+		return false
+	}
+	s.Messages[index].Collapsed = !s.Messages[index].Collapsed
+	return true
+}
+
+// ToggleCodeBlock flips one fenced block inside an assistant answer. The map is
+// created lazily because most answers have no code and never need extra state.
+func (s *State) ToggleCodeBlock(messageID string, block int) bool {
+	if block < 0 {
+		return false
+	}
+	for index := range s.Messages {
+		message := &s.Messages[index]
+		if message.ID != messageID || message.Role != "assistant" ||
+			message.Thinking || message.Tool != nil {
+			continue
+		}
+		if message.CollapsedCode == nil {
+			message.CollapsedCode = make(map[int]bool)
+		}
+		message.CollapsedCode[block] = !message.CollapsedCode[block]
+		return true
+	}
+	return false
+}
+
 // AppendWaitingTool creates the approval card before the provider runs the
 // tool. The same call id later turns this card into the running row instead of
 // adding a duplicate.

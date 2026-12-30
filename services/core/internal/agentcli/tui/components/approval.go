@@ -24,22 +24,47 @@ const (
 	// card padding so detail truncation keeps the controls visible.
 	approvalFixedRows = 8
 	ellipsis          = "…"
+	hintSeparator     = " · "
 )
 
-func (a Approval) View(width, height int) string {
-	width = max(1, width)
-	height = max(1, height)
+// HitAction is one clickable span inside the approval card. Row and X are
+// relative to the rendered View so the app can translate them to screen cells.
+type HitAction struct {
+	Kind  string
+	Row   int
+	X     int
+	Width int
+}
 
+type approvalHint struct {
+	kind  string
+	label string
+}
+
+func (a Approval) hintActions() []approvalHint {
+	actions := []approvalHint{{kind: "allow", label: "enter/y allow once"}}
+	if a.AllowSession {
+		actions = append(actions, approvalHint{
+			kind:  "session",
+			label: "a allow for this session",
+		})
+	}
+	return append(actions, approvalHint{kind: "deny", label: "n/esc deny"})
+}
+
+func (a Approval) detailLines(height int) []string {
 	details := strings.Split(surface.Sanitize(a.Details), "\n")
 	availableDetails := height - approvalFixedRows
-	if availableDetails < len(details) {
-		if availableDetails <= 0 {
-			details = nil
-		} else {
-			details = append(details[:availableDetails-1], ellipsis)
-		}
+	if availableDetails >= len(details) {
+		return details
 	}
+	if availableDetails <= 0 {
+		return nil
+	}
+	return append(details[:availableDetails-1], ellipsis)
+}
 
+func (a Approval) rawLines(height int) []string {
 	lines := []string{
 		theme.Header.Render("Approval required"),
 		"",
@@ -47,28 +72,60 @@ func (a Approval) View(width, height int) string {
 			theme.ToolMeta.Render(sanitizeInline(a.Summary)),
 		"",
 	}
-	for _, line := range details {
+	for _, line := range a.detailLines(height) {
 		lines = append(lines, theme.ToolResult.Render(line))
 	}
-
 	lines = append(lines, "")
 	lines = append(lines, theme.ToolMeta.Render(a.Hints()))
+	return lines
+}
 
-	rows := surface.BlockAccent(lines, width, theme.ToolSurface, theme.ToolAccent)
+func (a Approval) View(width, height int) string {
+	width = max(1, width)
+	height = max(1, height)
+	rows := surface.BlockAccent(
+		a.rawLines(height),
+		width,
+		theme.ToolSurface,
+		theme.ToolAccent,
+	)
 	if len(rows) > height {
 		rows = rows[:height]
 	}
 	return strings.Join(rows, "\n")
 }
 
+// HitActions reports the clickable allow/session/deny spans on the hint row.
+// Hidden hint rows on a very short terminal produce no targets.
+func (a Approval) HitActions(height int) []HitAction {
+	height = max(1, height)
+	hintRow := len(a.rawLines(height))
+	if hintRow >= height {
+		return nil
+	}
+	actions := make([]HitAction, 0, 3)
+	offset := 0
+	for _, hint := range a.hintActions() {
+		actions = append(actions, HitAction{
+			Kind:  hint.kind,
+			Row:   hintRow,
+			X:     surface.PaddingX + offset,
+			Width: len(hint.label),
+		})
+		offset += len(hint.label) + len(hintSeparator)
+	}
+	return actions
+}
+
 // Hints is exported so the app can keep its bottom shortcut row in sync with
 // the active approval keys instead of showing composer actions.
 func (a Approval) Hints() string {
-	hints := "enter/y allow once · n/esc deny"
-	if a.AllowSession {
-		hints = "enter/y allow once · a allow for this session · n/esc deny"
+	actions := a.hintActions()
+	labels := make([]string, 0, len(actions))
+	for _, action := range actions {
+		labels = append(labels, action.label)
 	}
-	return hints
+	return strings.Join(labels, hintSeparator)
 }
 
 func sanitizeInline(value string) string {

@@ -12,14 +12,13 @@ import (
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/configstore"
 	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
+	appcommand "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/command"
 	apptranscript "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/transcript"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/client/agent"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/components"
 	modelpicker "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/pickers/model"
 	sessionpicker "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/pickers/session"
-	"github.com/GordenArcher/axon-core/internal/agentcli/tui/fuzzy"
-	"github.com/GordenArcher/axon-core/internal/ai"
 	store "github.com/GordenArcher/axon-core/internal/sessions"
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
@@ -41,6 +40,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
+		m.selection.Clear()
 		if msg.String() == "ctrl+c" {
 			if m.cancel != nil {
 				m.cancel()
@@ -138,16 +138,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.conversation.ToggleToolOutput()
 			m.updateTranscript()
 			return m, nil
-		case "ctrl+y":
-			// Enter a terminal-native selection mode so the user can drag and
-			// copy. Restoring cell-motion capture brings wheel scrolling back.
-			m.selectMode = !m.selectMode
-			if m.selectMode {
-				m.status = "Selection mode · drag to copy · Ctrl+Y to return"
-				return m, tea.DisableMouse
-			}
-			m.status = "Ready"
-			return m, tea.EnableMouseCellMotion
 		}
 
 		command := m.composer.Update(msg)
@@ -155,11 +145,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, command
 
 	case tea.MouseMsg:
-		if msg.Button == tea.MouseButtonWheelUp {
-			m.viewport.ScrollUp(m.viewport.MouseWheelDelta)
-		}
-		if msg.Button == tea.MouseButtonWheelDown {
-			m.viewport.ScrollDown(m.viewport.MouseWheelDelta)
+		return m.handleMouse(msg)
+
+	case clipboardCopiedMsg:
+		if msg.err != nil {
+			m.status = "Copy failed"
 		}
 		return m, nil
 
@@ -292,7 +282,7 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.composer.Reset()
-	command, args := splitSlash(prompt)
+	command, args := appcommand.Split(prompt)
 	switch command {
 	case "quit", "exit":
 		return m, tea.Quit
@@ -313,14 +303,14 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 			})
 			break
 		}
-		if args != "" && len(filterModels(m.models, args)) == 0 {
+		if args != "" && len(appcommand.FilterModels(m.models, args)) == 0 {
 			m.conversation.Messages = append(m.conversation.Messages, components.Message{
 				Role:    "assistant",
 				Content: fmt.Sprintf("No models match %q.", args),
 			})
 			break
 		}
-		if exact, ok := exactModel(m.models, args); ok {
+		if exact, ok := appcommand.ExactModel(m.models, args); ok {
 			m.assignModel(exact.ID)
 			m.status = "Model: " + exact.Label
 			m.updateTranscript()
@@ -355,11 +345,6 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 			m.sessionPickerOpen = true
 			m.status = "Select a conversation"
 		}
-	case "select", "copy":
-		m.selectMode = true
-		m.status = "Selection mode · drag to copy · Ctrl+Y to return"
-		m.updateTranscript()
-		return m, tea.DisableMouse
 	case "status", "info":
 		m.conversation.Messages = append(m.conversation.Messages, components.Message{
 			Role: "assistant",
@@ -389,14 +374,13 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 				"/clear             clear the transcript and start new",
 				"/models [query]    choose a model, optionally filtered",
 				"/resume [query]    resume a conversation, optionally filtered",
-				"/select            enter selection mode for copy",
 				"/status            show session details",
 				"/usage             show token, context, and cost usage",
 				"/help              show this list",
 				"/quit              exit Axon",
 				"",
 				"Keys: Enter send, Shift+Enter newline, Esc cancel, Ctrl+T thoughts, Ctrl+O tool output, Ctrl+C quit.",
-				"Scroll with the mouse wheel or PgUp/PgDn. Ctrl+Y enters selection mode for native copy; press it again to return.",
+				"Scroll with the mouse wheel or PgUp/PgDn. Drag to select and copy text; click cards to expand or collapse them.",
 			}, "\n"),
 		})
 	default:
@@ -407,49 +391,6 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 	}
 	m.layout()
 	return m, nil
-}
-
-// splitSlash separates the command from its arguments once. Commands are case
-// insensitive, and trailing arguments keep their original casing because they
-// are search text rather than keywords.
-func splitSlash(prompt string) (string, string) {
-	body := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(prompt), "/"))
-	if body == "" {
-		return "", ""
-	}
-	if index := strings.IndexAny(body, " \t\n"); index >= 0 {
-		return strings.ToLower(body[:index]), strings.TrimSpace(body[index+1:])
-	}
-	return strings.ToLower(body), ""
-}
-
-// filterModels accepts abbreviations across the label, id, and provider so
-// "/models oc beam" narrows quickly without requiring the exact model name.
-// Each field is scored separately so a query cannot match across two fields by
-// accident.
-func filterModels(models []ai.ModelInfo, query string) []ai.ModelInfo {
-	if strings.TrimSpace(query) == "" {
-		return models
-	}
-	return fuzzy.FilterFields(models, query, func(model ai.ModelInfo) []string {
-		return []string{model.Label, model.ID, model.ProviderLabel}
-	})
-}
-
-// exactModel lets "/models opencode/beam-free" switch in one step. Fuzzy
-// filtering still opens the picker because a near match is not safe to apply
-// without letting the user confirm.
-func exactModel(models []ai.ModelInfo, query string) (ai.ModelInfo, bool) {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return ai.ModelInfo{}, false
-	}
-	for _, model := range models {
-		if strings.EqualFold(model.ID, query) {
-			return model, true
-		}
-	}
-	return ai.ModelInfo{}, false
 }
 
 // assignModel is shared by the picker and an exact slash argument. Switching
@@ -472,7 +413,14 @@ func (m *Model) assignModel(id string) {
 // leave the slash list underneath it.
 func (m Model) runSlashSelection() (tea.Model, tea.Cmd) {
 	command, ok := m.composer.SelectedCommand()
-	if !ok || m.conversation.Streaming {
+	if !ok {
+		return m, nil
+	}
+	return m.runSlashCommand(command.Name)
+}
+
+func (m Model) runSlashCommand(name string) (tea.Model, tea.Cmd) {
+	if m.conversation.Streaming {
 		// The slash menu bypassed Enter's streaming guard, letting /new replace
 		// the session while the old provider turn was still streaming events.
 		return m, nil
@@ -480,7 +428,7 @@ func (m Model) runSlashSelection() (tea.Model, tea.Cmd) {
 	m.composer.Open = false
 	m.composer.Reset()
 	m.layout()
-	return m.handleSlash("/" + command.Name)
+	return m.handleSlash("/" + name)
 }
 
 // refreshSlashMenu only relayouts when the menu rank changed height. Doing it
@@ -553,18 +501,7 @@ func (m Model) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "down":
 		m.picker.Move(1)
 	case "enter":
-		id := m.picker.SelectedID()
-		if id == "" {
-			return m, nil
-		}
-		if !m.picker.SelectedAvailable() {
-			m.status = "Model is not installed"
-			return m, nil
-		}
-		m.assignModel(id)
-		m.status = "Ready"
-		m.pickerOpen = false
-		m.layout()
+		return m.chooseModel(m.picker.SelectedID())
 	case "backspace", "ctrl+h":
 		m.picker.Backspace()
 	case "ctrl+u":
@@ -579,26 +516,46 @@ func (m Model) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m Model) chooseModel(id string) (tea.Model, tea.Cmd) {
+	if id == "" {
+		return m, nil
+	}
+	if !m.picker.SelectedAvailable() {
+		m.status = "Model is not installed"
+		return m, nil
+	}
+	m.assignModel(id)
+	m.status = "Ready"
+	m.pickerOpen = false
+	m.layout()
+	return m, nil
+}
+
 // updateApproval only accepts an allow-for-session answer when the tool offered
 // it. Otherwise the TUI would grant a broader permission than the agent asked
 // for.
 func (m Model) updateApproval(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	decision := client.Decision{ID: m.approvalID}
 	switch msg.String() {
 	case "y", "enter":
-		decision.Approved = true
+		return m.resolveApproval(true, false)
 	case "a":
-		if !m.approval.AllowSession {
-			return m, nil
-		}
-		decision.Approved = true
-		decision.AllowSession = true
+		return m.resolveApproval(true, true)
 	case "n", "esc":
-		decision.Approved = false
+		return m.resolveApproval(false, false)
 	default:
 		return m, nil
 	}
+}
 
+func (m Model) resolveApproval(approved, allowSession bool) (tea.Model, tea.Cmd) {
+	if allowSession && !m.approval.AllowSession {
+		return m, nil
+	}
+	decision := client.Decision{
+		ID:           m.approvalID,
+		Approved:     approved,
+		AllowSession: allowSession,
+	}
 	m.sendDecision(decision)
 	m.approvalOpen = false
 	m.conversation.MarkApproval(decision)
@@ -631,29 +588,10 @@ func (m Model) updateQuestion(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case " ":
 		if prompt.Multiple && len(prompt.Options) > 0 {
-			if m.questionSelections == nil {
-				m.questionSelections = make(map[int]map[int]bool)
-			}
-			if m.questionSelections[m.questionIndex] == nil {
-				m.questionSelections[m.questionIndex] = make(map[int]bool)
-			}
-			selected := m.questionSelections[m.questionIndex]
-			selected[m.questionSelection] = !selected[m.questionSelection]
+			m.toggleQuestionOption(m.questionSelection)
 		}
 	case "enter":
-		answers := []string{}
-		if strings.TrimSpace(m.questionInput) != "" {
-			answers = []string{strings.TrimSpace(m.questionInput)}
-		} else if prompt.Multiple {
-			for index, selected := range m.questionSelections[m.questionIndex] {
-				if selected && index < len(prompt.Options) {
-					answers = append(answers, prompt.Options[index].Label)
-				}
-			}
-		} else if len(prompt.Options) > 0 {
-			answers = append(answers, prompt.Options[m.questionSelection].Label)
-		}
-		m.answerQuestion(answers)
+		m.submitQuestion()
 	case "esc":
 		m.finishQuestion(true)
 	case "backspace", "ctrl+h":
@@ -669,6 +607,60 @@ func (m Model) updateQuestion(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+func (m *Model) toggleQuestionOption(index int) {
+	if m.questionIndex >= len(m.question.Questions) {
+		return
+	}
+	prompt := m.question.Questions[m.questionIndex]
+	if index < 0 || index >= len(prompt.Options) {
+		return
+	}
+	if m.questionSelections == nil {
+		m.questionSelections = make(map[int]map[int]bool)
+	}
+	if m.questionSelections[m.questionIndex] == nil {
+		m.questionSelections[m.questionIndex] = make(map[int]bool)
+	}
+	selected := m.questionSelections[m.questionIndex]
+	selected[index] = !selected[index]
+}
+
+func (m *Model) selectQuestionOption(index int) {
+	if m.questionIndex >= len(m.question.Questions) {
+		return
+	}
+	prompt := m.question.Questions[m.questionIndex]
+	if index < 0 || index >= len(prompt.Options) {
+		return
+	}
+	m.questionSelection = index
+	if prompt.Multiple {
+		m.toggleQuestionOption(index)
+	}
+	// Selecting an option can change the description height in the card.
+	m.layout()
+}
+
+func (m *Model) submitQuestion() {
+	if m.questionIndex >= len(m.question.Questions) {
+		return
+	}
+	prompt := m.question.Questions[m.questionIndex]
+	answers := []string{}
+	if strings.TrimSpace(m.questionInput) != "" {
+		answers = []string{strings.TrimSpace(m.questionInput)}
+	} else if prompt.Multiple {
+		for index, selected := range m.questionSelections[m.questionIndex] {
+			if selected && index < len(prompt.Options) {
+				answers = append(answers, prompt.Options[index].Label)
+			}
+		}
+	} else if len(prompt.Options) > 0 {
+		answers = append(answers, prompt.Options[m.questionSelection].Label)
+	}
+	m.answerQuestion(answers)
 }
 
 func (m *Model) answerQuestion(answer []string) {

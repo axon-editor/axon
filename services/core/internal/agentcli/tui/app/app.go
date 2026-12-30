@@ -17,6 +17,7 @@ import (
 	modelpicker "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/pickers/model"
 	sessionpicker "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/pickers/session"
 	transcriptview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/transcript"
+	"github.com/GordenArcher/axon-core/internal/agentcli/tui/interaction"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/GordenArcher/axon-core/internal/ai"
 	store "github.com/GordenArcher/axon-core/internal/sessions"
@@ -54,8 +55,8 @@ type Model struct {
 	spinner     spinner.Model
 	renderer    *transcriptview.Renderer
 
-	selectMode bool
-	status     string
+	selection interaction.Selection
+	status    string
 	// usage mirrors the provider's last token report. It is deliberately not
 	// persisted: OpenCode owns the session counters and a resumed conversation
 	// gets a fresh report before the footer needs to show anything.

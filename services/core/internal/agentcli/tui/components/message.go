@@ -7,12 +7,13 @@ package components
 // renderer so tools and approvals can add their own record types without
 // reshaping the streaming client.
 type Message struct {
-	ID        string
-	Role      string
-	Content   string
-	Thinking  bool
-	Collapsed bool
-	Tool      *Tool
+	ID            string
+	Role          string
+	Content       string
+	Thinking      bool
+	Collapsed     bool
+	CollapsedCode map[int]bool
+	Tool          *Tool
 }
 
 // Tool is the transcript card for one tool call. CallID pairs the start and

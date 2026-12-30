@@ -18,6 +18,16 @@ const (
 	emptyPanelBodyLines    = 1
 )
 
+// CloseRow returns the panel-local row holding the esc close hint so the app
+// can make that control clickable without guessing the panel layout.
+func CloseRow(value *client.UsageInfo) int {
+	bodyRows := panelBodyLines
+	if value == nil {
+		bodyRows = emptyPanelBodyLines
+	}
+	return 3 + bodyRows
+}
+
 // Panel renders the /usage readout as a borderless ash panel above the
 // composer. Matching the slash menu keeps the empty transcript wordmark in
 // place instead of turning the report into a conversation message. Empty

@@ -46,23 +46,72 @@ func typeText(model app.Model, text string) app.Model {
 	return model
 }
 
-func TestSelectionModeTogglesMouseCapture(t *testing.T) {
+func cellPosition(view, needle string) (int, int, bool) {
+	for row, line := range strings.Split(ansi.Strip(view), "\n") {
+		if index := strings.Index(line, needle); index >= 0 {
+			return ansi.StringWidth(line[:index]), row, true
+		}
+	}
+	return 0, 0, false
+}
+
+func clickCell(model app.Model, x, y int) (app.Model, tea.Cmd) {
+	updated, _ := model.Update(tea.MouseMsg{
+		Action: tea.MouseActionPress,
+		Button: tea.MouseButtonLeft,
+		X:      x,
+		Y:      y,
+	})
+	model = updated.(app.Model)
+	updated, command := model.Update(tea.MouseMsg{
+		Action: tea.MouseActionRelease,
+		Button: tea.MouseButtonLeft,
+		X:      x,
+		Y:      y,
+	})
+	return updated.(app.Model), command
+}
+
+func TestDragSelectionCopiesWithoutSlashCommand(t *testing.T) {
 	model := sizedModel(t, false, nil)
+	model = typeText(model, "hello world")
+	x, y, ok := cellPosition(model.View(), "hello")
+	if !ok {
+		t.Fatalf("composer text is missing from view:\n%s", model.View())
+	}
+	updated, _ := model.Update(tea.MouseMsg{
+		Action: tea.MouseActionPress,
+		Button: tea.MouseButtonLeft,
+		X:      x,
+		Y:      y,
+	})
+	model = updated.(app.Model)
+	updated, _ = model.Update(tea.MouseMsg{
+		Action: tea.MouseActionMotion,
+		Button: tea.MouseButtonLeft,
+		X:      x + 4,
+		Y:      y,
+	})
+	model = updated.(app.Model)
+	if !strings.Contains(model.View(), "\x1b[7m") {
+		t.Fatalf("drag selection did not highlight text:\n%q", model.View())
+	}
 
-	model, command := press(model, tea.KeyCtrlY)
+	updated, command := model.Update(tea.MouseMsg{
+		Action: tea.MouseActionRelease,
+		Button: tea.MouseButtonLeft,
+		X:      x + 4,
+		Y:      y,
+	})
+	model = updated.(app.Model)
 	if command == nil {
-		t.Fatal("Ctrl+Y did not issue a mouse command")
+		t.Fatal("selection release did not issue a clipboard command")
 	}
-	if !strings.Contains(model.View(), "Selection mode") {
-		t.Fatalf("selection mode missing from view:\n%s", model.View())
+	if !strings.Contains(ansi.Strip(model.View()), "Copied") {
+		t.Fatalf("selection did not confirm the copy:\n%s", model.View())
 	}
-
-	model, command = press(model, tea.KeyCtrlY)
-	if command == nil {
-		t.Fatal("leaving selection mode did not issue a mouse command")
-	}
-	if strings.Contains(model.View(), "Selection mode") {
-		t.Fatalf("selection mode survived the second toggle:\n%s", model.View())
+	if strings.Contains(model.View(), "\x1b[7m") {
+		t.Fatalf("selection highlight survived the copy:\n%q", model.View())
 	}
 }
 
@@ -404,7 +453,6 @@ func TestComposerHintsAreRightAligned(t *testing.T) {
 			"esc cancel",
 			"⌃T thoughts",
 			"⌃O output",
-			"⌃Y select",
 		} {
 			if !strings.Contains(line, expected) {
 				t.Fatalf("hints dropped %q at width 100: %q", expected, line)
@@ -592,6 +640,255 @@ func TestNarrowViewClampsComposerAndModals(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestTranscriptClicksToggleCardsAndCodeBlocks(t *testing.T) {
+	t.Run("tool", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		updated, _ := model.HandleStreamEvent(client.Event{
+			Kind:       client.ToolStart,
+			ToolCallID: "call-1",
+			ToolName:   "run_command",
+			Arguments:  `{"command":"printf"}`,
+		})
+		model = updated.(app.Model)
+		result := "line-01\nline-02\nline-03\nline-04\nline-05\nline-06\nline-07\nline-08"
+		updated, _ = model.HandleStreamEvent(client.Event{
+			Kind:       client.ToolResult,
+			ToolCallID: "call-1",
+			ToolName:   "run_command",
+			Result:     result,
+			OK:         true,
+		})
+		model = updated.(app.Model)
+		if strings.Contains(ansi.Strip(model.View()), "line-01") {
+			t.Fatalf("tool card was unexpectedly expanded:\n%s", model.View())
+		}
+		x, y, ok := cellPosition(model.View(), "run_command")
+		if !ok {
+			t.Fatalf("tool card is missing:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		if !strings.Contains(ansi.Strip(model.View()), "line-01") {
+			t.Fatalf("clicking the tool card did not expand its output:\n%s", model.View())
+		}
+	})
+
+	t.Run("thought", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		updated, _ := model.HandleStreamEvent(client.Event{
+			Kind: client.Thought,
+			Text: "first thought line\nsecond thought line",
+		})
+		model = updated.(app.Model)
+		x, y, ok := cellPosition(model.View(), "Thinking")
+		if !ok {
+			t.Fatalf("thought block is missing:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		view := ansi.Strip(model.View())
+		if !strings.Contains(view, "▸ Thought") ||
+			!strings.Contains(view, "first thought line") ||
+			strings.Contains(view, "second thought line") {
+			t.Fatalf("clicking the thought did not collapse it:\n%s", view)
+		}
+	})
+
+	t.Run("code block", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		updated, _ := model.HandleStreamEvent(client.Event{
+			Kind: client.Delta,
+			Text: "before\n\n```go\nfmt.Println(\"one\")\nfmt.Println(\"two\")\n```\n\nafter",
+		})
+		model = updated.(app.Model)
+		x, y, ok := cellPosition(model.View(), `fmt.Println("one")`)
+		if !ok {
+			t.Fatalf("code block is missing:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		view := ansi.Strip(model.View())
+		if !strings.Contains(view, "lines hidden · click to expand") ||
+			strings.Contains(view, `fmt.Println("one")`) {
+			t.Fatalf("clicking the code block did not collapse it:\n%s", view)
+		}
+		x, y, ok = cellPosition(model.View(), "lines hidden")
+		if !ok {
+			t.Fatalf("collapsed code block is missing:\n%s", view)
+		}
+		model, _ = clickCell(model, x, y)
+		if !strings.Contains(ansi.Strip(model.View()), `fmt.Println("one")`) {
+			t.Fatalf("clicking the collapsed code block did not expand it:\n%s", model.View())
+		}
+	})
+}
+
+func TestSlashMenuAndPickersRespondToClicks(t *testing.T) {
+	t.Run("slash menu", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		model = typeText(model, "/")
+		view := ansi.Strip(model.View())
+		if strings.Contains(view, "/select") {
+			t.Fatalf("removed /select command is still in the menu:\n%s", view)
+		}
+		x, y, ok := cellPosition(model.View(), "/models")
+		if !ok {
+			t.Fatalf("slash menu is missing /models:\n%s", view)
+		}
+		model, _ = clickCell(model, x, y)
+		if !strings.Contains(ansi.Strip(model.View()), "No models reported by the runtime.") {
+			t.Fatalf("clicking /models did not run it:\n%s", model.View())
+		}
+	})
+
+	t.Run("model picker", func(t *testing.T) {
+		catalog := []ai.ModelInfo{
+			{ID: "axon-code", Label: "Axon Code", ProviderLabel: "Axon models", Available: true},
+			{
+				ID:            "opencode/beam-free",
+				Label:         "Beam Free",
+				ProviderLabel: "OpenCode",
+				Backend:       "opencode",
+				ProviderID:    "opencode",
+				ModelID:       "beam-free",
+				Available:     true,
+			},
+		}
+		model := app.NewModel("/tmp/axon", "axon-code", catalog, false, nil, "", "")
+		updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 45})
+		model = updated.(app.Model)
+		model = typeText(model, "/models")
+		model, _ = press(model, tea.KeyEnter)
+		x, y, ok := cellPosition(model.View(), "Beam Free")
+		if !ok {
+			t.Fatalf("model picker is missing Beam Free:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		if !strings.Contains(ansi.Strip(model.View()), "opencode/beam-free") {
+			t.Fatalf("clicking the model did not select it:\n%s", model.View())
+		}
+	})
+
+	t.Run("session picker", func(t *testing.T) {
+		sessions, err := store.OpenAt(filepath.Join(t.TempDir(), "sessions.db"))
+		if err != nil {
+			t.Fatalf("open store: %v", err)
+		}
+		t.Cleanup(func() {
+			_ = sessions.Close()
+		})
+		if err := sessions.UpsertSession(store.Session{
+			ID:        "s1",
+			Workspace: "/tmp/axon",
+			Title:     "Saved conversation",
+			CreatedAt: time.Now(),
+		}); err != nil {
+			t.Fatalf("upsert session: %v", err)
+		}
+		model := sizedModel(t, true, sessions)
+		x, y, ok := cellPosition(model.View(), "Saved conversation")
+		if !ok {
+			t.Fatalf("session picker is missing the saved row:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		view := ansi.Strip(model.View())
+		if strings.Contains(view, "type to search") || !strings.Contains(view, "Ask Axon...") {
+			t.Fatalf("clicking the session did not resume it:\n%s", view)
+		}
+	})
+
+	t.Run("thought picker", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		updated, _ := model.HandleStreamEvent(client.Event{
+			Kind: client.Thought,
+			Text: "first thought line\nsecond thought line",
+		})
+		model = updated.(app.Model)
+		model, _ = press(model, tea.KeyCtrlT)
+		x, y, ok := cellPosition(model.View(), "first thought line")
+		if !ok {
+			t.Fatalf("thought picker is missing the thought:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		view := ansi.Strip(model.View())
+		if strings.Contains(view, "Thoughts") || !strings.Contains(view, "▸ Thought") {
+			t.Fatalf("clicking the thought row did not open and collapse it:\n%s", view)
+		}
+	})
+
+	t.Run("usage close", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		model = typeText(model, "/usage")
+		model, _ = press(model, tea.KeyEnter)
+		x, y, ok := cellPosition(model.View(), "esc close")
+		if !ok {
+			t.Fatalf("usage panel is missing its close hint:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		if strings.Contains(ansi.Strip(model.View()), "No usage reported") {
+			t.Fatalf("clicking esc close did not close usage:\n%s", model.View())
+		}
+	})
+}
+
+func TestModalActionsRespondToClicks(t *testing.T) {
+	t.Run("approval", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		updated, _ := model.HandleStreamEvent(client.Event{
+			Kind:         client.ApprovalRequest,
+			ToolCallID:   "call-1",
+			ToolName:     "run_command",
+			Summary:      "rm -rf build",
+			Details:      "Remove the build folder",
+			AllowSession: true,
+		})
+		model = updated.(app.Model)
+		x, y, ok := cellPosition(model.View(), "allow for this session")
+		if !ok {
+			t.Fatalf("approval modal is missing its session action:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		if strings.Contains(ansi.Strip(model.View()), "Approval required") {
+			t.Fatalf("clicking allow for session did not close approval:\n%s", model.View())
+		}
+	})
+
+	t.Run("question", func(t *testing.T) {
+		model := sizedModel(t, false, nil)
+		updated, _ := model.HandleStreamEvent(client.Event{
+			Kind: client.QuestionAsked,
+			Question: &client.QuestionRequest{
+				ID: "question-1",
+				Questions: []client.QuestionPrompt{{
+					Header:   "Storage",
+					Question: "Where should sessions be stored?",
+					Options: []client.QuestionOption{
+						{Label: "SQLite", Description: "Single file in the workspace"},
+						{Label: "Memory", Description: "Cleared when Axon exits"},
+					},
+					Custom: true,
+				}},
+			},
+		})
+		model = updated.(app.Model)
+		x, y, ok := cellPosition(model.View(), "Memory")
+		if !ok {
+			t.Fatalf("question modal is missing Memory:\n%s", model.View())
+		}
+		model, _ = clickCell(model, x, y)
+		view := ansi.Strip(model.View())
+		if !strings.Contains(view, "Cleared when Axon exits") ||
+			strings.Contains(view, "Single file in the workspace") {
+			t.Fatalf("clicking the option did not select it:\n%s", view)
+		}
+		x, y, ok = cellPosition(model.View(), "Enter answer")
+		if !ok {
+			t.Fatalf("question modal is missing its submit hint:\n%s", view)
+		}
+		model, _ = clickCell(model, x, y)
+		if strings.Contains(ansi.Strip(model.View()), "Axon needs an answer") {
+			t.Fatalf("clicking Enter answer did not submit:\n%s", model.View())
+		}
+	})
 }
 
 func TestSessionPickerHidesComposer(t *testing.T) {

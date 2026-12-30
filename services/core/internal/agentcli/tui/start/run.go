@@ -71,8 +71,8 @@ func Run(workspace string, resume bool, resumeSessionID string) int {
 	program := tea.NewProgram(
 		app.NewModel(workspace, modelID, modelList, resume, sessions, notice, resumeSessionID),
 		tea.WithAltScreen(),
-		// Wheel scrolling is the primary way to move through a transcript.
-		// Ctrl+Y temporarily disables mouse capture for native selection/copy.
+		// Mouse capture powers wheel scrolling, clickable cards, and in-TUI
+		// drag selection with automatic copy.
 		tea.WithMouseCellMotion(),
 	)
 	// The local Axon catalog stays as loaded; only OpenCode entries are

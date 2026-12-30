@@ -135,29 +135,69 @@ func (m Picker) matches() []Option {
 	})
 }
 
+const (
+	sessionBodyStartRow = 2
+	sessionChromeRows   = 3
+)
+
+// ClickRow is one selectable conversation row in the full-screen picker.
+type ClickRow struct {
+	Row int
+	ID  string
+}
+
+func (m Picker) visibleOffset(height int) int {
+	visible := max(1, height-sessionChromeRows)
+	offset := m.offset
+	if m.selected < offset {
+		offset = m.selected
+	}
+	if m.selected >= offset+visible {
+		offset = m.selected - visible + 1
+	}
+	return offset
+}
+
+func (m Picker) ClickRows(height int) []ClickRow {
+	matches := m.matches()
+	visible := max(1, height-sessionChromeRows)
+	offset := m.visibleOffset(height)
+	rows := make([]ClickRow, 0, visible)
+	for line := 0; line < visible && offset+line < len(matches); line++ {
+		rows = append(rows, ClickRow{
+			Row: sessionBodyStartRow + line,
+			ID:  matches[offset+line].ID,
+		})
+	}
+	return rows
+}
+
+func (m *Picker) SelectID(id string) bool {
+	for index, option := range m.matches() {
+		if option.ID != id {
+			continue
+		}
+		m.selected = index
+		return true
+	}
+	return false
+}
+
 func (m Picker) View(width, height int) string {
 	width = max(1, width)
 	height = max(4, height)
 	matches := m.matches()
 
-	visible := height - 3
-	if visible < 1 {
-		visible = 1
-	}
-	if m.selected < m.offset {
-		m.offset = m.selected
-	}
-	if m.selected >= m.offset+visible {
-		m.offset = m.selected - visible + 1
-	}
+	visible := max(1, height-sessionChromeRows)
+	offset := m.visibleOffset(height)
 
-	rows := make([]string, 0, visible+3)
+	rows := make([]string, 0, visible+sessionChromeRows)
 	rows = append(rows, theme.Header.Render("Sessions"))
 	rows = append(rows, m.renderSearch())
 	if len(matches) == 0 {
 		rows = append(rows, theme.Subtle.Render("No matching sessions."))
 	} else {
-		for index := m.offset; index < len(matches) && index < m.offset+visible; index++ {
+		for index := offset; index < len(matches) && index < offset+visible; index++ {
 			rows = append(rows, m.renderOption(matches[index], index == m.selected, width))
 		}
 	}

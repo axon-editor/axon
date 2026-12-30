@@ -112,7 +112,7 @@ func (m Model) View() string {
 		return theme.Subtle.Render("Loading Axon...")
 	}
 	if overlay, ok := m.overlayView(); ok {
-		return overlay
+		return m.selection.Highlight(overlay)
 	}
 
 	parts := []string{
@@ -134,7 +134,7 @@ func (m Model) View() string {
 	)
 
 	base := lipgloss.JoinVertical(lipgloss.Left, parts...)
-	return m.overlayActivePanel(base)
+	return m.selection.Highlight(m.overlayActivePanel(base))
 }
 
 // renderModal renders whichever interactive card currently owns the input.
@@ -176,6 +176,21 @@ func (m Model) activePanel() string {
 	}
 }
 
+// floatingPanelPlacement keeps the blank/status/blank rows above the composer
+// visible; only the transcript region accepts a floating panel. hidden reports
+// how many top rows were trimmed when the panel is taller than that region so
+// click targets can shift by the same amount.
+func (m Model) floatingPanelPlacement(lineCount int) (top, hidden int) {
+	composerHeight := m.composer.Height() + 2
+	composerTop := m.height - composerHeight - 2
+	top = composerTop - 3 - lineCount
+	if top < 0 {
+		hidden = min(-top, lineCount)
+		top = 0
+	}
+	return top, hidden
+}
+
 // overlayActivePanel paints the open slash, model, or usage panel over the
 // bottom rows of the transcript. Status, composer, and the transcript height
 // remain untouched, so panels do not push existing content upward.
@@ -185,16 +200,9 @@ func (m Model) overlayActivePanel(base string) string {
 		return base
 	}
 	panelLines := strings.Split(strings.TrimRight(panel, "\n"), "\n")
+	top, hidden := m.floatingPanelPlacement(len(panelLines))
+	panelLines = panelLines[hidden:]
 	baseLines := strings.Split(base, "\n")
-	composerHeight := m.composer.Height() + 2
-	composerTop := len(baseLines) - composerHeight - 2
-	// Keep the blank/status/blank rows above the composer visible; only the
-	// transcript region accepts the floating panel.
-	top := composerTop - 3 - len(panelLines)
-	if top < 0 {
-		panelLines = panelLines[-top:]
-		top = 0
-	}
 	for index, line := range panelLines {
 		if top+index >= len(baseLines) {
 			break
@@ -235,12 +243,6 @@ func (m Model) renderHeader() string {
 // activity marker. A second spinner below the transcript made the screen look
 // like two different agents were running.
 func (m Model) renderStatusLine() string {
-	if m.selectMode {
-		return theme.ToolActive.Render(
-			"· Selection mode · drag to copy · Ctrl+Y to return",
-		)
-	}
-
 	left := ""
 	switch {
 	// Once answer text is streaming, the answer itself is the activity. Keeping
@@ -351,7 +353,7 @@ func paintPanelBackground(line string) string {
 }
 
 func (m Model) renderComposerHints() string {
-	hints := "enter send · ⇧↵ newline · esc cancel · ⌃T thoughts · ⌃O output · ⌃Y select"
+	hints := "enter send · ⇧↵ newline · esc cancel · ⌃T thoughts · ⌃O output"
 	if m.approvalOpen {
 		hints = m.approval.Hints()
 	} else if m.questionOpen {

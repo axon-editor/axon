@@ -105,6 +105,36 @@ func (m Menu) Len() int {
 	return len(m.commands)
 }
 
+func (m Menu) VisibleRange() (int, int) {
+	visible := m.Len()
+	if visible > maxVisibleCommands {
+		visible = maxVisibleCommands
+	}
+	start := 0
+	if visible > 0 && m.selected >= visible {
+		start = m.selected - visible + 1
+	}
+	return start, visible
+}
+
+// ClickRow is one visible command row relative to the rendered menu.
+type ClickRow struct {
+	Row  int
+	Name string
+}
+
+func (m Menu) ClickRows() []ClickRow {
+	start, visible := m.VisibleRange()
+	rows := make([]ClickRow, 0, visible)
+	for offset := 0; offset < visible && start+offset < len(m.commands); offset++ {
+		rows = append(rows, ClickRow{
+			Row:  menuCommandStartRow + offset,
+			Name: m.commands[start+offset].Name,
+		})
+	}
+	return rows
+}
+
 func (m Menu) Height() int {
 	visible := m.Len()
 	if visible > maxVisibleCommands {
