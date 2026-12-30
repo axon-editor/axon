@@ -24,7 +24,14 @@ const GLASS_SURFACE_ALPHA = 0.01;
 // to stay visible enough to draw that edge and keep cards readable, but 0.3
 // buried too much of the native material. 0.2 keeps the rounded shape without
 // turning the workbench into a solid panel.
-const GLASS_REGION_ALPHA = 0.2;
+const GLASS_DARK_REGION_ALPHA = 0.2;
+
+// Light themes resolve editor.background to near-white, and the native light
+// material is already bright. Tinting region cards with that color at 0.2 adds
+// a white veil that reads as an opaque panel and hides the desktop. Keep light
+// cards at the same anti-ghosting floor as the root surface and let the inset
+// ring draw the card edge.
+const GLASS_LIGHT_REGION_ALPHA = GLASS_SURFACE_ALPHA;
 
 function opaqueColor(color: string) {
     const normalizedColor = color?.trim() ?? "";
@@ -85,7 +92,7 @@ export function createGlassThemeCssVariables(
         "--axon-glass-surface-saturation": "100%",
         "--axon-glass-region-background": colorWithAlpha(
             themeTokens["editor.background"],
-            GLASS_REGION_ALPHA,
+            lightGlass ? GLASS_LIGHT_REGION_ALPHA : GLASS_DARK_REGION_ALPHA,
         ),
         "--axon-modal-glass-background": colorWithAlpha(
             themeTokens["editor.background"],

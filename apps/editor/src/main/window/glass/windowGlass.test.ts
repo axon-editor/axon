@@ -14,6 +14,7 @@ vi.mock("electron", () => ({ nativeTheme }));
 
 import {
     applyWindowGlass,
+    getWindowGlassConstructorOptions,
     refreshWindowGlass,
     synchronizeNativeGlassAppearance,
 } from "./windowGlass";
@@ -57,6 +58,19 @@ const describeMac = process.platform === "darwin" ? describe : describe.skip;
 describeMac("native Glass transitions", () => {
     beforeEach(() => {
         nativeTheme.themeSource = "system";
+    });
+
+    it("keeps macOS vibrancy active when another window takes focus", () => {
+        expect(getWindowGlassConstructorOptions("system")).toEqual({
+            vibrancy: "under-window",
+            visualEffectState: "active",
+        });
+    });
+
+    it("keeps the active vibrancy state for macOS windows that boot opaque", () => {
+        expect(getWindowGlassConstructorOptions("off")).toEqual({
+            visualEffectState: "active",
+        });
     });
 
     it("rebuilds macOS vibrancy when Glass turns on", () => {

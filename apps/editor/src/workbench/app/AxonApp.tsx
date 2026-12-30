@@ -252,6 +252,7 @@ export const useAxonAppViewModel = ({
         monacoDiagnostics,
         projectDiagnostics,
         settings,
+        settingsHydrated,
         workspaceTrustNonce,
     });
     const languageToolInstallPrompt = useLanguageToolInstallPrompt({

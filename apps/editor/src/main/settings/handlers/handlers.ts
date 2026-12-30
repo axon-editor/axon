@@ -502,12 +502,22 @@ export function registerSettingsHandlers(deps: SettingsHandlersDependencies) {
 
     // The dedicated settings window previews every draft change without waiting
     // for the debounced save. Main relays that draft to the editor windows so the
-    // shell, Monaco, and terminal mirrors stay live; it never touches the disk.
-    ipcMain.handle("settings:preview", (event, settings: AxonSettings) => {
+    // shell, Monaco, and terminal mirrors stay live; it never writes the
+    // settings file, only the optional boot appearance cache.
+    ipcMain.handle("settings:preview", async (event, settings: AxonSettings) => {
+        const normalizedSettings = normalizeSettings(settings);
         deps.broadcastSettingsToEditorWindows(
             "settings:preview",
-            settings,
+            normalizedSettings,
             event.sender.id,
+        );
+        // A window opened during the debounce still has to inherit the Glass
+        // material and theme the user is looking at right now. The boot cache is
+        // not the settings file, so updating it here lets new windows match the
+        // live preview without persisting the draft early.
+        writeBootAppearance(
+            normalizedSettings,
+            await extensionHostService.getState(),
         );
     });
 

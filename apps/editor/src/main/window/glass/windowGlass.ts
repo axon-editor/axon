@@ -59,14 +59,20 @@ export function getWindowGlassConstructorOptions(
     BrowserWindowConstructorOptions,
     "backgroundMaterial" | "vibrancy" | "visualEffectState"
 > {
-    if (mode === "off") return {};
-
     if (process.platform === "darwin") {
+        // followWindow switches NSVisualEffectView to its inactive state as soon
+        // as another Axon window takes focus, and Electron drops the vibrancy
+        // material there, so the background window turns opaque. Electron only
+        // reads visualEffectState from the constructor, including when a later
+        // setVibrancy() creates the effect view for a window that booted opaque,
+        // so the option has to be present even when mode is off.
         return {
-            vibrancy: "under-window",
-            visualEffectState: "followWindow",
+            ...(mode === "off" ? {} : { vibrancy: "under-window" as const }),
+            visualEffectState: "active",
         };
     }
+
+    if (mode === "off") return {};
 
     if (process.platform === "win32") {
         return {

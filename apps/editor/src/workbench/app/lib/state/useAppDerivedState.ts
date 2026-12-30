@@ -34,6 +34,7 @@ interface AppDerivedStateOptions {
     monacoDiagnostics: EditorDiagnostic[];
     projectDiagnostics: EditorDiagnostic[];
     settings: AxonSettings;
+    settingsHydrated: boolean;
     workspaceTrustNonce: number;
 }
 
@@ -46,6 +47,7 @@ export function useAppDerivedState({
     monacoDiagnostics,
     projectDiagnostics,
     settings,
+    settingsHydrated,
     workspaceTrustNonce: _workspaceTrustNonce,
 }: AppDerivedStateOptions) {
     const activePane = layout.panes.find(
@@ -99,7 +101,11 @@ export function useAppDerivedState({
     ]);
 
     useNativeGlassSurface(
-        settings.editor.appGlassMode,
+        // DEFAULT_SETTINGS is an opaque window, so sending its Glass mode before
+        // hydration would tear down the native material that main already
+        // applied from the boot cache for a new window. Wait for the real
+        // settings before touching the native surface.
+        settingsHydrated ? settings.editor.appGlassMode : null,
         themeTokens.background,
         themeAppearance,
     );

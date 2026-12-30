@@ -28,7 +28,7 @@ let setWindowGlass: ReturnType<typeof vi.fn>;
 let refreshWindowGlass: ReturnType<typeof vi.fn>;
 let animationFrames: FrameRequestCallback[];
 
-function Harness({ mode }: { mode: AppGlassMode }) {
+function Harness({ mode }: { mode: AppGlassMode | null }) {
     useNativeGlassSurface(mode, "#000000", "dark");
     return null;
 }
@@ -112,17 +112,47 @@ describe("useNativeGlassSurface", () => {
         ).toBe(true);
     });
 
-    it("does not request a repaint when Glass was already on", async () => {
+    it("requests a repaint when a surface first mounts with Glass active", async () => {
+        await act(async () => {
+            root.render(<Harness mode={null} />);
+        });
+
+        expect(setWindowGlass).not.toHaveBeenCalled();
+
         await act(async () => {
             root.render(<Harness mode="system" />);
         });
 
-        expect(refreshWindowGlass).not.toHaveBeenCalled();
+        expect(setWindowGlass).toHaveBeenLastCalledWith(
+            "system",
+            "#000000",
+            "dark",
+        );
+        await act(async () => {
+            flushAnimationFrame();
+            flushAnimationFrame();
+        });
+        expect(refreshWindowGlass).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not request a repaint when Glass was already on", async () => {
+        await act(async () => {
+            root.render(<Harness mode="off" />);
+        });
+        await act(async () => {
+            root.render(<Harness mode="system" />);
+        });
+        await act(async () => {
+            flushAnimationFrame();
+            flushAnimationFrame();
+        });
+        refreshWindowGlass.mockClear();
 
         await act(async () => {
             root.render(<Harness mode="live" />);
         });
 
+        expect(animationFrames).toHaveLength(0);
         expect(refreshWindowGlass).not.toHaveBeenCalled();
     });
 

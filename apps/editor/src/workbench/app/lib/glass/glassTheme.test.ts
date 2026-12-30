@@ -95,6 +95,22 @@ describe("glass theme surfaces", () => {
         ).toBeCloseTo(0.2);
     });
 
+    it("keeps light glass regions from washing the material white", () => {
+        const variables = createGlassThemeCssVariables(
+            {},
+            parchmentTokens,
+            "light",
+            0.8,
+            12,
+        ) as Record<string, string>;
+
+        const alpha = alphaOf(
+            variables["--axon-glass-region-background"],
+        );
+        expect(alpha).toBeCloseTo(0.01);
+        expect(alpha).toBeGreaterThan(0);
+    });
+
     it("uses neutral dark interaction layers instead of theme backgrounds", () => {
         const variables = createGlassThemeCssVariables(
             {},

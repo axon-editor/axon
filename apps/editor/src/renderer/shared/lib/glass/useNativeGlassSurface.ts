@@ -11,7 +11,9 @@ import { type AppGlassMode } from "../../../../shared/core/settings";
 // enables that material, but the renderer may not have painted the Glass class
 // and variables yet. A second invalidation after the first Glass frame commits
 // gives Chromium a clean surface for the workbench cards and popup backdrops
-// instead of letting them sample the old opaque frame.
+// instead of letting them sample the old opaque frame. Secondary windows and
+// editor windows that wait for settings hydration also mount before their first
+// active Glass mode, so an unknown previous mode must take the same path.
 function scheduleGlassSurfaceRefresh() {
     requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -36,7 +38,12 @@ export function useNativeGlassSurface(
         if (!mode) return;
 
         const glassActive = mode !== "off";
-        const wasOff = previousMode.current === "off";
+        // A window that mounts straight into Glass has no painted Glass frame
+        // yet, and one that mounts with mode null has not sent anything to main.
+        // Both need the post-frame invalidation just like an off-to-on toggle.
+        const hadActiveGlass =
+            previousMode.current !== null && previousMode.current !== "off";
+        const needsSurfaceRefresh = glassActive && !hadActiveGlass;
         previousMode.current = mode;
 
         document.documentElement.classList.toggle(
@@ -53,7 +60,7 @@ export function useNativeGlassSurface(
                 );
             });
 
-        if (glassActive && wasOff) {
+        if (needsSurfaceRefresh) {
             void synchronize.then(scheduleGlassSurfaceRefresh);
         }
 
