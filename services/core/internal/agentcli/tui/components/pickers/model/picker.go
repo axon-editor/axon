@@ -173,7 +173,7 @@ func (m Picker) PanelHeight() int {
 // composer. Keeping the height fixed prevents the empty transcript wordmark
 // from shifting as the filter narrows the row count.
 func (m Picker) View(width, _ int) string {
-	width = max(20, width)
+	width = max(1, width)
 	innerWidth := max(1, width-pickerHorizontalPadding*2)
 	blank := theme.PanelSurface.Render(strings.Repeat(" ", width))
 

@@ -62,7 +62,7 @@ func TestReportHandlesMissingUsage(t *testing.T) {
 	}
 }
 
-func TestPanelUsesFixedHeightAndKeepsMetrics(t *testing.T) {
+func TestPanelUsesFixedHeightForReportAndCompactEmptyState(t *testing.T) {
 	panel := Panel(&client.UsageInfo{
 		InputTokens:     1_200,
 		OutputTokens:    300,
@@ -85,8 +85,14 @@ func TestPanelUsesFixedHeightAndKeepsMetrics(t *testing.T) {
 			t.Fatalf("usage panel is missing %q:\n%s", expected, panel)
 		}
 	}
-	if empty := Panel(nil, 80); len(strings.Split(empty, "\n")) != PanelHeight ||
-		!strings.Contains(empty, emptyUsageReport) {
-		t.Fatalf("empty usage panel = %q", empty)
+	empty := Panel(nil, 80)
+	emptyLines := strings.Split(empty, "\n")
+	if len(emptyLines) >= PanelHeight {
+		t.Fatalf("empty usage panel lines = %d, want fewer than %d", len(emptyLines), PanelHeight)
+	}
+	for _, expected := range []string{"Usage", emptyUsageReport, "esc close"} {
+		if !strings.Contains(empty, expected) {
+			t.Fatalf("empty usage panel is missing %q:\n%s", expected, empty)
+		}
 	}
 }

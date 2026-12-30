@@ -398,6 +398,18 @@ func TestComposerHintsAreRightAligned(t *testing.T) {
 		if strings.TrimRight(line, " ") != line {
 			t.Fatalf("hints have trailing whitespace: %q", line)
 		}
+		for _, expected := range []string{
+			"enter send",
+			"⇧↵ newline",
+			"esc cancel",
+			"⌃T thoughts",
+			"⌃O output",
+			"⌃Y select",
+		} {
+			if !strings.Contains(line, expected) {
+				t.Fatalf("hints dropped %q at width 100: %q", expected, line)
+			}
+		}
 		return
 	}
 	t.Fatal("composer hints are missing from the view")
@@ -446,6 +458,139 @@ func TestStatusSitsBetweenTranscriptAndComposer(t *testing.T) {
 	}
 	if statusIndex < transcriptIndex || statusIndex > composerIndex {
 		t.Fatalf("status should sit between transcript and composer:\n%s", view)
+	}
+}
+
+func TestApprovalModalShowsAllDetailsAndRestoresLayout(t *testing.T) {
+	model := sizedModel(t, false, nil)
+	updated, _ := model.HandleStreamEvent(client.Event{
+		Kind:         client.ApprovalRequest,
+		ToolCallID:   "call-1",
+		ToolName:     "run_command",
+		Summary:      "rm -rf build",
+		Details:      "first detail\nsecond detail\nthird detail\nfourth detail",
+		AllowSession: true,
+	})
+	model = updated.(app.Model)
+
+	view := ansi.Strip(model.View())
+	if lines := strings.Split(view, "\n"); len(lines) != 45 {
+		t.Fatalf("approval frame lines = %d, want 45:\n%s", len(lines), view)
+	}
+	for _, expected := range []string{
+		"first detail",
+		"second detail",
+		"third detail",
+		"fourth detail",
+		"a allow for this session",
+		"n/esc deny",
+	} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("approval modal is missing %q:\n%s", expected, view)
+		}
+	}
+	if strings.Contains(view, "enter send") {
+		t.Fatalf("approval modal still shows composer hints:\n%s", view)
+	}
+
+	model = pressRune(model, 'n')
+	view = ansi.Strip(model.View())
+	if lines := strings.Split(view, "\n"); len(lines) != 45 {
+		t.Fatalf("frame lines after deny = %d, want 45:\n%s", len(lines), view)
+	}
+	if strings.Contains(view, "Approval required") || !strings.Contains(view, "enter send") {
+		t.Fatalf("composer layout did not return after denying:\n%s", view)
+	}
+}
+
+func TestQuestionModalFitsOptionsAndReflowsOnSelection(t *testing.T) {
+	model := sizedModel(t, false, nil)
+	updated, _ := model.HandleStreamEvent(client.Event{
+		Kind: client.QuestionAsked,
+		Question: &client.QuestionRequest{
+			ID: "question-1",
+			Questions: []client.QuestionPrompt{{
+				Header:   "Storage",
+				Question: "Where should sessions be stored?",
+				Options: []client.QuestionOption{
+					{Label: "SQLite", Description: "Single file in the workspace"},
+					{Label: "Memory", Description: "Cleared when Axon exits"},
+					{Label: "Remote", Description: "Stored on a server"},
+				},
+				Custom: true,
+			}},
+		},
+	})
+	model = updated.(app.Model)
+
+	view := ansi.Strip(model.View())
+	if lines := strings.Split(view, "\n"); len(lines) != 45 {
+		t.Fatalf("question frame lines = %d, want 45:\n%s", len(lines), view)
+	}
+	for _, expected := range []string{
+		"SQLite",
+		"Memory",
+		"Remote",
+		"Single file in the workspace",
+		"Enter answer",
+	} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("question modal is missing %q:\n%s", expected, view)
+		}
+	}
+	if strings.Contains(view, "enter send") {
+		t.Fatalf("question modal still shows composer hints:\n%s", view)
+	}
+
+	model, _ = press(model, tea.KeyDown)
+	view = ansi.Strip(model.View())
+	if !strings.Contains(view, "Cleared when Axon exits") ||
+		strings.Contains(view, "Single file in the workspace") {
+		t.Fatalf("selected question description did not follow selection:\n%s", view)
+	}
+	if lines := strings.Split(view, "\n"); len(lines) != 45 {
+		t.Fatalf("frame lines after selection = %d, want 45:\n%s", len(lines), view)
+	}
+
+	model, _ = press(model, tea.KeyEsc)
+	view = ansi.Strip(model.View())
+	if strings.Contains(view, "Axon needs an answer") || !strings.Contains(view, "enter send") {
+		t.Fatalf("question modal did not release its layout:\n%s", view)
+	}
+}
+
+func TestNarrowViewClampsComposerAndModals(t *testing.T) {
+	for _, size := range []struct {
+		width  int
+		height int
+	}{
+		{width: 24, height: 24},
+		{width: 30, height: 24},
+		{width: 40, height: 24},
+		{width: 80, height: 14},
+	} {
+		model := app.NewModel("/tmp/axon", "axon-code", nil, false, nil, "", "")
+		updated, _ := model.Update(tea.WindowSizeMsg{Width: size.width, Height: size.height})
+		model = updated.(app.Model)
+		updated, _ = model.HandleStreamEvent(client.Event{
+			Kind:       client.ApprovalRequest,
+			ToolCallID: "call-1",
+			ToolName:   "run_command",
+			Summary:    "a very long command that should be truncated instead of overflowing",
+			Details:    "first detail line\nsecond detail line\nthird detail line",
+		})
+		model = updated.(app.Model)
+
+		view := ansi.Strip(model.View())
+		lines := strings.Split(view, "\n")
+		if len(lines) != size.height {
+			t.Fatalf("%dx%d view lines = %d:\n%s", size.width, size.height, len(lines), view)
+		}
+		for index, line := range lines {
+			if ansi.StringWidth(line) > size.width {
+				t.Fatalf("%dx%d line %d exceeds width: %q", size.width, size.height, index, line)
+			}
+		}
 	}
 }
 

@@ -9,8 +9,44 @@ import (
 	"time"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/components"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
+
+func TestComposerHistoryNavigatesWhenSlashMenuIsClosed(t *testing.T) {
+	model := NewModel("/tmp/axon", "axon-code", nil, false, nil, "", "")
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	model = updated.(Model)
+	model.composer.Record("first prompt")
+	model.composer.Record("second prompt")
+
+	updated, _ = model.Update(tea.KeyMsg{Type: tea.KeyUp})
+	model = updated.(Model)
+	if model.composer.Value() != "second prompt" {
+		t.Fatalf("first history recall = %q", model.composer.Value())
+	}
+	updated, _ = model.Update(tea.KeyMsg{Type: tea.KeyUp})
+	model = updated.(Model)
+	if model.composer.Value() != "first prompt" {
+		t.Fatalf("older history recall = %q", model.composer.Value())
+	}
+	updated, _ = model.Update(tea.KeyMsg{Type: tea.KeyDown})
+	model = updated.(Model)
+	if model.composer.Value() != "second prompt" {
+		t.Fatalf("forward history recall = %q", model.composer.Value())
+	}
+
+	// A multiline draft keeps the textarea's cursor movement instead of
+	// replacing the draft with an older prompt.
+	model.composer.SetValue("line one\nline two")
+	model.composer.Input.CursorEnd()
+	before := model.composer.Value()
+	updated, _ = model.Update(tea.KeyMsg{Type: tea.KeyUp})
+	model = updated.(Model)
+	if model.composer.Value() != before {
+		t.Fatalf("history replaced multiline draft with %q", model.composer.Value())
+	}
+}
 
 func TestFarewellUsesRunDurationAndConversation(t *testing.T) {
 	now := time.Now()

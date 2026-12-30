@@ -46,9 +46,13 @@ type Model struct {
 	// viewportBaseHeight is the transcript height without auxiliary panels, so
 	// the empty AXON wordmark stays centered while panels open below it.
 	viewportBaseHeight int
-	viewport           viewport.Model
-	spinner            spinner.Model
-	renderer           *transcriptview.Renderer
+	// modalHeight is measured from the rendered approval or question card. The
+	// old fixed reservation clipped long details on tall terminals and still
+	// overflowed when the available rows were smaller.
+	modalHeight int
+	viewport    viewport.Model
+	spinner     spinner.Model
+	renderer    *transcriptview.Renderer
 
 	selectMode bool
 	status     string

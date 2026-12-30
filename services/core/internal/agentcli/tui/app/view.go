@@ -12,32 +12,45 @@ import (
 	transcriptview "github.com/GordenArcher/axon-core/internal/agentcli/tui/components/transcript"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+)
+
+const (
+	headerRows  = 1
+	statusRows  = 3
+	hintsRows   = 1
+	footerRows  = 1
+	minViewport = 1
+	hintsGap    = " · "
 )
 
 // layout recalculates the transcript height after a resize, a composer growth,
-// or a slash menu height change. It is the only place that writes viewport and
-// composer dimensions so those three triggers cannot drift apart.
+// or a modal open/close. It is the only place that writes viewport and composer
+// dimensions so those triggers cannot drift apart.
 func (m *Model) layout() {
 	if m.width <= 0 || m.height <= 0 {
 		return
 	}
 
+	m.composer.Input.SetWidth(max(1, m.width-4))
 	composerHeight := m.composer.Height() + 2
-	// Header, blank line, status, blank line, composer, hints, and path.
-	// Slash, usage, and model panels float over the transcript bottom so their
-	// height changes cannot move the wordmark, status line, or composer.
-	viewportHeight := m.height - 1 - 3 - composerHeight - 1 - 1
-	if m.approvalOpen || m.questionOpen {
-		viewportHeight -= 9
-	}
-	if viewportHeight < 3 {
-		viewportHeight = 3
-	}
-	m.viewportBaseHeight = viewportHeight
+	fixedChrome := headerRows + statusRows + composerHeight + hintsRows + footerRows
+	available := max(0, m.height-fixedChrome)
+	m.viewportBaseHeight = available
 
-	m.viewport.Width = max(20, m.width)
+	m.modalHeight = 0
+	if m.approvalOpen || m.questionOpen {
+		budget := available - minViewport
+		if budget > 0 {
+			if rendered := m.renderModal(budget); rendered != "" {
+				m.modalHeight = lipgloss.Height(rendered)
+			}
+		}
+	}
+	viewportHeight := max(0, available-m.modalHeight)
+
+	m.viewport.Width = max(1, m.width)
 	m.viewport.Height = viewportHeight
-	m.composer.Input.SetWidth(max(20, m.width-4))
 	m.ensureRenderer()
 	m.renderer.SetWidth(m.viewport.Width)
 	m.updateTranscript()
@@ -109,20 +122,45 @@ func (m Model) View() string {
 		m.renderStatusLine(),
 		"",
 	}
-	if m.approvalOpen {
-		parts = append(parts, m.approval.View(m.width, 9))
-	}
-	if m.questionOpen {
-		parts = append(parts, questionview.View(m.question, m.questionIndex, m.questionSelection, m.questionSelections[m.questionIndex], m.questionInput, m.width, 9))
+	if m.approvalOpen || m.questionOpen {
+		if modal := m.renderModal(m.modalHeight); modal != "" {
+			parts = append(parts, modal)
+		}
 	}
 	parts = append(parts,
 		m.renderComposer(),
 		m.renderComposerHints(),
-		theme.Subtle.Render(truncatePath(m.workspace, max(8, m.width))),
+		theme.Subtle.Render(truncatePath(m.workspace, max(1, m.width))),
 	)
 
 	base := lipgloss.JoinVertical(lipgloss.Left, parts...)
 	return m.overlayActivePanel(base)
+}
+
+// renderModal renders whichever interactive card currently owns the input.
+// height is the measured budget from layout, not a fixed reservation, so long
+// approval details and question options use every row available on tall
+// terminals while still being capped on short ones.
+func (m Model) renderModal(height int) string {
+	if height <= 0 {
+		return ""
+	}
+	switch {
+	case m.approvalOpen:
+		return m.approval.View(m.width, height)
+	case m.questionOpen:
+		return questionview.View(
+			m.question,
+			m.questionIndex,
+			m.questionSelection,
+			m.questionSelections[m.questionIndex],
+			m.questionInput,
+			m.width,
+			height,
+		)
+	default:
+		return ""
+	}
 }
 
 func (m Model) activePanel() string {
@@ -185,7 +223,7 @@ func (m Model) overlayView() (string, bool) {
 // stable orientation cue.
 func (m Model) renderHeader() string {
 	left := theme.Header.Render("axon")
-	right := theme.Subtle.Render(truncateLabel(m.modelID, max(8, m.width/3)))
+	right := theme.Subtle.Render(truncateLabel(m.modelID, max(1, m.width/3)))
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
 	if gap < 1 {
 		return left
@@ -216,7 +254,7 @@ func (m Model) renderStatusLine() string {
 		if status == "" {
 			status = "Ready"
 		}
-		status = truncateLabel(status, max(8, m.width-2))
+		status = truncateLabel(status, max(1, m.width-2))
 		style := theme.Status
 		if status == "Error" {
 			style = theme.Error
@@ -243,21 +281,27 @@ func (m Model) alignStatus(left, usage string) string {
 		if left != "" {
 			return left
 		}
-		return theme.Subtle.Render(truncateLabel(usage, max(8, m.width)))
+		return theme.Subtle.Render(truncateLabel(usage, max(1, m.width)))
 	}
 	padding := m.width - leftWidth - rightWidth
 	return left + strings.Repeat(" ", max(0, padding)) + right
 }
 
 func (m Model) renderComposer() string {
-	width := max(20, m.width)
-	innerWidth := max(16, width-4)
+	width := max(1, m.width)
 	border := theme.CircuitBorder
-
-	top := border.Render(
-		"╭" + strings.Repeat("─", max(1, width-2)) + "╮",
-	)
 	lines := strings.Split(m.composer.Input.View(), "\n")
+	if width < 2 {
+		line := ""
+		if len(lines) > 0 {
+			line = paintPanelBackground(lines[0])
+		}
+		return ansi.Truncate(line, width, "")
+	}
+
+	insideWidth := max(0, width-2)
+	textWidth := max(0, insideWidth-2)
+	top := border.Render("╭" + strings.Repeat("─", max(0, width-2)) + "╮")
 	height := m.composer.Height()
 	rows := make([]string, 0, height)
 	for index := 0; index < height; index++ {
@@ -265,19 +309,24 @@ func (m Model) renderComposer() string {
 		if index < len(lines) {
 			line = paintPanelBackground(lines[index])
 		}
-		padding := innerWidth - lipgloss.Width(line)
+		line = ansi.Truncate(line, textWidth, "")
+		padding := textWidth - lipgloss.Width(line)
 		if padding < 0 {
 			padding = 0
 		}
-		rows = append(rows, border.Render("│")+
-			theme.PanelSurface.Render(" ")+
-			line+
-			theme.PanelSurface.Render(strings.Repeat(" ", padding)+" ")+
-			border.Render("│"))
+		row := border.Render("│")
+		if insideWidth > 0 {
+			if textWidth > 0 {
+				row += theme.PanelSurface.Render(" ") +
+					line +
+					theme.PanelSurface.Render(strings.Repeat(" ", padding)+" ")
+			} else {
+				row += theme.PanelSurface.Render(strings.Repeat(" ", insideWidth))
+			}
+		}
+		rows = append(rows, row+border.Render("│"))
 	}
-	bottom := border.Render(
-		"╰" + strings.Repeat("─", max(1, width-2)) + "╯",
-	)
+	bottom := border.Render("╰" + strings.Repeat("─", max(0, width-2)) + "╯")
 	return strings.Join(
 		append(append([]string{top}, rows...), bottom),
 		"\n",
@@ -303,14 +352,50 @@ func paintPanelBackground(line string) string {
 
 func (m Model) renderComposerHints() string {
 	hints := "enter send · ⇧↵ newline · esc cancel · ⌃T thoughts · ⌃O output · ⌃Y select"
-	if m.width < 110 {
-		hints = "enter send · esc cancel · ⌃C quit"
+	if m.approvalOpen {
+		hints = m.approval.Hints()
+	} else if m.questionOpen {
+		hints = questionview.Hints(m.question, m.questionIndex)
 	}
-	hints = truncateLabel(hints, max(8, m.width))
-	if padding := m.width - lipgloss.Width(hints); padding > 0 {
-		hints = strings.Repeat(" ", padding) + hints
+	return alignHints(hints, m.width)
+}
+
+// alignHints keeps whole shortcut hints while they fit instead of switching to
+// a tiny fixed set below one width breakpoint. The row stays right-aligned and
+// drops trailing hints first when the terminal narrows.
+func alignHints(hints string, width int) string {
+	width = max(1, width)
+	segments := strings.Split(hints, hintsGap)
+	fitted := make([]string, 0, len(segments))
+	used := 0
+	gapWidth := lipgloss.Width(hintsGap)
+	for _, segment := range segments {
+		segment = strings.TrimSpace(segment)
+		if segment == "" {
+			continue
+		}
+		segmentWidth := lipgloss.Width(segment)
+		added := segmentWidth
+		if len(fitted) > 0 {
+			added += gapWidth
+		}
+		if used+added > width {
+			if len(fitted) == 0 {
+				fitted = append(fitted, truncateLabel(segment, width))
+			}
+			break
+		}
+		fitted = append(fitted, segment)
+		used += added
 	}
-	return theme.Subtle.Render(hints)
+	line := strings.Join(fitted, hintsGap)
+	if line == "" {
+		return ""
+	}
+	if padding := width - lipgloss.Width(line); padding > 0 {
+		line = strings.Repeat(" ", padding) + line
+	}
+	return theme.Subtle.Render(line)
 }
 
 func truncateLabel(value string, width int) string {

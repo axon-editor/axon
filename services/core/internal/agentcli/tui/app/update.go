@@ -92,15 +92,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "enter":
 				return m.runSlashSelection()
 			}
-			if !m.composer.Open && strings.TrimSpace(m.composer.Value()) == "" {
-				switch msg.String() {
-				case "up":
-					m.composer.MoveHistory(-1)
-					return m, nil
-				case "down":
-					m.composer.MoveHistory(1)
-					return m, nil
-				}
+		}
+
+		// Single-line drafts use Up/Down for history; multiline drafts keep the
+		// textarea's normal cursor movement so editing earlier lines still works.
+		if !m.composer.Open && !strings.Contains(m.composer.Value(), "\n") {
+			switch msg.String() {
+			case "up":
+				m.composer.MoveHistory(-1)
+				return m, nil
+			case "down":
+				m.composer.MoveHistory(1)
+				return m, nil
 			}
 		}
 
@@ -402,7 +405,7 @@ func (m Model) handleSlash(prompt string) (tea.Model, tea.Cmd) {
 			Content: "Unknown command. Try /help.",
 		})
 	}
-	m.updateTranscript()
+	m.layout()
 	return m, nil
 }
 
@@ -604,7 +607,8 @@ func (m Model) updateApproval(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	} else {
 		m.status = "Denied"
 	}
-	m.updateTranscript()
+	// Closing the card releases its measured rows back to the transcript.
+	m.layout()
 	return m, nil
 }
 
@@ -616,10 +620,14 @@ func (m Model) updateQuestion(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "up", "k":
 		if len(prompt.Options) > 0 {
 			m.questionSelection = (m.questionSelection - 1 + len(prompt.Options)) % len(prompt.Options)
+			// The selected option's description changes the card height, so the
+			// viewport has to be remeasured before the next paint.
+			m.layout()
 		}
 	case "down", "j":
 		if len(prompt.Options) > 0 {
 			m.questionSelection = (m.questionSelection + 1) % len(prompt.Options)
+			m.layout()
 		}
 	case " ":
 		if prompt.Multiple && len(prompt.Options) > 0 {
@@ -683,6 +691,9 @@ func (m *Model) answerQuestion(answer []string) {
 		m.questionIndex++
 		m.questionSelection = 0
 		m.questionInput = ""
+		// The next prompt can have a different option count and description,
+		// so measure its card instead of keeping the previous height.
+		m.layout()
 		return
 	}
 	m.finishQuestion(false)
@@ -698,7 +709,7 @@ func (m *Model) finishQuestion(rejected bool) {
 	}
 	m.clearQuestion()
 	m.status = "Working..."
-	m.updateTranscript()
+	m.layout()
 }
 
 func (m *Model) questionAnswers() [][]string {
@@ -824,11 +835,11 @@ func (m Model) HandleStreamEvent(event client.Event) (tea.Model, tea.Cmd) {
 	case client.ApprovalRequest:
 		m.conversation.Responding = false
 		m.openApproval(event)
-		m.updateTranscript()
+		m.layout()
 	case client.QuestionAsked:
 		m.conversation.Responding = false
 		m.openQuestion(event.Question)
-		m.updateTranscript()
+		m.layout()
 	case client.ToolStart:
 		m.conversation.Responding = false
 		// Thinking is complete once a tool starts; collapse it so the loader
@@ -935,7 +946,7 @@ func (m *Model) finishStream(status string) {
 	m.conversation.CollapseThinking()
 	m.clearTurn()
 	m.status = status
-	m.updateTranscript()
+	m.layout()
 	m.saveSession()
 }
 
@@ -959,7 +970,7 @@ func (m *Model) loadSession(id string) {
 	m.status = "Ready"
 	m.usage = nil
 	m.usageOpen = false
-	m.updateTranscript()
+	m.layout()
 }
 
 // saveSession is deliberately fire-and-forget. Losing a write is bad, but

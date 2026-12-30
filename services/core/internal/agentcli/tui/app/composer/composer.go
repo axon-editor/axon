@@ -14,6 +14,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+const inputHeight = 3
+
 // State owns the textarea and the slash menu. Prompt submission stays in the
 // screen model because it has to touch the session, transcript, and agent
 // runtime together, but everything that is only about typing lives here.
@@ -55,7 +57,7 @@ func New() State {
 	input.BlurredStyle.Text = theme.Foreground
 	input.CharLimit = 0
 	input.ShowLineNumbers = false
-	input.SetHeight(3)
+	input.SetHeight(inputHeight)
 	input.SetWidth(80)
 	// Enter sends the prompt; Shift+Enter and friends keep the multiline escape
 	// hatch users expect from a terminal agent.

@@ -19,9 +19,26 @@ type Approval struct {
 	AllowSession bool
 }
 
+const (
+	// approvalFixedRows covers the header, command line, hint row, and the
+	// card padding so detail truncation keeps the controls visible.
+	approvalFixedRows = 8
+	ellipsis          = "…"
+)
+
 func (a Approval) View(width, height int) string {
-	width = max(40, width)
-	height = max(6, height)
+	width = max(1, width)
+	height = max(1, height)
+
+	details := strings.Split(surface.Sanitize(a.Details), "\n")
+	availableDetails := height - approvalFixedRows
+	if availableDetails < len(details) {
+		if availableDetails <= 0 {
+			details = nil
+		} else {
+			details = append(details[:availableDetails-1], ellipsis)
+		}
+	}
 
 	lines := []string{
 		theme.Header.Render("Approval required"),
@@ -30,19 +47,12 @@ func (a Approval) View(width, height int) string {
 			theme.ToolMeta.Render(sanitizeInline(a.Summary)),
 		"",
 	}
-
-	details := strings.Split(surface.Sanitize(a.Details), "\n")
-	limit := max(3, height-9)
-	if len(details) > limit {
-		details = details[:limit]
-		details = append(details, "…")
-	}
 	for _, line := range details {
 		lines = append(lines, theme.ToolResult.Render(line))
 	}
 
 	lines = append(lines, "")
-	lines = append(lines, theme.ToolMeta.Render(a.hints()))
+	lines = append(lines, theme.ToolMeta.Render(a.Hints()))
 
 	rows := surface.BlockAccent(lines, width, theme.ToolSurface, theme.ToolAccent)
 	if len(rows) > height {
@@ -51,7 +61,9 @@ func (a Approval) View(width, height int) string {
 	return strings.Join(rows, "\n")
 }
 
-func (a Approval) hints() string {
+// Hints is exported so the app can keep its bottom shortcut row in sync with
+// the active approval keys instead of showing composer actions.
+func (a Approval) Hints() string {
 	hints := "enter/y allow once · n/esc deny"
 	if a.AllowSession {
 		hints = "enter/y allow once · a allow for this session · n/esc deny"

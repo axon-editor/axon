@@ -62,6 +62,21 @@ func TestSlashMenuMovesBetweenCommands(t *testing.T) {
 	}
 }
 
+func TestComposerKeepsOriginalHeight(t *testing.T) {
+	state := New()
+	if state.Height() != inputHeight {
+		t.Fatalf("resting height = %d, want %d", state.Height(), inputHeight)
+	}
+	state.SetValue("one\ntwo\nthree\nfour")
+	if state.Height() != inputHeight {
+		t.Fatalf("multiline height = %d, want %d", state.Height(), inputHeight)
+	}
+	state.Reset()
+	if state.Height() != inputHeight {
+		t.Fatalf("reset height = %d, want %d", state.Height(), inputHeight)
+	}
+}
+
 func TestPromptHistoryNavigatesAndReturnsToBlank(t *testing.T) {
 	state := New()
 	state.Record("first prompt")

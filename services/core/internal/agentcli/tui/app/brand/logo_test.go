@@ -51,6 +51,23 @@ func TestRenderWordmarkReturnsCenteredArtworkOnly(t *testing.T) {
 	}
 }
 
+func TestRenderAddsTaglineAndFitsNarrowTerminal(t *testing.T) {
+	wide := ansi.Strip(Render(80, 20))
+	if !strings.Contains(wide, "Terminal agent for your workspace") {
+		t.Fatalf("empty state is missing its tagline:\n%s", wide)
+	}
+
+	narrow := ansi.Strip(Render(24, 20))
+	if !strings.Contains(narrow, "AXON") || !strings.Contains(narrow, "Terminal agent") {
+		t.Fatalf("narrow empty state is missing compact mark or tagline:\n%s", narrow)
+	}
+	for index, line := range strings.Split(narrow, "\n") {
+		if ansi.StringWidth(line) > 24 {
+			t.Fatalf("narrow empty state line %d exceeds 24 columns: %q", index, line)
+		}
+	}
+}
+
 func TestRenderAnchoredKeepsWordmarkRowWhenPanelShrinksViewport(t *testing.T) {
 	full := strings.Split(ansi.Strip(RenderAnchored(80, 34, 34)), "\n")
 	shrunk := strings.Split(ansi.Strip(RenderAnchored(80, 22, 34)), "\n")

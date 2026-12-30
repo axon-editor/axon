@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	menuMinWidth = 20
 	// ANSI cells have no alpha channel, so approximate a 20% black overlay with
 	// an ash-gray surface that stays subtle against a dark terminal.
 	menuHorizontalPadding = 2
@@ -32,7 +31,7 @@ var (
 // window follows the selected command so moving through more than six
 // commands never leaves the highlight off-screen.
 func (m Menu) View(width int) string {
-	width = max(menuMinWidth, width)
+	width = max(1, width)
 	innerWidth := max(1, width-menuHorizontalPadding*2)
 
 	visible := m.Len()

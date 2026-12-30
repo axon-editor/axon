@@ -16,8 +16,8 @@ import (
 // a small terminal. The app advances only after an explicit Enter, which keeps
 // a stray key from submitting the next prompt.
 func View(request client.QuestionRequest, promptIndex, selected int, selectedOptions map[int]bool, input string, width, height int) string {
-	width = max(40, width)
-	height = max(8, height)
+	width = max(1, width)
+	height = max(1, height)
 	if promptIndex < 0 || promptIndex >= len(request.Questions) {
 		return ""
 	}
@@ -51,14 +51,23 @@ func View(request client.QuestionRequest, promptIndex, selected int, selectedOpt
 			lines = append(lines, "", theme.ToolMeta.Render("Custom: "+input))
 		}
 	}
-	hint := "↑/↓ choose · Enter answer · Esc skip"
-	if prompt.Multiple {
-		hint = "↑/↓ choose · Space toggle · Enter answer · Esc skip"
-	}
-	lines = append(lines, "", theme.ToolMeta.Render(hint))
+	lines = append(lines, "", theme.ToolMeta.Render(Hints(request, promptIndex)))
 	rows := surface.BlockAccent(lines, width, theme.ToolSurface, theme.ToolAccent)
 	if len(rows) > height {
 		rows = rows[:height]
 	}
 	return strings.Join(rows, "\n")
+}
+
+// Hints reports the keys for the active prompt. The app uses the same text in
+// its bottom shortcut row so the composer hints do not claim Enter sends.
+func Hints(request client.QuestionRequest, promptIndex int) string {
+	if promptIndex < 0 || promptIndex >= len(request.Questions) {
+		return ""
+	}
+	hint := "↑/↓ choose · Enter answer · Esc skip"
+	if request.Questions[promptIndex].Multiple {
+		hint = "↑/↓ choose · Space toggle · Enter answer · Esc skip"
+	}
+	return hint
 }

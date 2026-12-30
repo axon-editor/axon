@@ -15,29 +15,34 @@ const (
 	PanelHeight            = 12
 	panelBodyLines         = 7
 	panelHorizontalPadding = 2
+	emptyPanelBodyLines    = 1
 )
 
 // Panel renders the /usage readout as a borderless ash panel above the
 // composer. Matching the slash menu keeps the empty transcript wordmark in
-// place instead of turning the report into a conversation message.
+// place instead of turning the report into a conversation message. Empty
+// reports collapse to one body row so they do not paint a blank slab over the
+// transcript, while populated reports keep the fixed height used for layout.
 func Panel(value *client.UsageInfo, width int) string {
-	width = max(20, width)
+	width = max(1, width)
 	innerWidth := max(1, width-panelHorizontalPadding*2)
 	blank := theme.PanelSurface.Render(strings.Repeat(" ", width))
 
-	rows := make([]string, 0, PanelHeight)
-	rows = append(rows, blank, blank)
-	rows = append(rows, panelLine(theme.PanelTitle.Render("Usage"), len("Usage"), width))
-
 	body := make([]string, 0, panelBodyLines)
+	bodyRows := panelBodyLines
 	if value == nil {
 		body = append(body, emptyUsageReport)
+		bodyRows = emptyPanelBodyLines
 	} else {
 		for _, line := range strings.Split(Report(value), "\n") {
 			body = append(body, strings.TrimPrefix(line, "- "))
 		}
 	}
-	for index := 0; index < panelBodyLines; index++ {
+
+	rows := make([]string, 0, PanelHeight)
+	rows = append(rows, blank, blank)
+	rows = append(rows, panelLine(theme.PanelTitle.Render("Usage"), len("Usage"), width))
+	for index := 0; index < bodyRows; index++ {
 		line := ""
 		if index < len(body) {
 			line = body[index]

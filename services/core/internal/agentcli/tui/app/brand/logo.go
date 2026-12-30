@@ -8,11 +8,14 @@ import (
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const (
-	artWidth = 36
-	topLines = 3
+	artWidth    = 36
+	topLines    = 3
+	compactMark = "AXON"
+	tagline     = "Terminal agent for your workspace"
 )
 
 var artwork = []string{
@@ -47,6 +50,9 @@ func RenderWordmark(width int) string {
 }
 
 func wordmarkLines(width int) []string {
+	if width < artWidth {
+		return []string{centerLine(cyanStyle.Render(compactMark), width)}
+	}
 	leftPad := strings.Repeat(" ", max(0, (width-artWidth)/2))
 	lines := make([]string, 0, len(artwork))
 	for index, line := range artwork {
@@ -59,12 +65,36 @@ func wordmarkLines(width int) []string {
 	return lines
 }
 
-// RenderAnchored centers the wordmark against a stable transcript height when
-// possible. Panels open below the transcript by shrinking its height, so using
-// the unshrunk height as the anchor keeps the wordmark from jumping upward
-// every time a slash menu or report appears.
-func RenderAnchored(width, height, anchorHeight int) string {
+func heroLines(width int) []string {
 	lines := wordmarkLines(width)
+	lines = append(
+		lines,
+		"",
+		centerLine(theme.Subtle.Render(tagline), width),
+	)
+	return lines
+}
+
+func centerLine(line string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	// Clamping before centering keeps the empty state inside narrow terminals
+	// where the artwork or tagline is wider than the viewport.
+	line = ansi.Truncate(line, width, "…")
+	padding := max(0, (width-lipgloss.Width(line))/2)
+	return strings.Repeat(" ", padding) + line
+}
+
+// RenderAnchored centers the wordmark and tagline against a stable transcript
+// height when possible. Panels open below the transcript by shrinking its
+// height, so using the unshrunk height as the anchor keeps the empty state from
+// jumping every time a slash menu or report appears.
+func RenderAnchored(width, height, anchorHeight int) string {
+	if height <= 0 {
+		return ""
+	}
+	lines := heroLines(width)
 
 	if height <= len(lines) {
 		return strings.Join(lines[:max(1, height)], "\n")

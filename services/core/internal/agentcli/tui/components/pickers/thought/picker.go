@@ -64,7 +64,7 @@ func (m Picker) SelectedPosition() int {
 }
 
 func (m Picker) View(width, height int) string {
-	width = max(20, width)
+	width = max(1, width)
 	height = max(4, height)
 	if len(m.options) == 0 {
 		return lipgloss.JoinVertical(
