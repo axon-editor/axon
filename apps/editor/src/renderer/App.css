@@ -230,15 +230,7 @@
   -webkit-app-region: no-drag;
 }
 
-/* The workbench reads as a set of floating cards: the row is inset from the
- * window edge, the sidebars, editor column and terminal carry the same radius
- * on every corner, and the gap between them shows the native material behind
- * the window. The outer margin matches the inner gap so the cards sit on one
- * grid, and insetting the row keeps the corners visible instead of letting the
- * window clip the outer edges. */
 .axon-app-root {
-  --axon-region-gap: 12px;
-  --axon-region-radius: 16px;
   --axon-editor-chrome-max-height: 32px;
   --axon-status-rail-height: 32px;
   --axon-zen-tab-height: 24px;
@@ -250,97 +242,12 @@
   --axon-zen-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* The row that holds the main sidebar, the editor column and the agent
- * sidebar. */
-.axon-layout-regions {
-  gap: var(--axon-region-gap);
-  padding: var(--axon-region-gap);
-  /* Zen changes both values while the native material is already fading, so
-   * the workbench breathes in and out instead of snapping to the window edge. */
-  transition:
-    padding var(--axon-zen-duration) var(--axon-zen-ease),
-    gap var(--axon-zen-duration) var(--axon-zen-ease);
-}
-
-/* The outer margin and the gaps between the floating cards are native material,
- * not editor content. A full-size layer behind the cards keeps that space
- * draggable so the frameless window can be moved from anywhere around the
- * editor, not only from the toolbar. */
-.axon-window-drag-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  -webkit-app-region: drag;
-}
-
-.axon-layout-regions > :not(.axon-window-drag-layer) {
-  position: relative;
-  z-index: 1;
-  /* The full-size layer behind the cards makes the margin and gaps draggable.
-   * Each card punches itself back out so clicks and editor input still work.
-   * Explicit drag strips inside a card, such as the editor toolbar, are painted
-   * later and add their own drag region on top. */
-  -webkit-app-region: no-drag;
-}
-
-/* Each workbench region is a card: the sidebars share one surface class, the
- * editor wraps its toolbar and panes, and the terminal is a card of its own.
- * The radius lives on the card rather than on the containers that stack the
- * cards, so every corner stays rounded when the terminal is docked or zoomed. */
-.axon-region-surface,
-.axon-region-editor-card,
-.axon-layout-editor,
-.axon-region-terminal--docked {
-  border-radius: var(--axon-region-radius);
-}
-
-/* The editor card is the only region that loses its radius in zen; the
- * transition keeps the corners from popping as the card grows to the window
- * edge. */
-.axon-layout-editor {
-  transition: border-radius var(--axon-zen-duration) var(--axon-zen-ease);
-}
-
-.axon-region-editor-card {
-  transition:
-    border-radius var(--axon-zen-duration) var(--axon-zen-ease),
-    box-shadow var(--axon-zen-duration) var(--axon-zen-ease);
-}
-
-/* In glass mode the native material owns the window surface, so a region at
- * the anti-ghosting alpha blends into the margin and loses its shape. The
- * cards therefore carry a real tint of the theme editor color, with an inset
- * ring so the rounded edge stays crisp without changing the card size. */
-html.axon-native-glass .axon-region-surface,
-html.axon-native-glass .axon-region-editor-card {
-  background: var(--axon-glass-region-background);
-}
-
-html.axon-native-glass .axon-region-surface,
-html.axon-native-glass .axon-region-editor-card,
-html.axon-native-glass .axon-region-terminal--docked {
-  box-shadow: inset 0 0 0 1px var(--axon-panel-border);
-}
-
-/* The ring now draws every edge, so the sidebars drop the single divider they
- * used to paint against the editor. */
-html.axon-native-glass .axon-region-surface {
-  border-width: 0;
-}
-
 /* A zoomed terminal owns the whole editor column, and even its frosted surface
  * still shows a little of what sits underneath. The editor keeps its height so
  * nothing reflows behind the panel, it just stops painting through the terminal
  * header and canvas. */
-.axon-layout-editor--terminal-zoomed .axon-region-editor-card {
+.axon-layout-editor--terminal-zoomed .axon-editor-surface {
   visibility: hidden;
-}
-
-/* The docked terminal is a card of its own; the gap above it takes over from
- * the separator line it used to draw. */
-.axon-region-terminal--docked {
-  margin-top: var(--axon-region-gap);
-  overflow: hidden;
 }
 
 /* I keep the root levels at the glass surface alpha instead of fully clear.
@@ -376,8 +283,8 @@ html.axon-native-glass .axon-modal-panel {
   contain: layout style;
 }
 
-/* Fullscreen overlays portal above the workbench cards, so they cannot rely on
- * a region surface behind them. Without a near-opaque backdrop the glass editor
+/* Fullscreen overlays portal above the workbench, so they cannot rely on a
+ * region background behind them. Without a near-opaque backdrop the glass editor
  * token's 0.01 alpha lets the workbench read through the overlay. Same isolation
  * and blur rules as modal panels keep repaints stable. */
 html.axon-native-glass .axon-fullscreen-surface {
@@ -1114,23 +1021,6 @@ html.axon-native-glass .axon-tooltip {
   transform: translateY(-6px);
 }
 
-/* Zen layout runs on zenMode, not the cross-fade state, so the workbench starts
- * expanding the moment zen turns off while the chrome is still fading back in.
- * Padding, gaps and the sidebar width all ride the same 200ms curve. */
-.axon-app-root.axon-zen-layout .axon-layout-regions {
-  gap: 0;
-  padding: 0;
-}
-
-.axon-app-root.axon-zen-layout .axon-region-editor-card,
-.axon-app-root.axon-zen-layout .axon-layout-editor {
-  border-radius: 0;
-}
-
-.axon-app-root.axon-zen-layout .axon-region-editor-card {
-  box-shadow: none;
-}
-
 /* The sidebar wrapper stays mounted at zero width in zen so the exit can
  * animate it back open instead of mounting it at its final size. */
 .axon-app-root.axon-zen-mode .axon-sidebar-region,
@@ -1236,9 +1126,6 @@ html.axon-native-glass .axon-tooltip {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .axon-layout-regions,
-  .axon-region-editor-card,
-  .axon-layout-editor,
   .axon-sidebar-region,
   .axon-editor-chrome,
   .axon-status-rail,

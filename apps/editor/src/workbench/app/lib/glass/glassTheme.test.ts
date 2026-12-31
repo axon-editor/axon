@@ -78,39 +78,6 @@ describe("glass theme surfaces", () => {
         );
     });
 
-    it("gives the workbench regions a card tint that can read against the margin", () => {
-        const variables = createGlassThemeCssVariables(
-            {},
-            parchmentTokens,
-            "dark",
-            0.8,
-            12,
-        ) as Record<string, string>;
-
-        // The persistent surfaces above stay at the anti-ghosting floor, but a
-        // region card at that alpha would be invisible. 0.2 keeps the edge
-        // readable without burying the native material.
-        expect(
-            alphaOf(variables["--axon-glass-region-background"]),
-        ).toBeCloseTo(0.2);
-    });
-
-    it("keeps light glass regions from washing the material white", () => {
-        const variables = createGlassThemeCssVariables(
-            {},
-            parchmentTokens,
-            "light",
-            0.8,
-            12,
-        ) as Record<string, string>;
-
-        const alpha = alphaOf(
-            variables["--axon-glass-region-background"],
-        );
-        expect(alpha).toBeCloseTo(0.01);
-        expect(alpha).toBeGreaterThan(0);
-    });
-
     it("uses neutral dark interaction layers instead of theme backgrounds", () => {
         const variables = createGlassThemeCssVariables(
             {},

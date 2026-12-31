@@ -405,7 +405,6 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
     const mainSidebarOrder = mainSidebarSide === "right" ? 3 : 1;
     const editorOrder = 2;
     const agentSidebarOrder = 4;
-    const terminalPanelOpen = terminalOpen || bottomPanelOpen;
     const reserveMacTrafficLightSpace =
         platform === "darwin" && !windowFullScreen;
     const zenNativeControlInset = zenActive
@@ -453,8 +452,7 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
                 } as React.CSSProperties
             }
         >
-            <div className="axon-layout-regions relative flex flex-1 overflow-hidden">
-                <div className="axon-window-drag-layer" aria-hidden="true" />
+            <div className="flex flex-1 overflow-hidden">
                 <div
                     className={`${chromeMounted && sidebarCollapsed ? "axon-zen-chrome" : ""} axon-sidebar-region flex shrink-0 overflow-hidden`}
                     style={{
@@ -532,14 +530,14 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
                 </div>
 
                 <div
-                    className={`axon-layout-editor relative flex flex-col flex-1 overflow-hidden ${
-                        terminalPanelOpen
-                            ? "axon-layout-editor--terminal-below"
+                    className={`relative flex flex-col flex-1 overflow-hidden ${
+                        terminalZoomed
+                            ? "axon-layout-editor--terminal-zoomed"
                             : ""
-                    } ${terminalZoomed ? "axon-layout-editor--terminal-zoomed" : ""}`}
+                    }`}
                     style={{ order: editorOrder }}
                 >
-                    <div className="axon-region-editor-card relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <div className="axon-editor-surface relative flex min-h-0 flex-1 flex-col overflow-hidden">
                         {chromeMounted && (
                             <div
                                 className="axon-editor-chrome axon-zen-chrome flex items-center border-b pr-1"
@@ -816,7 +814,7 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
                                 nativeControlInset={zenNativeControlInset}
                             />
                         ) : (
-                            <div className="axon-region-editor flex flex-1 items-center justify-center bg-[var(--axon-editor-background)] text-[12px] text-[var(--axon-editor-foreground)] opacity-55">
+                            <div className="flex flex-1 items-center justify-center bg-[var(--axon-editor-background)] text-[12px] text-[var(--axon-editor-foreground)] opacity-55">
                                 loading editor...
                             </div>
                         )}

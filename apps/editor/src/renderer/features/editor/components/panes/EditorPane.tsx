@@ -459,7 +459,7 @@ export default function EditorPane({
             onDragEnd={handleDragEnd}
             onDragCancel={handleDragCancel}
         >
-            <div className="axon-region-editor flex flex-1 overflow-hidden">
+            <div className="flex flex-1 overflow-hidden">
                 {maximizedPaneId ? (
                     renderPane(maximizedPaneId)
                 ) : (

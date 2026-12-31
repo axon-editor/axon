@@ -167,7 +167,7 @@ export default function AxonAgentSidebar(props: Props) {
 
     return (
         <aside
-            className={`axon-region-surface relative flex shrink-0 flex-col overflow-hidden bg-[var(--axon-sidebar-background)] ${
+            className={`relative flex shrink-0 flex-col overflow-hidden bg-[var(--axon-sidebar-background)] ${
                 props.side === "right" ? "border-l" : "border-r"
             }`}
             style={{
