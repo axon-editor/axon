@@ -7,6 +7,27 @@
 
 ## Next
 
+## v4.6.0
+
+- Added Codex-style drag selection with automatic clipboard copy, clickable tool
+  cards, thoughts, code blocks, slash commands, pickers, and modal actions to
+  the terminal agent, and removed `/select` and Ctrl+Y selection mode.
+- Made the terminal agent theme aware with dark and light palettes, including
+  markdown, surfaces, the logo, and `AXON_TUI_THEME` override support.
+- Repaired agent TUI modal sizing, composer history, status restoration after
+  copy, empty usage panels, responsive hints, and narrow-terminal layout.
+- Hardened agent CLI streaming, stale event handling, approval and question
+  state, OpenCode lifecycle cleanup, and Unicode question input.
+- Removed the floating rounded workbench cards and restored an edge-to-edge
+  layout, thin resize lines with wider hit areas, and glass visibility across
+  windows and light themes.
+- Kept completion names visible beside long signatures and updated
+  `golang.org/x/text` to `0.39.0` to resolve the high-severity advisory.
+- Updated `js-yaml`, `minimatch`, `glob`, and `tar` to patched releases and
+  cleared all open npm advisories.
+- See the [v4.6.0 Release Notes](docs/releases/v4.6.0.md) for the included
+  commits.
+
 ## v4.5.0
 
 - Added host-owned extension APIs for workspace, Git, settings, tasks, testing,
