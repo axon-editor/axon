@@ -55,8 +55,10 @@ type Model struct {
 	spinner     spinner.Model
 	renderer    *transcriptview.Renderer
 
-	selection interaction.Selection
-	status    string
+	selection         interaction.Selection
+	status            string
+	copyNoticeSeq     uint64
+	copyRestoreStatus string
 	// usage mirrors the provider's last token report. It is deliberately not
 	// persisted: OpenCode owns the session counters and a resumed conversation
 	// gets a fresh report before the footer needs to show anything.

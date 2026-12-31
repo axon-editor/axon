@@ -148,8 +148,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleMouse(msg)
 
 	case clipboardCopiedMsg:
-		if msg.err != nil {
-			m.status = "Copy failed"
+		if msg.err != nil && msg.seq == m.copyNoticeSeq {
+			m.status = copyFailedStatus
+		}
+		return m, nil
+
+	case copyNoticeExpiredMsg:
+		if msg.seq == m.copyNoticeSeq {
+			if m.status == copyStatus || m.status == copyFailedStatus {
+				m.status = m.copyRestoreStatus
+			}
+			// Invalidate a late clipboard result so it cannot revive the notice
+			// after the restoring timeout has already fired.
+			m.copyNoticeSeq++
 		}
 		return m, nil
 

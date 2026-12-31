@@ -5,6 +5,7 @@ package app
 
 import (
 	"strings"
+	"time"
 
 	appusage "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/usage"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/clipboard"
@@ -32,10 +33,18 @@ const (
 	actionCode            = "code"
 	transcriptTopRow      = 1
 	modalChromeRows       = 4
+	copyStatus            = "Copied"
+	copyFailedStatus      = "Copy failed"
+	copyNoticeDuration    = 1500 * time.Millisecond
 )
 
 type clipboardCopiedMsg struct {
+	seq uint64
 	err error
+}
+
+type copyNoticeExpiredMsg struct {
+	seq uint64
 }
 
 func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
@@ -71,8 +80,16 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			if strings.TrimSpace(text) == "" {
 				return m, nil
 			}
-			m.status = "Copied"
-			return m, copyToClipboard(text)
+			if m.status != copyStatus && m.status != copyFailedStatus {
+				m.copyRestoreStatus = m.status
+			}
+			m.copyNoticeSeq++
+			seq := m.copyNoticeSeq
+			m.status = copyStatus
+			return m, tea.Batch(
+				copyToClipboard(text, seq),
+				expireCopyNotice(seq),
+			)
 		}
 		m.selection.Clear()
 		return m.handleClick(point.X, point.Y)
@@ -81,10 +98,16 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-func copyToClipboard(text string) tea.Cmd {
+func copyToClipboard(text string, seq uint64) tea.Cmd {
 	return func() tea.Msg {
-		return clipboardCopiedMsg{err: clipboard.Write(text)}
+		return clipboardCopiedMsg{seq: seq, err: clipboard.Write(text)}
 	}
+}
+
+func expireCopyNotice(seq uint64) tea.Cmd {
+	return tea.Tick(copyNoticeDuration, func(time.Time) tea.Msg {
+		return copyNoticeExpiredMsg{seq: seq}
+	})
 }
 
 func (m Model) handleClick(x, y int) (tea.Model, tea.Cmd) {

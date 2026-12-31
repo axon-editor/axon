@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/components"
+	"github.com/GordenArcher/axon-core/internal/agentcli/tui/interaction"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -45,6 +46,32 @@ func TestComposerHistoryNavigatesWhenSlashMenuIsClosed(t *testing.T) {
 	model = updated.(Model)
 	if model.composer.Value() != before {
 		t.Fatalf("history replaced multiline draft with %q", model.composer.Value())
+	}
+}
+
+func TestCopyStatusRestoresPreviousStatus(t *testing.T) {
+	model := NewModel("/tmp/axon", "axon-code", nil, false, nil, "", "")
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	model = updated.(Model)
+	model.status = "Working..."
+
+	model.selection.Begin(interaction.Point{X: 0, Y: 0})
+	model.selection.Extend(interaction.Point{X: 3, Y: 0})
+	updated, _ = model.handleMouse(tea.MouseMsg{
+		Action: tea.MouseActionRelease,
+		Button: tea.MouseButtonLeft,
+		X:      3,
+		Y:      0,
+	})
+	model = updated.(Model)
+	if model.status != copyStatus {
+		t.Fatalf("status after copy = %q, want %q", model.status, copyStatus)
+	}
+
+	updated, _ = model.Update(copyNoticeExpiredMsg{seq: model.copyNoticeSeq})
+	model = updated.(Model)
+	if model.status != "Working..." {
+		t.Fatalf("status after notice timeout = %q, want prior status", model.status)
 	}
 }
 
