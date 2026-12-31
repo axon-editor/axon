@@ -32,7 +32,7 @@ describe("terminal glass theme", () => {
         );
 
         expect(options.surfaceBackground).toBe("rgba(242, 229, 188, 0.3)");
-        expect(options.theme.background).toBe("#00000000");
+        expect(options.theme.background).toBe("rgba(242, 229, 188, 0)");
         expect(options.theme.foreground).toBe("#282828ff");
     });
 

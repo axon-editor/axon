@@ -464,10 +464,12 @@ export function getTerminalOptions(
             ...contributedTheme,
             // Clearing the canvas lets the wrapper's frosted tint (and with it the
             // native material) show through the cells instead of one flat rectangle.
+            // Keep the theme RGB channels in the transparent colour so OSC 11
+            // background queries still report the real terminal theme.
             background:
                 editorSettings.appGlassMode === "off"
                     ? surfaceBackground
-                    : "#00000000",
+                    : colorWithAlpha(themeTokens["terminal.background"], 0),
             foreground: themeTokens["terminal.foreground"],
         },
         fontFamily: editorFontStack(editorSettings.fontFamily),

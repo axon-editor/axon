@@ -181,7 +181,7 @@ func renderUser(content string, width int) string {
 			lines[index] = "  " + lines[index]
 		}
 	}
-	return strings.Join(surface.Block(lines, width, theme.UserSurface), "\n")
+	return strings.Join(surface.Block(lines, width, theme.UserSurface()), "\n")
 }
 
 type contentPart struct {

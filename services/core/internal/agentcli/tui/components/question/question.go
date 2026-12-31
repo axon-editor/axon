@@ -83,8 +83,8 @@ func View(request client.QuestionRequest, promptIndex, selected int, selectedOpt
 	rows := surface.BlockAccent(
 		layout.lines,
 		width,
-		theme.ToolSurface,
-		theme.ToolAccent,
+		theme.ToolSurface(),
+		theme.ToolAccent(),
 	)
 	if len(rows) > height {
 		rows = rows[:height]

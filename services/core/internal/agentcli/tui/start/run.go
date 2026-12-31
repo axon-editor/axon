@@ -21,6 +21,7 @@ import (
 	"github.com/GordenArcher/axon-core/internal/agentcli/opencode/server"
 	"github.com/GordenArcher/axon-core/internal/agentcli/tui/app"
 	appcatalog "github.com/GordenArcher/axon-core/internal/agentcli/tui/app/catalog"
+	"github.com/GordenArcher/axon-core/internal/agentcli/tui/theme"
 	"github.com/GordenArcher/axon-core/internal/ai"
 	store "github.com/GordenArcher/axon-core/internal/sessions"
 	tea "github.com/charmbracelet/bubbletea"
@@ -37,6 +38,9 @@ const (
 )
 
 func Run(workspace string, resume bool, resumeSessionID string) int {
+	// Query the terminal background before Bubble Tea owns stdin so the light
+	// or dark palette is fixed before the first frame renders.
+	theme.Detect()
 	modelID, modelList, notice := resolveRuntime(workspace)
 	// The CLI owns any OpenCode server it starts. Leaving it behind would keep
 	// an unowned process and port alive after the terminal closes.

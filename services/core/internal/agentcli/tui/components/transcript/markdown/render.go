@@ -50,24 +50,28 @@ func (r *Renderer) Render(content string) string {
 }
 
 func style() ansi.StyleConfig {
+	palette := theme.Active()
 	config := styles.DarkStyleConfig
+	if !theme.IsDark() {
+		config = styles.LightStyleConfig
+	}
 
 	config.Document.Margin = uintPtr(0)
 	config.Document.BlockPrefix = ""
 	config.Document.BlockSuffix = ""
-	config.Document.Color = stringPtr(theme.HexText)
+	config.Document.Color = stringPtr(palette.Text)
 
 	config.BlockQuote.Indent = uintPtr(1)
 	config.BlockQuote.IndentToken = stringPtr("│ ")
-	config.BlockQuote.Color = stringPtr(theme.HexTeal)
+	config.BlockQuote.Color = stringPtr(palette.Teal)
 
-	config.Heading.Color = stringPtr(theme.HexCyan)
-	config.H1.Color = stringPtr(theme.HexCyan)
-	config.H2.Color = stringPtr(theme.HexTeal)
-	config.H3.Color = stringPtr(theme.HexTeal)
-	config.H4.Color = stringPtr(theme.HexMuted)
-	config.H5.Color = stringPtr(theme.HexMuted)
-	config.H6.Color = stringPtr(theme.HexMuted)
+	config.Heading.Color = stringPtr(palette.Cyan)
+	config.H1.Color = stringPtr(palette.Cyan)
+	config.H2.Color = stringPtr(palette.Teal)
+	config.H3.Color = stringPtr(palette.Teal)
+	config.H4.Color = stringPtr(palette.Muted)
+	config.H5.Color = stringPtr(palette.Muted)
+	config.H6.Color = stringPtr(palette.Muted)
 
 	// Glamour's default H2-H6 prefixes are literal "## " / "### ". The terminal
 	// should never show markdown syntax when it has already parsed the heading.
@@ -86,24 +90,24 @@ func style() ansi.StyleConfig {
 	}
 	config.H1.Underline = boolPtr(true)
 
-	config.Strong.Color = stringPtr(theme.HexBright)
+	config.Strong.Color = stringPtr(palette.Bright)
 	config.Strong.Bold = boolPtr(true)
 	config.Emph.Italic = boolPtr(true)
-	config.Link.Color = stringPtr(theme.HexCyan)
-	config.LinkText.Color = stringPtr(theme.HexTeal)
+	config.Link.Color = stringPtr(palette.Cyan)
+	config.LinkText.Color = stringPtr(palette.Teal)
 
 	config.Code.Prefix = " "
 	config.Code.Suffix = " "
-	config.Code.Color = stringPtr(theme.HexGreen)
-	config.Code.BackgroundColor = stringPtr(theme.HexInlineSurface)
+	config.Code.Color = stringPtr(palette.Green)
+	config.Code.BackgroundColor = stringPtr(palette.InlineSurface)
 
 	config.CodeBlock.Margin = uintPtr(0)
-	config.CodeBlock.BackgroundColor = stringPtr(theme.HexCodeSurface)
-	config.CodeBlock.Color = stringPtr(theme.HexText)
+	config.CodeBlock.BackgroundColor = stringPtr(palette.CodeSurface)
+	config.CodeBlock.Color = stringPtr(palette.Text)
 	if config.CodeBlock.Chroma != nil {
 		chroma := *config.CodeBlock.Chroma
 		chroma.Background = ansi.StylePrimitive{
-			BackgroundColor: stringPtr(theme.HexCodeSurface),
+			BackgroundColor: stringPtr(palette.CodeSurface),
 		}
 		config.CodeBlock.Chroma = &chroma
 	}

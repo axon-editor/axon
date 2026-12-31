@@ -5,8 +5,9 @@ package theme
 
 import "github.com/charmbracelet/lipgloss"
 
-// Shared palette values. Keep the hex strings here so glamour, which needs raw
-// colour strings, and lipgloss use the same tokens as the rest of the TUI.
+// Shared dark palette values. Keep these hex strings here because older theme
+// consumers and tests still reference them; the adaptive styles below select
+// between the dark and light palettes at render time.
 const (
 	HexCyan                = "#75d1ff"
 	HexTeal                = "#4fd1c5"
@@ -28,52 +29,65 @@ const (
 	HexPanelSelectedAccent = "#67e8f9"
 )
 
-// Axon Dark palette. Keeping the CLI tied to the editor tokens means the
-// terminal agent and the desktop surface feel like the same product.
+// Adaptive colours resolve from the terminal background detected before the
+// program starts, so the same styles stay readable on dark and light themes.
 var (
-	Header         = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(HexCyan))
-	Subtle         = lipgloss.NewStyle().Foreground(lipgloss.Color(HexMuted))
-	Foreground     = lipgloss.NewStyle().Foreground(lipgloss.Color(HexText))
-	Error          = lipgloss.NewStyle().Foreground(lipgloss.Color(HexError))
-	Prompt         = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(HexCyan))
-	CircuitBorder  = lipgloss.NewStyle().Foreground(lipgloss.Color("#222838"))
-	Status         = lipgloss.NewStyle().Foreground(lipgloss.Color(HexMuted))
-	StatusActive   = lipgloss.NewStyle().Foreground(lipgloss.Color(HexTeal))
-	Thinking       = lipgloss.NewStyle().Foreground(lipgloss.Color(HexMuted)).Italic(true)
-	ThinkingHead   = lipgloss.NewStyle().Foreground(lipgloss.Color(HexTeal)).Italic(true)
+	Cyan = adaptive(lightPalette.Cyan, darkPalette.Cyan)
+	Teal = adaptive(lightPalette.Teal, darkPalette.Teal)
+)
+
+var (
+	Header         = lipgloss.NewStyle().Bold(true).Foreground(adaptive(lightPalette.Cyan, darkPalette.Cyan))
+	Subtle         = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Muted, darkPalette.Muted))
+	Foreground     = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Text, darkPalette.Text))
+	Error          = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Error, darkPalette.Error))
+	Prompt         = lipgloss.NewStyle().Bold(true).Foreground(adaptive(lightPalette.Cyan, darkPalette.Cyan))
+	CircuitBorder  = lipgloss.NewStyle().Foreground(adaptive(lightPalette.CircuitBorder, darkPalette.CircuitBorder))
+	Status         = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Muted, darkPalette.Muted))
+	StatusActive   = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Teal, darkPalette.Teal))
+	Thinking       = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Muted, darkPalette.Muted)).Italic(true)
+	ThinkingHead   = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Teal, darkPalette.Teal)).Italic(true)
 	PickerSelected = lipgloss.NewStyle().
-			Background(lipgloss.Color("#151923")).
-			Foreground(lipgloss.Color(HexCyan))
-	AxonCyan   = lipgloss.NewStyle().Foreground(lipgloss.Color(HexCyan))
-	AxonTeal   = lipgloss.NewStyle().Foreground(lipgloss.Color(HexTeal))
-	AxonGreen  = lipgloss.NewStyle().Foreground(lipgloss.Color(HexGreen))
-	Cursor     = lipgloss.NewStyle().Foreground(lipgloss.Color(HexCyan))
-	ToolName   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(HexTeal))
-	ToolMeta   = lipgloss.NewStyle().Foreground(lipgloss.Color(HexMuted))
-	ToolOK     = lipgloss.NewStyle().Foreground(lipgloss.Color(HexGreen))
-	ToolError  = lipgloss.NewStyle().Foreground(lipgloss.Color(HexError))
-	ToolActive = lipgloss.NewStyle().Foreground(lipgloss.Color(HexCyan))
-	ToolResult = lipgloss.NewStyle().Foreground(lipgloss.Color(HexText))
-	// Shared ash background and styles for floating panels and the composer.
-	PanelSurface  = lipgloss.NewStyle().Background(lipgloss.Color(HexPanelSurface))
-	PanelText     = PanelSurface.Foreground(lipgloss.Color(HexPanelText))
+			Background(adaptive(lightPalette.PickerSelectedSurface, darkPalette.PickerSelectedSurface)).
+			Foreground(adaptive(lightPalette.Cyan, darkPalette.Cyan))
+	AxonCyan   = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Cyan, darkPalette.Cyan))
+	AxonTeal   = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Teal, darkPalette.Teal))
+	AxonGreen  = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Green, darkPalette.Green))
+	Cursor     = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Cyan, darkPalette.Cyan))
+	ToolName   = lipgloss.NewStyle().Bold(true).Foreground(adaptive(lightPalette.Teal, darkPalette.Teal))
+	ToolMeta   = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Muted, darkPalette.Muted))
+	ToolOK     = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Green, darkPalette.Green))
+	ToolError  = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Error, darkPalette.Error))
+	ToolActive = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Cyan, darkPalette.Cyan))
+	ToolResult = lipgloss.NewStyle().Foreground(adaptive(lightPalette.Text, darkPalette.Text))
+	// Shared surfaces for floating panels and the composer.
+	PanelSurface  = lipgloss.NewStyle().Background(adaptive(lightPalette.PanelSurface, darkPalette.PanelSurface))
+	PanelText     = PanelSurface.Foreground(adaptive(lightPalette.PanelText, darkPalette.PanelText))
 	PanelTitle    = PanelText.Bold(true)
-	PanelAccent   = PanelSurface.Bold(true).Foreground(lipgloss.Color(HexPanelAccent))
-	PanelHint     = PanelSurface.Foreground(lipgloss.Color(HexPanelMuted))
+	PanelAccent   = PanelSurface.Bold(true).Foreground(adaptive(lightPalette.PanelAccent, darkPalette.PanelAccent))
+	PanelHint     = PanelSurface.Foreground(adaptive(lightPalette.PanelMuted, darkPalette.PanelMuted))
 	PanelSelected = lipgloss.NewStyle().
-			Background(lipgloss.Color(HexPanelSelected)).
-			Foreground(lipgloss.Color(HexPanelSelectedText)).
+			Background(adaptive(lightPalette.PanelSelected, darkPalette.PanelSelected)).
+			Foreground(adaptive(lightPalette.PanelSelectedText, darkPalette.PanelSelectedText)).
 			Bold(true)
 	PanelSelectedAccent = lipgloss.NewStyle().
-				Background(lipgloss.Color(HexPanelSelected)).
-				Foreground(lipgloss.Color(HexPanelSelectedAccent)).
+				Background(adaptive(lightPalette.PanelSelected, darkPalette.PanelSelected)).
+				Foreground(adaptive(lightPalette.PanelSelectedAccent, darkPalette.PanelSelectedAccent)).
 				Bold(true)
 )
 
 // The approval panel is the only remaining surface. The transcript itself is
-// plain text so it reads like a terminal agent, not a web chat panel.
-var (
-	UserSurface = lipgloss.Color(HexUserSurface)
-	ToolSurface = lipgloss.Color(HexToolSurface)
-	ToolAccent  = lipgloss.Color(HexCyan)
-)
+// plain text so it reads like a terminal agent, not a web chat panel. Glamour
+// and block surfaces take concrete lipgloss colours, so these helpers resolve
+// the active palette at call time instead of freezing the dark tokens.
+func UserSurface() lipgloss.Color {
+	return lipgloss.Color(Active().UserSurface)
+}
+
+func ToolSurface() lipgloss.Color {
+	return lipgloss.Color(Active().ToolSurface)
+}
+
+func ToolAccent() lipgloss.Color {
+	return lipgloss.Color(Active().Cyan)
+}

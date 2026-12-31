@@ -86,8 +86,8 @@ func (a Approval) View(width, height int) string {
 	rows := surface.BlockAccent(
 		a.rawLines(height),
 		width,
-		theme.ToolSurface,
-		theme.ToolAccent,
+		theme.ToolSurface(),
+		theme.ToolAccent(),
 	)
 	if len(rows) > height {
 		rows = rows[:height]

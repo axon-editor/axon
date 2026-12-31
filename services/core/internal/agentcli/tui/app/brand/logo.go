@@ -29,10 +29,10 @@ var artwork = []string{
 
 var (
 	cyanStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(theme.HexCyan)).
+			Foreground(theme.Cyan).
 			Bold(true)
 	tealStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(theme.HexTeal)).
+			Foreground(theme.Teal).
 			Bold(true)
 )
 
