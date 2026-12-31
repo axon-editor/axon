@@ -355,7 +355,7 @@ export default function Terminal({
                 {!windowedMode && (
                     <div
                         onPointerDown={handleResizeStart}
-                        className={`absolute -top-0.5 left-0 right-0 z-30 h-1 ${
+                        className={`absolute left-0 right-0 top-0 z-30 h-px ${
                             zoomed || floating
                                 ? "pointer-events-none"
                                 : "cursor-row-resize hover:bg-[#80c8e0]/60"

@@ -845,7 +845,7 @@ export default function Sidebar({
                         onPointerMove={handleResizeMove}
                         onPointerUp={handleResizeEnd}
                         onPointerCancel={handleResizeEnd}
-                        className="absolute bottom-0 right-0 top-0 w-1 cursor-col-resize hover:bg-[var(--axon-syntax-function)] hover:opacity-60"
+                        className="absolute bottom-0 right-0 top-0 w-px cursor-col-resize hover:bg-[var(--axon-syntax-function)] hover:opacity-60"
                         aria-hidden="true"
                     />
                 </div>
