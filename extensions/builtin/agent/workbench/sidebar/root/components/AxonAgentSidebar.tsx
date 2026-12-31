@@ -183,10 +183,16 @@ export default function AxonAgentSidebar(props: Props) {
                 onPointerMove={resize}
                 onPointerUp={stopResize}
                 onPointerCancel={stopResize}
-                className={`absolute top-0 z-20 h-full w-px cursor-col-resize transition-colors hover:bg-[var(--axon-syntax-function)]/25 ${
+                className={`group absolute top-0 z-20 h-full w-1 cursor-col-resize ${
                     props.side === "right" ? "left-0" : "right-0"
                 }`}
-            />
+            >
+                <div
+                    className={`pointer-events-none absolute inset-y-0 w-px transition-colors group-hover:bg-[var(--axon-syntax-function)]/25 ${
+                        props.side === "right" ? "left-0" : "right-0"
+                    }`}
+                />
+            </div>
 
             <AgentSidebarHeader
                 activeConversation={session.activeConversation}

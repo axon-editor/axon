@@ -355,13 +355,21 @@ export default function Terminal({
                 {!windowedMode && (
                     <div
                         onPointerDown={handleResizeStart}
-                        className={`absolute left-0 right-0 top-0 z-30 h-px ${
+                        className={`absolute left-0 right-0 top-0 z-30 h-1 ${
                             zoomed || floating
                                 ? "pointer-events-none"
-                                : "cursor-row-resize hover:bg-[#80c8e0]/60"
+                                : "group cursor-row-resize"
                         }`}
                         aria-hidden="true"
-                    />
+                    >
+                        <div
+                            className={`pointer-events-none absolute inset-x-0 top-0 h-px transition-colors ${
+                                zoomed || floating
+                                    ? ""
+                                    : "group-hover:bg-[#80c8e0]/60"
+                            }`}
+                        />
+                    </div>
                 )}
                 <TerminalHeader
                     activePanelTab={activePanelTab}
