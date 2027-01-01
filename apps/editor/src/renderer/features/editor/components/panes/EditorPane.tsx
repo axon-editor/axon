@@ -63,6 +63,7 @@ interface Props {
     onOpenAgent: () => void;
     onOpenTabInTerminal?: (filePath: string) => void;
     onOpenFile?: (filePath: string) => void;
+    onRevealInSidebar?: (path: string) => void;
     onOpenSettings: () => void;
     onOpenTerminal: () => void;
     onSelectTheme: (themeId: ThemeId) => void;
@@ -187,6 +188,7 @@ export default function EditorPane({
     onOpenAgent,
     onOpenTabInTerminal,
     onOpenFile,
+    onRevealInSidebar,
     onOpenSettings,
     onOpenTerminal,
     onSelectTheme,
@@ -414,6 +416,7 @@ export default function EditorPane({
                     }
                     onOpenTabInTerminal={onOpenTabInTerminal}
                     onOpenFile={onOpenFile}
+                    onRevealInSidebar={onRevealInSidebar}
                     onOpenAgent={onOpenAgent}
                     onOpenSettings={onOpenSettings}
                     onOpenTerminal={onOpenTerminal}

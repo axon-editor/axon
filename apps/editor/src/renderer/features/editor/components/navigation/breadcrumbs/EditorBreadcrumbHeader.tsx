@@ -6,8 +6,8 @@
 import { useCallback, useMemo, useState, type RefObject } from "react";
 import * as monaco from "monaco-editor";
 import { collectFileSymbols } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileSymbols";
-import { normalizePath } from "../../../lib/formatting/editorDocumentHelpers";
 import EditorBreadcrumbs from "./EditorBreadcrumbs";
+import { buildBreadcrumbPathItems } from "./path/model/breadcrumbPath";
 import type { EditorSettings } from "@axon-editor/shared/core/settings";
 import type { ExtensionThemeSyntaxStyle } from "@axon-editor/shared/extensions/extensions";
 import type { ResolvedThemeTokens } from "@axon-editor/renderer/shared/lib/theme/themeTokens";
@@ -20,6 +20,12 @@ interface Props {
     largeDocument: boolean;
     liveContent: string;
     onRestoreContent: (content: string) => void;
+    onOpenFile?: (path: string) => void;
+    onSplitFile?: (
+        direction: "right" | "down",
+        filePath: string,
+    ) => void;
+    onRevealInSidebar?: (path: string) => void;
     editorSettings: EditorSettings;
     themeSyntax: Record<string, ExtensionThemeSyntaxStyle>;
     themeTokens: ResolvedThemeTokens;
@@ -33,14 +39,21 @@ export default function EditorBreadcrumbHeader({
     largeDocument,
     liveContent,
     onRestoreContent,
+    onOpenFile,
+    onSplitFile,
+    onRevealInSidebar,
     editorSettings,
     themeSyntax,
     themeTokens,
 }: Props) {
     const [open, setOpen] = useState(false);
+    const breadcrumbItems = useMemo(
+        () => buildBreadcrumbPathItems(filePath, folderPath),
+        [filePath, folderPath],
+    );
     const breadcrumbSegments = useMemo(
-        () => normalizePath(filePath).split("/").filter(Boolean).slice(-4),
-        [filePath],
+        () => breadcrumbItems.map((item) => item.name).slice(-4),
+        [breadcrumbItems],
     );
     const symbols = useMemo(
         () => (largeDocument ? [] : collectFileSymbols(liveContent)),
@@ -72,6 +85,7 @@ export default function EditorBreadcrumbHeader({
     return (
         <EditorBreadcrumbs
             activeSymbol={activeSymbol}
+            breadcrumbItems={breadcrumbItems}
             breadcrumbSegments={breadcrumbSegments}
             filePath={filePath}
             folderPath={folderPath}
@@ -81,6 +95,9 @@ export default function EditorBreadcrumbHeader({
             onToggleOpen={() => setOpen((current) => !current)}
             onClose={() => setOpen(false)}
             onRestoreContent={onRestoreContent}
+            onOpenFile={onOpenFile}
+            onSplitFile={onSplitFile}
+            onRevealInSidebar={onRevealInSidebar}
             currentContent={liveContent}
             editorSettings={editorSettings}
             themeSyntax={themeSyntax}

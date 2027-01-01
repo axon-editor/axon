@@ -29,6 +29,7 @@ interface FileTreeProps {
     loading: boolean;
     activeFile: string | null;
     revealPath: string | null;
+    revealNonce?: number;
     expandedPaths: Set<string>;
     onToggleFolderPath: (path: string) => void;
     onExpandFolderPath: (path: string) => void;
@@ -63,6 +64,7 @@ export default function FileTree({
     loading,
     activeFile,
     revealPath,
+    revealNonce,
     expandedPaths,
     onToggleFolderPath,
     onExpandFolderPath,
@@ -187,6 +189,7 @@ export default function FileTree({
                     onMove={onMove}
                     onImportExternalEntries={onImportExternalEntries}
                     revealPath={revealPath}
+                    revealNonce={revealNonce}
                     expandedPaths={expandedPaths}
                     onToggleFolderPath={onToggleFolderPath}
                     onExpandFolderPath={onExpandFolderPath}

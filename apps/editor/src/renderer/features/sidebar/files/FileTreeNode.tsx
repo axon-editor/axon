@@ -37,6 +37,7 @@ interface Props {
         targetDirPath: string,
     ) => Promise<ImportedExternalEntry[]>;
     revealPath?: string | null;
+    revealNonce?: number;
     expandedPaths: Set<string>;
     onToggleFolderPath: (path: string) => void;
     onExpandFolderPath: (path: string) => void;
@@ -162,6 +163,7 @@ export default function FileTreeNode({
     onMove,
     onImportExternalEntries,
     revealPath,
+    revealNonce,
     expandedPaths,
     onToggleFolderPath,
     onExpandFolderPath,
@@ -242,17 +244,27 @@ export default function FileTreeNode({
             // next level down and continue walking toward the target.
             onExpandFolderPath(node.path);
         }
-    }, [activeFile, node.is_dir, node.path, onExpandFolderPath, revealPath]);
+    }, [
+        activeFile,
+        node.is_dir,
+        node.path,
+        onExpandFolderPath,
+        revealNonce,
+        revealPath,
+    ]);
 
     useEffect(() => {
+        const normalizedNodePath = normalizeTreePath(node.path);
+        const revealTargets = [activeFile, revealPath]
+            .filter((path): path is string => Boolean(path))
+            .map(normalizeTreePath);
         if (
             !node.is_dir &&
-            activeFile &&
-            normalizeTreePath(activeFile) === normalizeTreePath(node.path)
+            revealTargets.some((path) => path === normalizedNodePath)
         ) {
             fileRowRef.current?.scrollIntoView({ block: "nearest" });
         }
-    }, [activeFile, node.is_dir, node.path]);
+    }, [activeFile, node.is_dir, node.path, revealNonce, revealPath]);
 
     useEffect(() => {
         if (node.is_dir && inlineCreate?.parentPath === node.path) {
@@ -648,6 +660,7 @@ export default function FileTreeNode({
                             onMove={onMove}
                             onImportExternalEntries={onImportExternalEntries}
                             revealPath={revealPath}
+                            revealNonce={revealNonce}
                             expandedPaths={expandedPaths}
                             onToggleFolderPath={onToggleFolderPath}
                             onExpandFolderPath={onExpandFolderPath}

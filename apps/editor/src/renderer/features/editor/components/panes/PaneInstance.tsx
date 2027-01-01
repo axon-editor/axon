@@ -107,6 +107,7 @@ interface Props {
     onOpenAgent: () => void;
     onOpenTabInTerminal?: (filePath: string) => void;
     onOpenFile?: (filePath: string) => void;
+    onRevealInSidebar?: (path: string) => void;
     onOpenSettings: () => void;
     onOpenTerminal: () => void;
     onSelectTheme: (themeId: ThemeId) => void;
@@ -168,6 +169,7 @@ export default function PaneInstance({
     onOpenAgent,
     onOpenTabInTerminal,
     onOpenFile,
+    onRevealInSidebar,
     onOpenSettings,
     onOpenTerminal,
     onSelectTheme,
@@ -545,6 +547,18 @@ export default function PaneInstance({
                                         }
                                         onDirtyChange={onDirtyChange}
                                         onOpenFile={onOpenFile}
+                                        onSplitFile={
+                                            onSplitFileAtPane
+                                                ? (direction, splitPath) =>
+                                                      onSplitFileAtPane(
+                                                          direction,
+                                                          splitPath,
+                                                      )
+                                                : undefined
+                                        }
+                                        onRevealInSidebar={
+                                            onRevealInSidebar
+                                        }
                                         onOpenMarkdownPreviewTab={(
                                             markdownPath,
                                         ) =>

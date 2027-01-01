@@ -78,6 +78,8 @@ interface Props {
     visible: boolean;
     onDirtyChange: (path: string, dirty: boolean) => void;
     onOpenFile?: (path: string) => void;
+    onSplitFile?: (direction: "right" | "down", filePath: string) => void;
+    onRevealInSidebar?: (path: string) => void;
     onOpenMarkdownPreviewTab?: (path: string) => void;
     onOpenNavigationTarget?: (
         target: Omit<EditorNavigationTarget, "id">,
@@ -100,7 +102,7 @@ export default function SingleEditor({
     folderPath,
     visible,
     onDirtyChange,
-    onOpenFile,
+    onOpenFile, onSplitFile, onRevealInSidebar,
     onOpenMarkdownPreviewTab,
     onOpenNavigationTarget,
     onCursorChange,
@@ -581,12 +583,8 @@ export default function SingleEditor({
     });
 
     useVimKeybindings({
-        editorRef,
-        filePath,
-        visible,
-        editorReadyNonce,
-        enabled: editorSettings.vimModeEnabled,
-        onModeChange: onVimModeChange,
+        editorRef, filePath, visible, editorReadyNonce,
+        enabled: editorSettings.vimModeEnabled, onModeChange: onVimModeChange,
     });
 
     // Monaco installs its content-change listener once when the editor widget
@@ -924,6 +922,9 @@ export default function SingleEditor({
                     createdAt: new Date().toISOString(),
                 })
             }
+            onOpenFile={onOpenFile}
+            onSplitFile={onSplitFile}
+            onRevealInSidebar={onRevealInSidebar}
             editorSettings={editorSettings}
             themeSyntax={themeSyntax}
             themeTokens={themeTokens}

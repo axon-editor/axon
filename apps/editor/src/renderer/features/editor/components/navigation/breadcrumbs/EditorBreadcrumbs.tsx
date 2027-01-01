@@ -4,9 +4,18 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ChevronRight, History } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+    useEffect,
+    useRef,
+    useState,
+    type MouseEvent as ReactMouseEvent,
+} from "react";
 import { type FileSymbol } from "@axon-editor/renderer/features/sidebar/files/lib/icons/fileSymbols";
 import BufferSymbolsPopover from "./BufferSymbolsPopover";
+import { FileContextMenu } from "./context/components/FileContextMenu";
+import { FolderPickerPopover } from "./folder/components/FolderPickerPopover";
+import { BreadcrumbPathStrip } from "./path/components/BreadcrumbPathStrip";
+import { type BreadcrumbPathItem } from "./path/model/breadcrumbPath";
 import FileTimelinePopover from "../timeline/FileTimelinePopover";
 import type { EditorSettings } from "@axon-editor/shared/core/settings";
 import type { ExtensionThemeSyntaxStyle } from "@axon-editor/shared/extensions/extensions";
@@ -14,6 +23,7 @@ import type { ResolvedThemeTokens } from "@axon-editor/renderer/shared/lib/theme
 
 interface Props {
     activeSymbol: FileSymbol | undefined;
+    breadcrumbItems: BreadcrumbPathItem[];
     breadcrumbSegments: string[];
     filePath: string;
     folderPath: string | null;
@@ -23,6 +33,12 @@ interface Props {
     onToggleOpen: () => void;
     onClose: () => void;
     onRestoreContent: (content: string) => void;
+    onOpenFile?: (path: string) => void;
+    onSplitFile?: (
+        direction: "right" | "down",
+        filePath: string,
+    ) => void;
+    onRevealInSidebar?: (path: string) => void;
     currentContent: string;
     editorSettings: EditorSettings;
     themeSyntax: Record<string, ExtensionThemeSyntaxStyle>;
@@ -31,6 +47,7 @@ interface Props {
 
 export default function EditorBreadcrumbs({
     activeSymbol,
+    breadcrumbItems,
     breadcrumbSegments,
     filePath,
     folderPath,
@@ -40,6 +57,9 @@ export default function EditorBreadcrumbs({
     onToggleOpen,
     onClose,
     onRestoreContent,
+    onOpenFile,
+    onSplitFile,
+    onRevealInSidebar,
     currentContent,
     editorSettings,
     themeSyntax,
@@ -47,9 +67,19 @@ export default function EditorBreadcrumbs({
 }: Props) {
     const breadcrumbRootRef = useRef<HTMLDivElement | null>(null);
     const [timelineOpen, setTimelineOpen] = useState(false);
+    const [folderPicker, setFolderPicker] = useState<{
+        name: string;
+        path: string;
+        left: number;
+    } | null>(null);
+    const [fileMenu, setFileMenu] = useState<{
+        x: number;
+        y: number;
+        path: string;
+    } | null>(null);
 
     useEffect(() => {
-        if (!open && !timelineOpen) return;
+        if (!open && !timelineOpen && !folderPicker) return;
 
         // The symbol browser is visually attached to the breadcrumb bar, but it is
         // still an overlay over the editor. Listening at the document boundary lets
@@ -72,11 +102,14 @@ export default function EditorBreadcrumbs({
             }
             onClose();
             setTimelineOpen(false);
+            setFolderPicker(null);
         };
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key !== "Escape") return;
             onClose();
             setTimelineOpen(false);
+            setFolderPicker(null);
+            setFileMenu(null);
         };
 
         document.addEventListener("pointerdown", handlePointerDown, true);
@@ -89,7 +122,7 @@ export default function EditorBreadcrumbs({
             );
             document.removeEventListener("keydown", handleKeyDown, true);
         };
-    }, [onClose, open, timelineOpen]);
+    }, [folderPicker, onClose, open, timelineOpen]);
 
     return (
         <div
@@ -105,40 +138,53 @@ export default function EditorBreadcrumbs({
                 if (event.key === "Escape") onClose();
             }}
         >
-            {breadcrumbSegments.map((segment, index) => (
-                <span
-                    key={`${segment}:${index}`}
-                    className="flex min-w-0 items-center gap-1"
-                >
-                    {index > 0 && (
-                        <ChevronRight
-                            size={12}
-                            className="shrink-0 opacity-35"
-                        />
-                    )}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (index === breadcrumbSegments.length - 1)
-                                onToggleOpen();
-                        }}
-                        disabled={index !== breadcrumbSegments.length - 1}
-                        className={
-                            index === breadcrumbSegments.length - 1
-                                ? "max-w-[260px] cursor-pointer truncate rounded px-1.5 py-1 text-[var(--axon-editor-foreground)] opacity-75 transition-colors hover:bg-[var(--axon-panel-overlay-hover)] hover:opacity-100"
-                                : "max-w-[180px] truncate px-1.5 py-1 text-left opacity-55"
-                        }
-                    >
-                        {segment}
-                    </button>
-                </span>
-            ))}
+            <BreadcrumbPathStrip
+                items={breadcrumbItems}
+                filePath={filePath}
+                onSelectFolder={(item, event) => {
+                    const rootRect =
+                        breadcrumbRootRef.current?.getBoundingClientRect();
+                    const buttonRect =
+                        event.currentTarget.getBoundingClientRect();
+                    const rootWidth = rootRect?.width ?? 0;
+                    const maxLeft = Math.max(8, rootWidth - 448);
+                    const left = rootRect
+                        ? Math.min(
+                              Math.max(8, buttonRect.left - rootRect.left),
+                              maxLeft,
+                          )
+                        : 8;
+                    onClose();
+                    setTimelineOpen(false);
+                    setFolderPicker({
+                        name: item.name,
+                        path: item.path,
+                        left,
+                    });
+                }}
+                onOpenFile={() => {
+                    setFolderPicker(null);
+                    onToggleOpen();
+                }}
+                onFileContextMenu={(event, path) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setFileMenu({
+                        x: event.clientX,
+                        y: event.clientY,
+                        path,
+                    });
+                }}
+            />
             {activeSymbol && (
                 <>
                     <ChevronRight size={12} className="shrink-0 opacity-35" />
                     <button
                         type="button"
-                        onClick={onToggleOpen}
+                        onClick={() => {
+                            setFolderPicker(null);
+                            onToggleOpen();
+                        }}
                         className="min-w-0 cursor-pointer truncate rounded px-1.5 py-1 text-left text-[var(--axon-syntax-function)] transition-colors hover:bg-[var(--axon-panel-overlay-hover)] hover:text-[var(--axon-editor-foreground)]"
                     >
                         {activeSymbol.name}
@@ -155,6 +201,56 @@ export default function EditorBreadcrumbs({
                     filePath={filePath}
                     symbols={symbols}
                     onSelect={onSelectSymbol}
+                />
+            )}
+            {folderPicker && (
+                <FolderPickerPopover
+                    key={folderPicker.path}
+                    initialFolder={{
+                        name: folderPicker.name,
+                        path: folderPicker.path,
+                    }}
+                    rootPath={folderPath}
+                    left={folderPicker.left}
+                    onClose={() => setFolderPicker(null)}
+                    onOpenFile={(path) => {
+                        onOpenFile?.(path);
+                        setFolderPicker(null);
+                    }}
+                    onFileContextMenu={(
+                        event: ReactMouseEvent,
+                        path: string,
+                    ) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setFileMenu({
+                            x: event.clientX,
+                            y: event.clientY,
+                            path,
+                        });
+                    }}
+                />
+            )}
+            {fileMenu && (
+                <FileContextMenu
+                    menu={fileMenu}
+                    onClose={() => setFileMenu(null)}
+                    onOpen={(path) => {
+                        setFolderPicker(null);
+                        onOpenFile?.(path);
+                    }}
+                    onSplitRight={(path) => {
+                        setFolderPicker(null);
+                        onSplitFile?.("right", path);
+                    }}
+                    onSplitDown={(path) => {
+                        setFolderPicker(null);
+                        onSplitFile?.("down", path);
+                    }}
+                    onRevealInSidebar={(path) => {
+                        setFolderPicker(null);
+                        onRevealInSidebar?.(path);
+                    }}
                 />
             )}
             {folderPath && (

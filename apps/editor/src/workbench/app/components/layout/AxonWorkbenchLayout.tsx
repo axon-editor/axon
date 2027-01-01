@@ -205,6 +205,16 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
     // stays translucent in glass mode, so the toolbar underneath has to leave the
     // top strip to it instead of showing through as a second row of icons.
     const [terminalZoomed, setTerminalZoomed] = React.useState(false);
+    const [sidebarRevealRequest, setSidebarRevealRequest] =
+        React.useState<{ path: string; nonce: number } | null>(null);
+    const handleRevealInSidebar = React.useCallback(
+        (path: string) => {
+            setSidebarView("files");
+            setSidebarCollapsed(false);
+            setSidebarRevealRequest({ path, nonce: Date.now() });
+        },
+        [setSidebarCollapsed, setSidebarView],
+    );
     // Zen entry must land on a clean canvas: panels, terminals and the agent
     // sidebar drop away with the rest of the chrome and can be summoned back one
     // keystroke at a time. The sidebar collapses (not unmounts, that would break
@@ -485,6 +495,7 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
                         rememberExpandedFolders={
                             settings.editor.rememberExpandedFolders
                         }
+                        revealRequest={sidebarRevealRequest}
                         onOpenGitHistoryFile={(commit, file, diff) => {
                             openGitCommitDiff({ commit, file, diff });
                         }}
@@ -751,6 +762,7 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
                                 }
                                 onOpenTabInTerminal={handleOpenTabInTerminal}
                                 onOpenFile={handleFileSelect}
+                                onRevealInSidebar={handleRevealInSidebar}
                                 onOpenSettings={() =>
                                     runCommand(AXON_COMMANDS.OPEN_SETTINGS)
                                 }

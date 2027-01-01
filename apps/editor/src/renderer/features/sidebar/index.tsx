@@ -96,6 +96,7 @@ interface Props {
     view: "files" | "history" | "spotify" | "planning";
     planningEnabled: boolean;
     rememberExpandedFolders: boolean;
+    revealRequest?: { path: string; nonce: number } | null;
     onOpenGitHistoryFile: (
         commit: GitHistoryCommit,
         file: GitHistoryFile,
@@ -304,6 +305,7 @@ export default function Sidebar({
     view,
     planningEnabled,
     rememberExpandedFolders,
+    revealRequest,
     onOpenGitHistoryFile,
     onEntryDeleted,
     onEntryMoved,
@@ -359,6 +361,11 @@ export default function Sidebar({
         // appear without requiring a full Axon restart.
         setTree(treeProp);
     }, [treeProp]);
+
+    useEffect(() => {
+        if (!revealRequest?.path) return;
+        setRevealPath(revealRequest.path);
+    }, [revealRequest]);
 
     // Expanding never prunes anything: reveal, drag-hover, and inline-create all
     // funnel through here so they share the same remembered state.
@@ -812,6 +819,7 @@ export default function Sidebar({
                                 loading={loading}
                                 activeFile={activeFile}
                                 revealPath={revealPath}
+                                revealNonce={revealRequest?.nonce}
                                 expandedPaths={expandedPaths}
                                 onToggleFolderPath={handleToggleFolderPath}
                                 onExpandFolderPath={handleExpandFolderPath}
