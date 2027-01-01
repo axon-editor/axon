@@ -10,6 +10,7 @@ import { type DebugRegistry as DebugHostRegistry } from "@axon/debug-api";
 import { type GitRegistry } from "@axon/git-api";
 import { type LanguagesRegistry } from "@axon/languages-api";
 import { type OutputRegistry } from "@axon/output-api";
+import { type ToastRegistry } from "@axon/toast-api";
 import { type PreviewRegistry } from "@axon/previews-api";
 import { type SettingsRegistry } from "@axon/settings-api";
 import { type StorageRegistry } from "@axon/storage-api";
@@ -112,6 +113,9 @@ export interface AxonExtensionApi {
     // Output is owned by @axon/output-api; Axon owns the bounded output buffer,
     // source attribution, and the Output panel.
     output: OutputRegistry;
+    // Toasts are owned by @axon/toast-api; Axon owns validation, timing, action
+    // routing, remote Markdown fetching, and the workbench viewport.
+    toasts: ToastRegistry;
     // Previews are owned by @axon/previews-api; the extension API only exposes
     // the handle so extension code does not import renderer internals.
     previews: PreviewRegistry;

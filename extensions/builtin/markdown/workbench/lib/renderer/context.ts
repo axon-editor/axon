@@ -7,6 +7,8 @@
 // information needed to resolve relative paths, generate links, and
 // handle task toggles.
 
+import { isExternalHandlerUrl } from "@axon-editor/shared/url/externalUrl";
+
 export interface RenderContext {
     // Absolute path to the markdown file being rendered.
     filePath: string;
@@ -28,7 +30,7 @@ export function resolveMarkdownPath(
     folderPath: string | null,
 ): string {
     // External URLs pass through unchanged.
-    if (/^(https?:|mailto:|tel:)/i.test(src)) return src;
+    if (isExternalHandlerUrl(src)) return src;
 
     // Inline references (anchors, data URIs, blob URIs) pass through.
     if (/^(#|data:|blob:)/i.test(src)) return src;

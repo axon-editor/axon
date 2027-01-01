@@ -15,6 +15,7 @@ import { BrowserWindow, shell } from "electron";
 import path from "path";
 import { readBootAppearance } from "../../settings/boot/bootAppearance";
 import { type WorkspaceCapabilityRegistry } from "../../security/workspaceCapabilities";
+import { isExternalHandlerUrl } from "../../../shared/url/externalUrl";
 import {
     applyWindowGlass,
     getWindowGlassBackground,
@@ -28,10 +29,6 @@ interface SettingsWindowDependencies {
     isWindows: boolean;
     getAxonIconPath: () => string;
     workspaceCapabilities: WorkspaceCapabilityRegistry;
-}
-
-function isExternalHandlerUrl(href: string) {
-    return /^(https?:|mailto:|tel:)/i.test(href);
 }
 
 function routeExternalNavigation(window: BrowserWindow) {

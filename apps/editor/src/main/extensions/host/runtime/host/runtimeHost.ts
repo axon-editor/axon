@@ -30,6 +30,7 @@ import { createLanguagesCapability } from "./capabilities/languages/languagesCap
 import { createWebviewCapability } from "./capabilities/webview/webviewCapability";
 import { createStorageCapability } from "./capabilities/storage/storageCapability";
 import { createOutputCapability } from "./capabilities/output/outputCapability";
+import { createToastCapability } from "./capabilities/toast/toastCapability";
 import { createSettingsCapability } from "./capabilities/settingsCapability";
 import { createTasksCapability } from "./capabilities/tasksCapability";
 import { createTestingCapability } from "./capabilities/testing/testingCapability";
@@ -461,6 +462,7 @@ function createExtensionApi(record: RuntimeExtensionRecord): AxonExtensionApi {
         webview: createWebviewCapability(record.extensionId, currentRendererId),
         storage: createStorageCapability(record.extensionId, currentFolderPath),
         output: createOutputCapability(record.extensionId, currentRendererId),
+        toasts: createToastCapability(record.extensionId, currentRendererId),
         previews: {
             async open(request) {
                 const previewHost = getExtensionPreviewHost();

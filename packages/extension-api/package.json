@@ -20,6 +20,7 @@
     "@axon/git-api": "file:../git-api",
     "@axon/languages-api": "file:../languages-api",
     "@axon/output-api": "file:../output-api",
+    "@axon/toast-api": "file:../toast-api",
     "@axon/previews-api": "file:../previews-api",
     "@axon/settings-api": "file:../settings-api",
     "@axon/storage-api": "file:../storage-api",

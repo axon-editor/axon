@@ -7,10 +7,10 @@ import {
     isDevServerUrl,
     workspacePathFromDevServerUrl,
 } from "@axon-editor/shared/workspace/devServerPath";
+import { isExternalHandlerUrl } from "@axon-editor/shared/url/externalUrl";
 import { resolveProposalPath } from "../conversation/agentProposalPaths";
 
 const FILE_URL_PATTERN = /^file:\/\//i;
-const EXTERNAL_URL_PATTERN = /^(https?:|mailto:|tel:)/i;
 const URL_SCHEME_PATTERN = /^[a-z][a-z\d+\-.]*:/i;
 const WINDOWS_ABSOLUTE_PATH_PATTERN = /^[a-z]:[\\/]/i;
 
@@ -96,7 +96,7 @@ export function resolveAgentMessageLink(
         return path ? { kind: "file", path } : null;
     }
 
-    if (EXTERNAL_URL_PATTERN.test(trimmed)) {
+    if (isExternalHandlerUrl(trimmed)) {
         return { kind: "external", href: trimmed };
     }
 

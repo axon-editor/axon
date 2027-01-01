@@ -137,3 +137,12 @@ export const OUTPUT_API_IPC_CHANNELS = {
 
 export type OutputApiIpcChannel =
     (typeof OUTPUT_API_IPC_CHANNELS)[keyof typeof OUTPUT_API_IPC_CHANNELS];
+
+export const TOAST_API_IPC_CHANNELS = {
+    request: "toast-api:request",
+    result: "toast-api:result",
+    openMarkdown: "toast-api:openMarkdown",
+} as const;
+
+export type ToastApiIpcChannel =
+    (typeof TOAST_API_IPC_CHANNELS)[keyof typeof TOAST_API_IPC_CHANNELS];

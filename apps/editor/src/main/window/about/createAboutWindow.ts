@@ -11,6 +11,7 @@
 import { BrowserWindow, ipcMain, shell } from "electron";
 import path from "path";
 import { AXON_COMMANDS } from "../../../shared/commands/commands";
+import { isExternalHandlerUrl } from "../../../shared/url/externalUrl";
 import { readBootAppearance } from "../../settings/boot/bootAppearance";
 import {
     applyWindowGlass,
@@ -36,10 +37,6 @@ const ABOUT_WINDOW_WIDTH = 480;
 const ABOUT_WINDOW_HEIGHT = 420;
 const WINDOWS_CAPTION_HEIGHT = 36;
 const WINDOWS_CAPTION_SYMBOL_COLOR = "#9aa4b8";
-
-function isExternalHandlerUrl(href: string) {
-    return /^(https?:|mailto:|tel:)/i.test(href);
-}
 
 function routeExternalNavigation(window: BrowserWindow) {
     window.webContents.setWindowOpenHandler(({ url: targetUrl }) => {

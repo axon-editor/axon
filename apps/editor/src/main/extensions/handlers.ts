@@ -17,6 +17,7 @@ import {
     TASKS_API_IPC_CHANNELS,
     TERMINAL_API_IPC_CHANNELS,
     TESTING_API_IPC_CHANNELS,
+    TOAST_API_IPC_CHANNELS,
     WEBVIEW_API_IPC_CHANNELS,
     WORKSPACE_API_IPC_CHANNELS,
 } from "@axon/ipc";
@@ -83,6 +84,10 @@ import {
     configureOutputHost,
     createOutputHost,
 } from "./api/output/host/outputHost";
+import {
+    configureToastHost,
+    createToastHost,
+} from "./api/toast/host/toastHost";
 import { getUserExtensionsPath } from "./paths";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
 
@@ -377,6 +382,23 @@ export function registerExtensionHandlers(
         // Sender matching keeps a stale output result from resolving another
         // window's pending request after a reload.
         outputHost.handleResult(event.sender.id, payload);
+    });
+
+    const toastHost = createToastHost({
+        sendToRenderer: (rendererId, request) => {
+            // Toast messages render in the invoking window only, matching the
+            // renderer-local toast store that acknowledges each request.
+            const target = webContents.fromId(rendererId);
+            if (!target || target.isDestroyed()) return false;
+            target.send(TOAST_API_IPC_CHANNELS.request, request);
+            return true;
+        },
+    });
+    configureToastHost(toastHost);
+    ipcMain.on(TOAST_API_IPC_CHANNELS.result, (event, payload) => {
+        // Sender matching keeps a stale toast result from resolving another
+        // window's pending request after a reload.
+        toastHost.handleResult(event.sender.id, payload);
     });
 
     const authorizeFolder = (rendererId: number, folderPath?: string | null) =>

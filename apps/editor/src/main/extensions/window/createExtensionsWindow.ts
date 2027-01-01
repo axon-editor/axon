@@ -10,6 +10,7 @@
 import { BrowserWindow, shell } from "electron";
 import path from "path";
 import { type ExtensionsWindowIntent } from "../../../shared/extensions/extensions";
+import { isExternalHandlerUrl } from "../../../shared/url/externalUrl";
 import { readBootAppearance } from "../../settings/boot/bootAppearance";
 import { type WorkspaceCapabilityRegistry } from "../../security/workspaceCapabilities";
 import {
@@ -37,10 +38,6 @@ const WINDOWS_CAPTION_HEIGHT = 36;
 const WINDOWS_CAPTION_SYMBOL_COLOR = "#9aa4b8";
 
 type ExtensionsWindow = BrowserWindow & { axonSurface?: string };
-
-function isExternalHandlerUrl(href: string) {
-    return /^(https?:|mailto:|tel:)/i.test(href);
-}
 
 function routeExternalNavigation(window: BrowserWindow) {
     // Marketplace READMEs and source links should open in the user's browser

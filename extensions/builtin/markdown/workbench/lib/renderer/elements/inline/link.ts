@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { isExternalHandlerUrl } from "@axon-editor/shared/url/externalUrl";
 import type { InlineToken } from "../../../parser/types";
 
 // Link renderer. Handles external links, wiki links, and citations.
@@ -18,7 +19,7 @@ export function renderLink(token: InlineToken): string {
     if (token.type !== "link") return "";
 
     const contentHtml = token.children.map(renderInline).join("");
-    const isExternal = /^(https?:|mailto:|tel:)/i.test(token.href);
+    const isExternal = isExternalHandlerUrl(token.href);
 
     if (isExternal) {
         return `<a href="${escapeAttr(token.href)}" ${token.title ? `title="${escapeAttr(token.title)}"` : ""} rel="noreferrer" class="inline-flex items-center gap-1 text-[var(--axon-syntax-function)] underline-offset-4 hover:underline">${contentHtml}${EXTERNAL_LINK_ICON}</a>`;

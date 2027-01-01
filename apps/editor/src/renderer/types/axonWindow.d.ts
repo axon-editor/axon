@@ -106,6 +106,12 @@ import type {
     OutputApiHostRequest,
     OutputApiHostResult,
 } from "../../shared/output/extensionApi/outputApi";
+import type {
+    ToastApiHostRequest,
+    ToastApiHostResult,
+    ToastOpenMarkdownRequest,
+    ToastOpenMarkdownResult,
+} from "../../shared/toast/extensionApi/toastApi";
 import type { WorkspaceFilesChangedEvent } from "@axon/workspace-api";
 import type { WorkspaceIndexSummary } from "../../shared/workspace/workspaceIndex";
 import type {
@@ -776,6 +782,16 @@ declare global {
                 requestId: string,
                 result: OutputApiHostResult,
             ) => void;
+            onToastApiRequest: (
+                callback: (request: ToastApiHostRequest) => void,
+            ) => () => void;
+            reportToastApiResult: (
+                requestId: string,
+                result: ToastApiHostResult,
+            ) => void;
+            openToastMarkdown: (
+                request: ToastOpenMarkdownRequest,
+            ) => Promise<ToastOpenMarkdownResult>;
             setExtensionEnabled: (
                 extensionId: string,
                 enabled: boolean,

@@ -30,6 +30,7 @@ import {
 import { createCliOpenQueue } from "./app/integration/cliOpenQueue";
 import { consumePendingAgentResumeRequest } from "./app/resumeRequest";
 import { getAxonStateDirectory } from "./app/stateDirectory";
+import { isExternalHandlerUrl } from "../shared/url/externalUrl";
 import { registerDiagnosticsHandlers } from "./diagnostics/handlers";
 import { registerExtensionHandlers } from "./extensions/handlers";
 import { registerFileWatcherHandlers } from "./fs/handlers/handlers";
@@ -59,6 +60,7 @@ import { getAxonIconPath } from "./fonts/fonts";
 import { registerSettingsHandlers } from "./settings/handlers/handlers";
 import { registerUpdateHandlers } from "./updates/handlers";
 import { UpdateManager } from "./updates/updater";
+import { registerToastHandlers } from "./toasts/handlers";
 import { createMainProcessIpc } from "./core/ipc/ipc";
 import {
     createBundledServiceController,
@@ -160,9 +162,6 @@ function resolveMacAppBundlePath() {
     }
 
     return appPathParts[0];
-}
-function isExternalHandlerUrl(href: string) {
-    return /^(https?:|mailto:|tel:)/i.test(href);
 }
 let mainWindow: BrowserWindow | null = null;
 let isQuitting = false;
@@ -457,6 +456,7 @@ registerCoreProxyHandlers({
 });
 registerDiagnosticsHandlers(workspaceCapabilities);
 registerExtensionHandlers(workspaceCapabilities, extensionsWindowController);
+registerToastHandlers();
 registerTerminalHandlers({
     resolveTerminalShell: createTerminalShellResolver({
         axonPtyPort,

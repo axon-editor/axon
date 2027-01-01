@@ -9,6 +9,7 @@ import {
     type UpdateInfo,
     type UpdateInstallState,
 } from "../../../../../shared/core/updates";
+import { showUpdateAvailableToast } from "@axon-editor/workbench/contrib/toasts/internal/updateToast";
 
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
 
@@ -47,6 +48,10 @@ export const useUpdateChecking = ({
                         `Axon ${nextUpdateInfo.latestVersion} is available.`,
                         "success",
                     );
+                    // The toolbar and Update modal keep owning download and
+                    // restart, while this toast adds a one-click release-notes
+                    // preview shortcut.
+                    showUpdateAvailableToast(nextUpdateInfo.latestVersion);
                 }
             })
             .catch((err) => {

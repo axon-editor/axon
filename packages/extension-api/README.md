@@ -95,13 +95,14 @@ Runtime commands execute for trusted built-in extensions today. Terminal, debug,
 view, and workspace-index providers can register ownership and appear in runtime
 diagnostics, while their full provider execution paths are still being built.
 The `previews`, `tabs`, `terminals`, `agents`, `workspace`, `git`, `settings`,
-`tasks`, `testing`, `debug`, `languages`, `webview`, `storage`, and `output`
-handles are typed by `@axon/previews-api`, `@axon/tabs-api`,
+`tasks`, `testing`, `debug`, `languages`, `webview`, `storage`, `output`, and
+`toasts` handles are typed by `@axon/previews-api`, `@axon/tabs-api`,
 `@axon/terminal-api`, `@axon/agent-api`, `@axon/workspace-api`,
 `@axon/git-api`, `@axon/settings-api`, `@axon/tasks-api`,
 `@axon/testing-api`, `@axon/debug-api`, `@axon/languages-api`,
-`@axon/webview-api`, `@axon/storage-api`, and `@axon/output-api`; their
-request types and host ownership live in those separate API packages. Workspace
+`@axon/webview-api`, `@axon/storage-api`, `@axon/output-api`, and
+`@axon/toast-api`; their request types and host ownership live in those
+separate API packages. Workspace
 file, search, root, index, and watcher operations route through their own host,
 Git queries, mutations, and UI opens route through the Git host, settings
 reads, updates, previews, and UI opens route through the Settings host, task
@@ -111,9 +112,11 @@ Testing host, adapter lists, debug session control, events, and Debugger modal
 opens route through the Debug host, language server status, lifecycle,
 diagnostics, tool status, events, and Language Tools opens route through the
 Languages host, opening an extension's own packaged webview tab routes through
-the Webview host, key-value persistence routes through the Storage host, and
-output entries, snapshots, and panel opens route through the Output host;
-workspace index provider execution still waits on the isolated extension host.
+the Webview host, key-value persistence routes through the Storage host,
+output entries, snapshots, and panel opens route through the Output host, and
+workbench toast requests and remote Markdown preview actions route through the
+Toast host and extension preview host; workspace index provider execution still
+waits on the isolated extension host.
 See
 [`../../docs/EXTENSION_API.md`](../../docs/EXTENSION_API.md) for the Axon API
 inventory and the host request flows.

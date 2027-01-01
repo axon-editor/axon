@@ -713,6 +713,21 @@ html.axon-native-glass .axon-tooltip {
   }
 }
 
+@keyframes axonToastIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.axon-toast-enter {
+  animation: axonToastIn 160ms ease-out both;
+}
+
 /* Settings modal section change. The right-hand content area is keyed by the
  * active section, so switching pages remounts it with this enter animation: a
  * quiet fade paired with a six-pixel rise keeps the swap feeling physical
@@ -855,7 +870,8 @@ html.axon-native-glass .axon-tooltip {
 @media (prefers-reduced-motion: reduce) {
   .axon-modal-overlay,
   .axon-modal-panel,
-  .axon-popover {
+  .axon-popover,
+  .axon-toast-enter {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
   }

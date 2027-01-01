@@ -24,6 +24,7 @@ import {
     isDevServerUrl,
     workspacePathFromDevServerUrl,
 } from "@axon-editor/shared/workspace/devServerPath";
+import { isExternalHandlerUrl } from "@axon-editor/shared/url/externalUrl";
 import { preloadHighlighter } from "../lib/renderer/highlight";
 import {
     morphdom,
@@ -367,7 +368,8 @@ export default function MarkdownPreview({
                         splitLocalReference(href);
                     if (
                         linkPathname &&
-                        !/^(https?:|mailto:|tel:|#|data:|blob:|axon:|javascript:)/i.test(
+                        !isExternalHandlerUrl(linkPathname) &&
+                        !/^(#|data:|blob:|axon:|javascript:)/i.test(
                             linkPathname,
                         )
                     ) {
@@ -382,7 +384,7 @@ export default function MarkdownPreview({
                     }
                 }
 
-                if (href && /^(https?:|mailto:|tel:)/i.test(href)) {
+                if (href && isExternalHandlerUrl(href)) {
                     e.preventDefault();
                     window.axon?.openExternalLink(href);
                     return;
@@ -675,9 +677,8 @@ function splitLocalReference(src: string): {
 // in-page anchor, data URI, or already-issued axon ticket.
 function isLocalAssetPath(pathname: string): boolean {
     if (!pathname) return false;
-    return !/^(https?:|mailto:|tel:|#|data:|blob:|axon:|javascript:)/i.test(
-        pathname,
-    );
+    if (isExternalHandlerUrl(pathname)) return false;
+    return !/^(#|data:|blob:|axon:|javascript:)/i.test(pathname);
 }
 
 // Rewrites src and poster attributes in the rendered HTML. Local paths

@@ -33,6 +33,7 @@ import { fontStack } from "../../../../renderer/shared/lib/fonts/fonts";
 import WorkbenchOverlays from "../overlays/WorkbenchOverlays";
 import WorkbenchStatusBar from "../status/WorkbenchStatusBar";
 import WorkspaceSafetyOverlays from "../overlays/WorkspaceSafetyOverlays";
+import ToastOverlayHost from "../overlays/ToastOverlayHost";
 import ZenCommandLine from "../zen/ZenCommandLine";
 import { useZenTransition } from "../../lib/ui/useZenTransition";
 import { openGitCommitDiff } from "@axon-builtin-git/git/lib/gitGraphTab";
@@ -909,6 +910,8 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
             <WorkbenchOverlays {...props} />
 
             <WorkspaceSafetyOverlays {...props} />
+
+            <ToastOverlayHost />
         </div>
     );
 };

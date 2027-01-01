@@ -37,6 +37,8 @@ This example exercises the typed `@axon/extension-api` runtime contract:
   `@axon/storage-api`;
 - appending output entries, reading bounded snapshots, and opening the Output
   panel through `api.output`, typed by `@axon/output-api`;
+- showing and dismissing validated workbench toasts with a Markdown preview
+  action through `api.toasts`, typed by `@axon/toast-api`;
 - terminal profile registration and debug configuration resolution;
 - cancellable workspace indexing registration;
 - lifecycle cleanup through `context.subscriptions`.

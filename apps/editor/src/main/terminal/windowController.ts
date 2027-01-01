@@ -34,6 +34,7 @@ import {
     type TerminalWindowHandoff,
 } from "../../shared/terminal/terminalWindow";
 import { type WorkspaceCapabilityRegistry } from "../security/workspaceCapabilities";
+import { isExternalHandlerUrl } from "../../shared/url/externalUrl";
 
 interface TerminalWindowDependencies {
     axonDevServerUrl: string;
@@ -54,10 +55,6 @@ const TERMINAL_WINDOW_MIN_HEIGHT = 320;
 // with a stale handoff; too long and closing the window feels stuck for the
 // exchange.
 const DOCK_FALLBACK_TIMEOUT_MS = 700;
-
-function isExternalHandlerUrl(href: string) {
-    return /^(https?:|mailto:|tel:)/i.test(href);
-}
 
 function isTerminalWindow(window: BrowserWindow) {
     return (

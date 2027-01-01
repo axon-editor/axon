@@ -30,6 +30,7 @@ other capabilities are their own APIs or internal workbench layers.
 | `@axon/webview-api` | Opening an extension's own packaged webview tab |
 | `@axon/storage-api` | Extension global and workspace key-value storage |
 | `@axon/output-api` | Appending validated output entries, reading bounded output snapshots, and opening the Output panel |
+| `@axon/toast-api` | Showing and dismissing validated workbench toasts with optional images and link or Markdown preview actions |
 | `@axon/protocol` | Terminal wire protocol and replay constants |
 | `@axon/ipc` | Shared IPC channel names between main and preload |
 | `@axon/config` | Shared repository and extension path conventions |
@@ -84,6 +85,7 @@ It currently covers:
 | Webview extension API | `@axon/webview-api`, Webview host, ExtensionWebviewServer and ExtensionWebview | Opening an extension's own packaged webview tab in the invoking window |
 | Storage extension API | `@axon/storage-api`, Storage host and runtime invocation context | Global and workspace key-value storage with extension isolation and atomic JSON persistence |
 | Output extension API | `@axon/output-api`, Output host and runtime capability | Appending extension-attributed entries, bounded output snapshots, and Output panel opening |
+| Toast extension API | `@axon/toast-api`, Toast host and runtime capability | Showing validated transient toasts with optional images, external links, and remote Markdown preview actions |
 | Git API | Git extension and main Git handlers | Status, diff, graph, history, branches, stashes, conflicts, worktrees |
 | LSP API | Main LSP services and renderer services | Language server lifecycle, diagnostics, completion, hover, definitions, references, rename, formatting |
 | Problems and diagnostics API | Problems extension and diagnostic cache | Monaco markers, LSP diagnostics, project diagnostics, navigation |
@@ -120,6 +122,7 @@ of defining every capability itself:
 | Webview API | `packages/webview-api` | Open an extension's own packaged webview tab |
 | Storage API | `packages/storage-api` | Global and workspace extension key-value storage |
 | Output API | `packages/output-api` | Extension output entries, bounded snapshots, Output panel opening |
+| Toast API | `packages/toast-api` | Workbench toasts, action routing, and remote Markdown previews |
 
 `AxonExtensionApi` exposes `api.previews` typed from `@axon/previews-api`,
 `api.tabs` typed from `@axon/tabs-api`, `api.terminals` typed from
@@ -130,9 +133,9 @@ of defining every capability itself:
 `@axon/testing-api`, `api.debug` typed from `@axon/debug-api` alongside its
 existing debug provider registration surface, `api.languages` typed from
 `@axon/languages-api`, `api.webview` typed from `@axon/webview-api`,
-`api.storage` typed from `@axon/storage-api`, and `api.output` typed from
-`@axon/output-api`. None of those capability request types live in
-`@axon/extension-api`.
+`api.storage` typed from `@axon/storage-api`, `api.output` typed from
+`@axon/output-api`, and `api.toasts` typed from `@axon/toast-api`. None of
+those capability request types live in `@axon/extension-api`.
 
 ## Host-Owned Previews
 
@@ -1114,5 +1117,72 @@ await api.output.open();
   from 1 to 200.
 - Output operations are UI-only and require no workspace-trust gate; `append`
   never steals focus or opens the panel automatically.
-- Clearing output, custom channels or filters, notifications/toasts, and
-  separate extension-owned output panels stay outside this pass.
+- Clearing output, custom channels or filters, and separate extension-owned
+  output panels stay outside this pass; transient notifications use the
+  dedicated Host-Owned Toasts API below.
+
+## Host-Owned Toasts
+
+### Contract
+
+`@axon/toast-api` exports `ToastRegistry`:
+
+```ts
+export interface ToastRegistry {
+  show(request: ToastShowRequest): Promise<ToastActionResult>;
+  dismiss(request: ToastDismissRequest): Promise<ToastActionResult>;
+}
+```
+
+### Example
+
+```ts
+const result = await api.toasts.show({
+  id: "scan-complete",
+  level: "success",
+  title: "Indexed workspace",
+  message: "Indexed 42 files.",
+  image: { url: "https://example.com/thumb.png", alt: "Workspace preview" },
+  action: {
+    type: "openMarkdown",
+    label: "View release notes",
+    url: "https://raw.githubusercontent.com/axon-editor/axon/main/docs/EXTENSION_API.md",
+    title: "Axon Extension API",
+  },
+});
+
+if (result.ok) {
+  await api.toasts.dismiss({ id: "scan-complete" });
+}
+```
+
+### Request Flow
+
+1. An extension calls `api.toasts.show` or `api.toasts.dismiss`.
+2. The runtime capability pins the calling extension id and asks the main
+   Toast host to operate for the invoking renderer.
+3. The main Toast host validates the payload, scopes caller-provided ids by
+   extension, and sends `toast-api:request` to that renderer.
+4. `useToastApiHost` updates the renderer toast store and acknowledges the
+   request. `ToastViewport` renders the bottom-right stack above the status bar.
+5. Link actions open through the existing external-link guard. Markdown actions
+   call `toast-api:openMarkdown`; main validates and fetches the HTTPS URL with
+   timeout, redirect, and 1 MiB size limits, then opens the content in a
+   Markdown preview tab through the extension preview host.
+
+### Security and Behavior
+
+- Toasts auto-dismiss after 4 seconds for `info`/`success` and 8 seconds for
+  `warning`/`error` unless a custom `durationMs` is supplied. Hovering or
+  focusing pauses the timer; clicking dismisses the toast.
+- When an action is present, the toast body is a keyboard-activatable button
+  that runs the action and dismisses. Action failures surface as an error toast.
+  The separate close button always dismisses without running the action.
+- Images use HTTPS URLs; link actions accept `http`, `https`, `mailto`, and
+  `tel`; remote Markdown actions accept HTTPS URLs only.
+- Extension-provided ids are scoped by extension id so they cannot collide with
+  other extensions or internal Axon toasts. Updating an existing id replaces
+  the toast in place and restarts its timer; the stack keeps the newest five.
+- Output entries are not mirrored into toasts automatically. Custom toast
+  components, persistent notifications, and extension-owned toast viewports
+  stay outside this pass.

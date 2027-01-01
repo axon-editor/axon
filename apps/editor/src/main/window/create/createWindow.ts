@@ -6,6 +6,7 @@
 import { app, BrowserWindow, shell } from "electron";
 import path from "path";
 import { type AxonCommand } from "../../../shared/commands/commands";
+import { isExternalHandlerUrl } from "../../../shared/url/externalUrl";
 import { readBootAppearance } from "../../settings/boot/bootAppearance";
 import { buildApplicationMenu } from "../menu/menu";
 import {
@@ -36,10 +37,6 @@ interface WindowDependencies {
 interface CreateWindowOptions {
     existingWindow?: BrowserWindow | null;
     restoreSession?: boolean;
-}
-
-function isExternalHandlerUrl(href: string) {
-    return /^(https?:|mailto:|tel:)/i.test(href);
 }
 
 function routeExternalNavigation(window: BrowserWindow) {

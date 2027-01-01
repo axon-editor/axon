@@ -451,6 +451,46 @@ const extension: AxonExtensionModule = {
         );
 
         context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.showToast",
+                (message) => {
+                    const text =
+                        typeof message === "string" && message.trim().length > 0
+                            ? message.trim()
+                            : "Extension toast";
+                    // Axon owns validation, timing, action routing, and the
+                    // bottom-right workbench viewport.
+                    return api.toasts.show({
+                        level: "info",
+                        title: "Runtime API Example",
+                        message: text,
+                        action: {
+                            type: "openMarkdown",
+                            label: "Open API docs",
+                            url: "https://raw.githubusercontent.com/axon-editor/axon/main/docs/EXTENSION_API.md",
+                            title: "Axon Extension API",
+                        },
+                    });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
+            api.commands.registerCommand(
+                "examples.runtime.dismissToast",
+                (id) => {
+                    if (typeof id !== "string" || id.trim() === "") {
+                        return {
+                            ok: false,
+                            message: "A toast id is required.",
+                        };
+                    }
+                    return api.toasts.dismiss({ id: id.trim() });
+                },
+            ),
+        );
+
+        context.subscriptions.push(
             api.terminals.registerTerminalProfile("examples.runtime.node", {
                 createProfile() {
                     return {

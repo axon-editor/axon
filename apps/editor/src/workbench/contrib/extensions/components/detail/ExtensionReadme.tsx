@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DOMPurify from "dompurify";
+import { isExternalHandlerUrl } from "@axon-editor/shared/url/externalUrl";
 import { FileText, Loader2, TriangleAlert } from "lucide-react";
 import { parse } from "@axon-builtin-markdown/lib/parser";
 import {
@@ -166,7 +167,7 @@ export function ExtensionReadme({
                 return;
             }
 
-            if (/^(https?:|mailto:|tel:)/i.test(href)) {
+            if (isExternalHandlerUrl(href)) {
                 event.preventDefault();
                 window.axon?.openExternalLink(href);
             }
