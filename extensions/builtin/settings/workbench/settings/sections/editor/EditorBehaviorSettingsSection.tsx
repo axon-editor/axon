@@ -105,6 +105,20 @@ export default function EditorBehaviorSettingsSection({
             </SettingsField>
 
             <SettingsField
+                rowKey="vim-keybindings"
+                label="Vim keybindings"
+                description="Enables Vim-style Normal, Insert, and Visual keybindings in file editors. Toggle the same setting from the command palette or with Cmd+Alt+V / Ctrl+Alt+V."
+            >
+                <SettingsToggle
+                    checked={draft.editor.vimModeEnabled}
+                    onChange={(checked) =>
+                        onUpdateEditor("vimModeEnabled", checked)
+                    }
+                    label={draft.editor.vimModeEnabled ? "Enabled" : "Disabled"}
+                />
+            </SettingsField>
+
+            <SettingsField
                 rowKey="multi-cursor-modifier"
                 label="Multi-cursor modifier"
                 description="Choose the modifier used for adding cursors with mouse clicks."

@@ -26,6 +26,7 @@ const createProps = (): ComponentProps<typeof StatusBar> => ({
     codeSnapshotAvailable: true,
     hasWorkspace: true,
     language: "typescript",
+    vimMode: null,
     languageToolsOpen: false,
     cursor: { line: 1, col: 1 },
     sidebarCollapsed: false,
@@ -125,5 +126,44 @@ describe("StatusBar Git Graph control", () => {
         expect(
             container.querySelector('[aria-label="Source control"]'),
         ).not.toBeNull();
+    });
+});
+
+describe("StatusBar Vim mode indicator", () => {
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeAll(() => {
+        reactTestEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+    });
+
+    afterAll(() => {
+        reactTestEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
+    });
+
+    beforeEach(() => {
+        container = document.createElement("div");
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    it("shows the active Vim mode label when enabled", () => {
+        act(() =>
+            root.render(<StatusBar {...createProps()} vimMode="visual-line" />),
+        );
+
+        expect(container.textContent).toContain("V-LINE");
+    });
+
+    it("hides the label when Vim keybindings are disabled", () => {
+        act(() => root.render(<StatusBar {...createProps()} vimMode={null} />));
+
+        expect(container.textContent).not.toContain("NORMAL");
+        expect(container.textContent).not.toContain("INSERT");
     });
 });

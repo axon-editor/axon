@@ -148,6 +148,7 @@ export interface EditorSettings {
     hoverPlacement: EditorHoverPlacement;
     codeFoldingEnabled: boolean;
     emmetEnabled: boolean;
+    vimModeEnabled: boolean;
     autoSave: boolean;
     formatOnSave: boolean;
     prettierIndentationEnabled: boolean;

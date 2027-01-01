@@ -37,6 +37,7 @@ const WorkbenchStatusBar = (props: AxonWorkbenchLayoutProps) => {
         spotifyState,
         terminalOpen,
         themeTokens,
+        vimStatus,
         workspaceIndex,
         visible = true,
     } = props;
@@ -52,6 +53,12 @@ const WorkbenchStatusBar = (props: AxonWorkbenchLayoutProps) => {
             )}
             hasWorkspace={!!folderPath}
             language={language}
+            vimMode={
+                settings.editor.vimModeEnabled &&
+                vimStatus?.filePath === (activePane?.activeFile ?? null)
+                    ? vimStatus.mode
+                    : null
+            }
             languageToolsOpen={languageToolsOpen}
             cursor={cursorInfo}
             sidebarCollapsed={sidebarCollapsed}

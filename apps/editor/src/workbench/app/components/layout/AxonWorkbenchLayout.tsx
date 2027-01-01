@@ -104,6 +104,7 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
         handleOpenHtmlPreview,
         handleOpenSettingsTab,
         handleOpenNavigationTarget,
+        onVimModeChange,
         handleOpenPathInTerminal,
         handleOpenTabInTerminal,
         handleRefresh,
@@ -681,6 +682,7 @@ const AxonWorkbenchLayout = (props: AxonWorkbenchLayoutProps) => {
                                     setCursorInfo({ line, col })
                                 }
                                 onLanguageChange={setLanguage}
+                                onVimModeChange={onVimModeChange}
                                 onMoveTabBetweenPanes={(f, src, tgt) =>
                                     setLayout((prev) =>
                                         moveTabBetweenPanes(prev, src, tgt, f),

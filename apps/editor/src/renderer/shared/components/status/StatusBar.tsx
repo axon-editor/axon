@@ -27,6 +27,10 @@ import Tooltip from "../primitives/Tooltip";
 import Reveal from "../primitives/Reveal";
 import SpotifyWave from "@axon-builtin-spotify/player/SpotifyWave";
 import { type BottomPanelTab } from "../../../../platform/panel/bottomPanel";
+import {
+    VIM_MODE_LABELS,
+    type VimMode,
+} from "../../../../shared/editor/vim/vimMode";
 import { type ResolvedThemeTokens } from "../../lib/theme/themeTokens";
 import AnimatedWorkspaceCount from "../animated/AnimatedWorkspaceCount";
 
@@ -56,6 +60,7 @@ interface Props {
     codeSnapshotAvailable: boolean;
     hasWorkspace: boolean;
     language: string;
+    vimMode: VimMode | null;
     languageToolsOpen: boolean;
     cursor: { line: number; col: number };
     sidebarCollapsed: boolean;
@@ -96,6 +101,7 @@ const StatusBar = ({
     codeSnapshotAvailable,
     hasWorkspace,
     language,
+    vimMode,
     languageToolsOpen,
     cursor,
     sidebarCollapsed,
@@ -316,6 +322,14 @@ const StatusBar = ({
             <div className="ml-auto flex shrink-0 items-center gap-1">
                 <Reveal show={!!activeFile} contentClassName="gap-1">
                     <>
+                        {vimMode && (
+                            <>
+                                <span className="flex h-5 items-center rounded px-1.5 text-[10px] font-semibold tracking-[0.08em] text-[var(--axon-syntax-function)]">
+                                    {VIM_MODE_LABELS[vimMode]}
+                                </span>
+                                <div className="h-4 w-px bg-[var(--axon-panel-border)]" />
+                            </>
+                        )}
                         {codeSnapshotAvailable && (
                             <>
                                 <Tooltip

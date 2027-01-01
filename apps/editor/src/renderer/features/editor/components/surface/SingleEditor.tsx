@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type OnMount } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import { type EditorSettings } from "@axon-editor/shared/core/settings";
+import { type VimMode } from "@axon-editor/shared/editor/vim/vimMode";
 import {
     isLargeDocumentModel,
     isReducedDocumentModel,
@@ -52,6 +53,7 @@ import useGitLineTrace from "../../lib/git/useGitLineTrace";
 import { useAxonBufferDocument } from "../../lib/buffer/loading/useAxonBufferDocument";
 import { useEditorSave } from "../../lib/hooks/persistence/useEditorSave";
 import { useEditorBreakpoints } from "../../lib/hooks/debugging/useEditorBreakpoints";
+import { useVimKeybindings } from "../../lib/vim/hooks/useVimKeybindings";
 import {
     rememberEditorViewState,
     restoreEditorViewState,
@@ -82,6 +84,7 @@ interface Props {
     ) => void;
     onCursorChange: (line: number, col: number) => void;
     onLanguageChange: (lang: string) => void;
+    onVimModeChange?: (filePath: string, mode: VimMode) => void;
     editorSettings: EditorSettings;
     languageServicesEnabled: boolean;
     themeSyntax: Record<string, ExtensionThemeSyntaxStyle>;
@@ -102,6 +105,7 @@ export default function SingleEditor({
     onOpenNavigationTarget,
     onCursorChange,
     onLanguageChange,
+    onVimModeChange,
     editorSettings,
     languageServicesEnabled,
     themeSyntax,
@@ -574,6 +578,15 @@ export default function SingleEditor({
         themeSyntax,
         themeTokens,
         visible,
+    });
+
+    useVimKeybindings({
+        editorRef,
+        filePath,
+        visible,
+        editorReadyNonce,
+        enabled: editorSettings.vimModeEnabled,
+        onModeChange: onVimModeChange,
     });
 
     // Monaco installs its content-change listener once when the editor widget

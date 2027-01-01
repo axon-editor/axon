@@ -46,6 +46,7 @@ interface AppCommandRunnerOptions {
     handleSaveActiveFile: () => void;
     handleSaveActiveFileAs: () => Promise<void>;
     handleToggleAutoSave: () => void;
+    handleSetVimKeybindings: (enabled: boolean) => void;
     navigateDiagnostic: (direction: 1 | -1) => void;
     openProblemsTab: () => void;
     refreshGitStatus: RefreshGitStatus;
@@ -98,6 +99,7 @@ export function useAppCommandRunner({
     handleSaveActiveFile,
     handleSaveActiveFileAs,
     handleToggleAutoSave,
+    handleSetVimKeybindings,
     navigateDiagnostic,
     openProblemsTab,
     refreshGitStatus,
@@ -309,6 +311,12 @@ export function useAppCommandRunner({
                     break;
                 case AXON_COMMANDS.TOGGLE_AUTO_SAVE:
                     handleToggleAutoSave();
+                    break;
+                case AXON_COMMANDS.ENABLE_VIM_KEYBINDINGS:
+                    handleSetVimKeybindings(true);
+                    break;
+                case AXON_COMMANDS.DISABLE_VIM_KEYBINDINGS:
+                    handleSetVimKeybindings(false);
                     break;
                 case AXON_COMMANDS.CLOSE_TAB:
                     handleCloseActiveTab();
@@ -592,6 +600,7 @@ export function useAppCommandRunner({
             handleSaveActiveFile,
             handleSaveActiveFileAs,
             handleToggleAutoSave,
+            handleSetVimKeybindings,
             handleTogglePaneMaximize,
             folderPath,
             navigateDiagnostic,

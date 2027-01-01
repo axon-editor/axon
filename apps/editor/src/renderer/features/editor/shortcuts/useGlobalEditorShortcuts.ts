@@ -87,6 +87,28 @@ export function useGlobalEditorShortcuts({
                 return;
             }
 
+            // Alt/Option changes event.key on macOS layouts, so the physical
+            // KeyV code is the only reliable way to match this chord everywhere.
+            if (
+                (event.metaKey || event.ctrlKey) &&
+                event.altKey &&
+                !event.shiftKey &&
+                event.code === "KeyV"
+            ) {
+                event.preventDefault();
+                void onSaveSettings(
+                    {
+                        ...settings,
+                        editor: {
+                            ...settings.editor,
+                            vimModeEnabled: !settings.editor.vimModeEnabled,
+                        },
+                    },
+                    { announce: false },
+                );
+                return;
+            }
+
             const nextFontSettings = settingsFromEditorFontZoomShortcut(
                 event,
                 settings,

@@ -10,6 +10,8 @@ export const AXON_COMMANDS = {
     OPEN_RECENT: "open-recent",
     SAVE: "save",
     SAVE_AS: "save-as",
+    ENABLE_VIM_KEYBINDINGS: "enable-vim-keybindings",
+    DISABLE_VIM_KEYBINDINGS: "disable-vim-keybindings",
     TOGGLE_AUTO_SAVE: "toggle-auto-save",
     CLOSE_TAB: "close-tab",
     SPLIT_EDITOR_RIGHT: "split-editor-right",

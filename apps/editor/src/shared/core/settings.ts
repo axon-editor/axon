@@ -237,6 +237,7 @@ export interface EditorSettings {
     hoverPlacement: EditorHoverPlacement;
     codeFoldingEnabled: boolean;
     emmetEnabled: boolean;
+    vimModeEnabled: boolean;
     autoSave: boolean;
     formatOnSave: boolean;
     prettierIndentationEnabled: boolean;
@@ -349,6 +350,7 @@ export const DEFAULT_SETTINGS: AxonSettings = {
         hoverPlacement: "top",
         codeFoldingEnabled: true,
         emmetEnabled: true,
+        vimModeEnabled: false,
         autoSave: false,
         formatOnSave: false,
         prettierIndentationEnabled: false,
@@ -745,6 +747,10 @@ export function normalizeSettings(value: unknown): AxonSettings {
                 typeof editor.emmetEnabled === "boolean"
                     ? editor.emmetEnabled
                     : DEFAULT_SETTINGS.editor.emmetEnabled,
+            vimModeEnabled:
+                typeof editor.vimModeEnabled === "boolean"
+                    ? editor.vimModeEnabled
+                    : DEFAULT_SETTINGS.editor.vimModeEnabled,
             autoSave:
                 typeof editor.autoSave === "boolean"
                     ? editor.autoSave

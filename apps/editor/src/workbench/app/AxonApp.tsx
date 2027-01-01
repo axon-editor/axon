@@ -46,6 +46,7 @@ import {
 } from "../../platform/panel/bottomPanel";
 import { buildAppPaletteCommands } from "./lib/commands/appCommandPalette";
 import { useAppDerivedState } from "./lib/state/useAppDerivedState";
+import { useVimWorkbenchState } from "./lib/state/useVimWorkbenchState";
 import { useAxonAppEffects } from "./lib/workspace/hooks/useAxonAppEffects";
 import { useAppCommandRunner } from "./lib/commands/useAppCommandRunner";
 import { useSettingsWindowSync } from "./lib/workspace/hooks/useSettingsWindowSync";
@@ -467,6 +468,8 @@ export const useAxonAppViewModel = ({
         },
         [appendOutput],
     );
+    const { vimStatus, handleVimModeChange, handleSetVimKeybindings } =
+        useVimWorkbenchState(settings, handleSettingsSave);
     useEffect(() => {
         // Rendering with a fallback is enough to survive this launch, but leaving
         // the unavailable ID on disk would repeat the
@@ -722,6 +725,7 @@ export const useAxonAppViewModel = ({
         handleSaveActiveFile,
         handleSaveActiveFileAs,
         handleToggleAutoSave,
+        handleSetVimKeybindings,
         navigateDiagnostic,
         openProblemsTab,
         refreshGitStatus,
@@ -898,6 +902,7 @@ export const useAxonAppViewModel = ({
         handleRunWorkspaceTask,
         handleSettingsPreview,
         handleSettingsSave,
+        onVimModeChange: handleVimModeChange,
         handleSplit,
         handleSwitchWorkspaceRoot,
         handleTogglePaneMaximize,
@@ -934,6 +939,7 @@ export const useAxonAppViewModel = ({
         updateInfo,
         updateInstallState,
         updateModalOpen,
+        vimStatus,
         workspaceOverviewOpen,
         windowFullScreen,
         workspaceRoots,

@@ -28,6 +28,7 @@ import {
     type ThemeId,
 } from "@axon-editor/shared/core/settings";
 import { type GitChange } from "@axon-editor/shared/workspace/git";
+import { type VimMode } from "@axon-editor/shared/editor/vim/vimMode";
 import { type EditorDiagnostic } from "@axon-editor/shared/editor/language/diagnostics/diagnostics";
 import {
     type ExtensionState,
@@ -80,6 +81,7 @@ interface Props {
     onDirtyChange: (paneId: string, filePath: string, dirty: boolean) => void;
     onCursorChange: (line: number, col: number) => void;
     onLanguageChange: (lang: string) => void;
+    onVimModeChange?: (filePath: string, mode: VimMode) => void;
     onMoveTabBetweenPanes: (
         filePath: string,
         sourcePaneId: string,
@@ -199,6 +201,7 @@ export default function EditorPane({
     onDirtyChange,
     onCursorChange,
     onLanguageChange,
+    onVimModeChange,
     onMoveTabBetweenPanes,
     onClosePane,
     onResizeSplit,
@@ -425,6 +428,7 @@ export default function EditorPane({
                     onDirtyChange={(f, d) => onDirtyChange(pane.id, f, d)}
                     onCursorChange={onCursorChange}
                     onLanguageChange={onLanguageChange}
+                    onVimModeChange={onVimModeChange}
                     editorSettings={editorSettings}
                     languageServicesEnabled={languageServicesEnabled}
                     currentThemeId={currentThemeId}

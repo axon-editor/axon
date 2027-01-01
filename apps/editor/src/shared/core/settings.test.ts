@@ -40,6 +40,26 @@ describe("font settings", () => {
     });
 });
 
+describe("Vim keybinding settings", () => {
+    it("defaults Vim keybindings off", () => {
+        expect(DEFAULT_SETTINGS.editor.vimModeEnabled).toBe(false);
+        expect(normalizeSettings({ editor: {} }).editor.vimModeEnabled).toBe(
+            false,
+        );
+    });
+
+    it("preserves an explicit Vim keybindings preference", () => {
+        expect(
+            normalizeSettings({ editor: { vimModeEnabled: true } }).editor
+                .vimModeEnabled,
+        ).toBe(true);
+        expect(
+            normalizeSettings({ editor: { vimModeEnabled: false } }).editor
+                .vimModeEnabled,
+        ).toBe(false);
+    });
+});
+
 describe("editor formatting settings", () => {
     it("preserves auto-save and defaults it off for older settings", () => {
         expect(

@@ -463,6 +463,44 @@ export function buildAppPaletteCommands({
             keywords: ["save", "automatic", "autosave"],
         },
         {
+            id: AXON_COMMANDS.ENABLE_VIM_KEYBINDINGS,
+            title: "Enable Vim Keybindings",
+            group: "Editor",
+            shortcut: "Cmd Alt V",
+            subtitle: settings.editor.vimModeEnabled
+                ? "Vim keybindings are already enabled"
+                : "Use Normal, Insert, and Visual keys in file editors",
+            keywords: [
+                "vim",
+                "neovim",
+                "modal",
+                "normal",
+                "insert",
+                "visual",
+                "keybindings",
+            ],
+            disabled: settings.editor.vimModeEnabled,
+        },
+        {
+            id: AXON_COMMANDS.DISABLE_VIM_KEYBINDINGS,
+            title: "Disable Vim Keybindings",
+            group: "Editor",
+            shortcut: "Cmd Alt V",
+            subtitle: settings.editor.vimModeEnabled
+                ? "Return file editors to standard Monaco typing"
+                : "Vim keybindings are already disabled",
+            keywords: [
+                "vim",
+                "neovim",
+                "modal",
+                "normal",
+                "insert",
+                "visual",
+                "keybindings",
+            ],
+            disabled: !settings.editor.vimModeEnabled,
+        },
+        {
             id: AXON_COMMANDS.CLOSE_TAB,
             title: "Close Active Tab",
             group: "File",
