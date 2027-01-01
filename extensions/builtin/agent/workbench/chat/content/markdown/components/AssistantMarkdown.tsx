@@ -12,6 +12,7 @@ import {
     useRef,
 } from "react";
 import ReactMarkdown from "react-markdown";
+import { isExternalHandlerUrl } from "@axon-editor/shared/url/externalUrl";
 import { createMarkdownComponents } from "../model/createMarkdownComponents";
 import { REMARK_PLUGINS } from "../model/remarkPlugins";
 
@@ -42,7 +43,7 @@ function AssistantMarkdown({ content, onOpenLink }: Props) {
                 return;
             }
 
-            if (/^(https?:|mailto:|tel:)/i.test(href)) {
+            if (isExternalHandlerUrl(href)) {
                 void window.axon?.openExternalLink(href);
             }
         },

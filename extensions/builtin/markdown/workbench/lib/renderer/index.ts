@@ -178,5 +178,5 @@ function escapeHtml(text: string): string {
 
 // Re-export types and utilities.
 export type { RenderContext } from "./context";
-export { resolveMarkdownPath, isVideoPath } from "./context";
+export { isVideoPath } from "./context";
 export { highlightCode, preloadHighlighter } from "./highlight";

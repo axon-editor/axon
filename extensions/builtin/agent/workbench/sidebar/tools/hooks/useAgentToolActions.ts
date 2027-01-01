@@ -6,14 +6,16 @@
 import { type Dispatch, type SetStateAction, useCallback } from "react";
 import { type AiEditFileProposal } from "@axon-editor/shared/ai/ai";
 import {
+    resolveWorkspaceLink,
+    resolveWorkspaceFilePath,
+} from "@axon-editor/shared/links/workspaceLink";
+import {
     type AgentMessage,
     type AgentQuestionState,
     type AgentToolCallState,
 } from "../../../lib/conversation";
 import { type AgentToolRunResult } from "../../../lib/actions/agentToolActions";
 import { updateAgentTool } from "../../../lib/conversation/timeline";
-import { resolveProposalPath } from "../../../lib/conversation/agentProposalPaths";
-import { resolveAgentMessageLink } from "../../../lib/links/agentMessageLinks";
 
 interface Params {
     folderPath: string | null;
@@ -56,7 +58,7 @@ export function useAgentToolActions({
     const applyEdit = useCallback(
         (file: AiEditFileProposal) => {
             const resolvedPath = folderPath
-                ? resolveProposalPath(file.path, folderPath)
+                ? resolveWorkspaceFilePath(file.path, folderPath)
                 : file.path;
             if (!resolvedPath) {
                 setMessages((current) => [
@@ -87,8 +89,9 @@ export function useAgentToolActions({
 
     const openMessageLink = useCallback(
         (href: string) => {
-            const target = resolveAgentMessageLink(href, folderPath);
-            if (!target) return;
+            const target = resolveWorkspaceLink(href, {
+                workspaceRoot: folderPath,
+            });
             if (target.kind === "external") {
                 void window.axon?.openExternalLink(target.href);
                 return;

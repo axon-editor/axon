@@ -18,13 +18,11 @@ import {
     type InlineToken,
     type FootnoteDefinitionToken,
 } from "../lib/parser";
-import { resolveMarkdownPath } from "../lib/renderer/context";
 import { sanitizeHtml } from "../lib/sanitize/html";
 import {
-    isDevServerUrl,
-    workspacePathFromDevServerUrl,
-} from "@axon-editor/shared/workspace/devServerPath";
-import { isExternalHandlerUrl } from "@axon-editor/shared/url/externalUrl";
+    parentDirectoryOf,
+    resolveWorkspaceLink,
+} from "@axon-editor/shared/links/workspaceLink";
 import { preloadHighlighter } from "../lib/renderer/highlight";
 import {
     morphdom,
@@ -320,12 +318,18 @@ export default function MarkdownPreview({
                 const href = anchor.getAttribute("href");
                 const wikiTarget = anchor.getAttribute("data-target");
                 const citationId = anchor.getAttribute("data-citation-id");
+                const link = href
+                    ? resolveWorkspaceLink(href, {
+                          workspaceRoot:
+                              folderPath ?? parentDirectoryOf(filePath),
+                          baseDirectory: parentDirectoryOf(filePath),
+                      })
+                    : null;
 
-                if (href?.startsWith("#")) {
+                if (link?.kind === "anchor") {
                     e.preventDefault();
-                    const id = href.slice(1);
                     const el = containerRef.current?.querySelector(
-                        `#${CSS.escape(id)}`,
+                        `#${CSS.escape(link.id)}`,
                     );
                     el?.scrollIntoView({ behavior: "smooth", block: "start" });
                     return;
@@ -342,52 +346,22 @@ export default function MarkdownPreview({
                     return;
                 }
 
-                // The dev server serves workspace files, so a README link written with
-                // the Vite origin belongs in the editor instead of the browser. The
-                // pathname is workspace-root-relative, which is how a leading slash is
-                // already resolved below.
-                if (href && isDevServerUrl(href)) {
+                if (link?.kind === "file") {
                     e.preventDefault();
-                    const devServerPath = workspacePathFromDevServerUrl(href);
-                    if (devServerPath && devServerPath !== "/") {
-                        const targetPath = resolveMarkdownPath(
-                            devServerPath,
-                            filePath,
-                            folderPath,
-                        );
-                        if (targetPath) onOpenFile?.(targetPath);
-                    }
+                    onOpenFile?.(link.path);
                     return;
                 }
 
-                // Local markdown links resolve against the markdown file folder
-                // and open in the editor instead of navigating the preview to a
-                // relative app-origin URL.
-                if (href) {
-                    const { pathname: linkPathname } =
-                        splitLocalReference(href);
-                    if (
-                        linkPathname &&
-                        !isExternalHandlerUrl(linkPathname) &&
-                        !/^(#|data:|blob:|axon:|javascript:)/i.test(
-                            linkPathname,
-                        )
-                    ) {
-                        e.preventDefault();
-                        const targetPath = resolveMarkdownPath(
-                            linkPathname,
-                            filePath,
-                            folderPath,
-                        );
-                        if (targetPath) onOpenFile?.(targetPath);
-                        return;
-                    }
+                if (link?.kind === "external") {
+                    e.preventDefault();
+                    window.axon?.openExternalLink(link.href);
+                    return;
                 }
 
-                if (href && isExternalHandlerUrl(href)) {
+                // Unsupported or out-of-workspace links must not navigate the
+                // Electron renderer away from the workbench.
+                if (link?.kind === "invalid") {
                     e.preventDefault();
-                    window.axon?.openExternalLink(href);
-                    return;
                 }
             }
         },
@@ -660,27 +634,6 @@ function toggleTask(content: string, line: number, checked: boolean): string {
     return lines.join("\n");
 }
 
-// Splits a local reference into its path and #fragment or ?query suffix.
-function splitLocalReference(src: string): {
-    pathname: string;
-    suffix: string;
-} {
-    const markerIndex = src.search(/[?#]/);
-    if (markerIndex === -1) return { pathname: src, suffix: "" };
-    return {
-        pathname: src.slice(0, markerIndex),
-        suffix: src.slice(markerIndex),
-    };
-}
-
-// Checks if a path points at a local file rather than an external URL,
-// in-page anchor, data URI, or already-issued axon ticket.
-function isLocalAssetPath(pathname: string): boolean {
-    if (!pathname) return false;
-    if (isExternalHandlerUrl(pathname)) return false;
-    return !/^(#|data:|blob:|axon:|javascript:)/i.test(pathname);
-}
-
 // Rewrites src and poster attributes in the rendered HTML. Local paths
 // become axon://local tickets from the cache (or an empty placeholder
 // while a ticket is pending); external URLs pass through unchanged.
@@ -691,19 +644,22 @@ function rewriteAssetSrcs(
     urls: ReadonlyMap<string, string>,
     pendingLocal: Set<string>,
 ): string {
+    const baseDirectory = parentDirectoryOf(filePath);
+    const workspaceRoot = folderPath ?? baseDirectory;
+
     return html.replace(/(src|poster)="([^"]*)"/gi, (match, attr, value) => {
-        const { pathname, suffix } = splitLocalReference(value);
-        if (!isLocalAssetPath(pathname)) return match;
+        const target = resolveWorkspaceLink(value, {
+            workspaceRoot,
+            baseDirectory,
+        });
+        if (target.kind === "invalid" && target.reason === "outside-workspace") {
+            return `${attr}=""`;
+        }
+        if (target.kind !== "file") return match;
 
-        const absolutePath = resolveMarkdownPath(
-            pathname,
-            filePath,
-            folderPath,
-        );
-        pendingLocal.add(absolutePath);
-
-        const ticketUrl = urls.get(absolutePath);
-        return `${attr}="${escapeAttr(ticketUrl ? `${ticketUrl}${suffix}` : "")}"`;
+        pendingLocal.add(target.path);
+        const ticketUrl = urls.get(target.path);
+        return `${attr}="${escapeAttr(ticketUrl ? `${ticketUrl}${target.suffix}` : "")}"`;
     });
 }
 

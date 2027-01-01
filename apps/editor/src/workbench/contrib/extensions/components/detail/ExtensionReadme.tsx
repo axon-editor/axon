@@ -167,9 +167,9 @@ export function ExtensionReadme({
                 return;
             }
 
+            event.preventDefault();
             if (isExternalHandlerUrl(href)) {
-                event.preventDefault();
-                window.axon?.openExternalLink(href);
+                void window.axon?.openExternalLink(href);
             }
         },
         [],

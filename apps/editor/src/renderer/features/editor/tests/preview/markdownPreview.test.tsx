@@ -813,7 +813,7 @@ describe("MarkdownPreview", () => {
             root.render(
                 <MarkdownPreview
                     content={
-                        "Read the [Architecture Guide](architecture.md) and [notes](../docs/NOTES.md)."
+                        "Read the [Architecture Guide](architecture.md), [notes](../docs/NOTES.md), and [outside](../../outside.md)."
                     }
                     filePath="/workspace/site/README.md"
                     folderPath="/workspace"
@@ -835,6 +835,12 @@ describe("MarkdownPreview", () => {
             links[1]?.click();
         });
         expect(onOpenFile).toHaveBeenLastCalledWith("/workspace/docs/NOTES.md");
+
+        await act(async () => {
+            links[2]?.click();
+        });
+        expect(onOpenFile).toHaveBeenCalledTimes(2);
+        expect(bridgeMock.openExternalLink).not.toHaveBeenCalled();
     });
 
     it("opens dev server links as workspace files", async () => {
