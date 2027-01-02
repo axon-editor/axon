@@ -52,6 +52,7 @@ import { type WorkspaceRoot } from "../../shared/lib/workspace/workspaceRoots";
 import { useTreeRefreshRequest } from "./files/lib/tree/useTreeRefreshRequest";
 import { useOpenWorkspaceFolders } from "./files/folderPicker/useOpenWorkspaceFolders";
 import { normalizeTreePath } from "./model/treePath";
+import { useRevealFolderExpansion } from "./expanded/state/useRevealFolderExpansion";
 import { buildGitDecorationMap } from "./model/buildGitDecorationMap";
 import {
     addRecentFolder,
@@ -366,6 +367,14 @@ export default function Sidebar({
         if (!revealRequest?.path) return;
         setRevealPath(revealRequest.path);
     }, [revealRequest]);
+
+    useRevealFolderExpansion({
+        activeFile,
+        revealPath,
+        revealNonce: revealRequest?.nonce,
+        rootPath: treeProp?.path ?? tree?.path ?? null,
+        setExpandedPaths,
+    });
 
     // Expanding never prunes anything: reveal, drag-hover, and inline-create all
     // funnel through here so they share the same remembered state.

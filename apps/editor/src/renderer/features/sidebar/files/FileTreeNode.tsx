@@ -229,31 +229,6 @@ export default function FileTreeNode({
     }, [node.children, node.path]);
 
     useEffect(() => {
-        const normalizedRevealPaths = [revealPath, activeFile]
-            .filter((path): path is string => Boolean(path))
-            .map(normalizeTreePath);
-        const normalizedNodePath = normalizeTreePath(node.path);
-        if (
-            node.is_dir &&
-            normalizedRevealPaths.some((path) =>
-                path.startsWith(`${normalizedNodePath}/`),
-            )
-        ) {
-            // The ancestor is rendered before the reveal target, so expanding it
-            // through the shared set lets the recursive children render mount the
-            // next level down and continue walking toward the target.
-            onExpandFolderPath(node.path);
-        }
-    }, [
-        activeFile,
-        node.is_dir,
-        node.path,
-        onExpandFolderPath,
-        revealNonce,
-        revealPath,
-    ]);
-
-    useEffect(() => {
         const normalizedNodePath = normalizeTreePath(node.path);
         const revealTargets = [activeFile, revealPath]
             .filter((path): path is string => Boolean(path))

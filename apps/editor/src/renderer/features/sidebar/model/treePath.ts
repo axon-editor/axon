@@ -9,3 +9,26 @@
 export function normalizeTreePath(path: string) {
     return path.replace(/\\/g, "/").replace(/\/+$/, "");
 }
+
+// Expanding a target for reveal must add only its parent folders. Including the
+// target itself would open a revealed folder even when the caller only wanted
+// its contents scrolled into view.
+export const getExpandedAncestorPaths = (
+    targetPath: string,
+    rootPath: string,
+): string[] => {
+    const root = normalizeTreePath(rootPath);
+    const target = normalizeTreePath(targetPath);
+    if (!root || !target || target === root || !target.startsWith(`${root}/`)) {
+        return [];
+    }
+
+    const parts = target.slice(root.length + 1).split("/").filter(Boolean);
+    const ancestors: string[] = [];
+    let current = root;
+    for (let index = 0; index < parts.length - 1; index += 1) {
+        current = `${current}/${parts[index]}`;
+        ancestors.push(current);
+    }
+    return ancestors;
+};
